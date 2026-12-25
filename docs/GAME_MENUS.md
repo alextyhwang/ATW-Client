@@ -27,10 +27,10 @@ which of Lunar's screens may open: [BRANDING.md](BRANDING.md#lunars-look-never-s
 
 | Window, real pixels | One GUI pixel | Letters | On large buttons |
 | --- | --- | --- | --- |
-| 1280 x 720, and all below 1800 x 999 | 2 | 16 | 24 |
-| 1920 x 1080 | 3 | 24 | 32 |
-| 2560 x 1440, 3440 x 1440 | 4 | 32 | 40 |
-| 3840 x 2160 | 6 | 48 | 64 |
+| 1280 x 720, and all below 1800 x 999 | 2 | 16 | 22 |
+| 1920 x 1080 | 3 | 24 | 30 |
+| 2560 x 1440, 3440 x 1440 | 4 | 32 | 38 |
+| 3840 x 2160 | 6 | 48 | 60 |
 
 - **The usual screens show the same picture**: each has 640 x 360 GUI pixels, just what a page with three cards needs (`Room.ACROSS`, `DOWN`). `DOWN` is a little less, so that a window with a title bar
   and a taskbar keeps the size of its full screen.
@@ -55,7 +55,7 @@ pack's font at the GUI scale (`GameText`); their edge and glow follow the GUI sc
 **The launcher's loading window is the game's loading screen**: `LaunchShow::cell` and the numbers above it are those of `Room`, and `RoomTest` compares them. Change both.
 
 **Large buttons have larger words** (`Type.BUTTON`): the main menu, the Esc menu and the question before quitting. A row's letters look thin on a face that wide. Theirs are a third larger, to the
-nearest whole real pixel for a cell, with a shadow of one cell. They, the name on the main menu (`Wordmark.menu`) and the mods' icons are the only things not on whole GUI pixels; they are put in the middle by real ones. The face is `MainMenu.HIGH` and
+nearest whole real pixel for a cell, and then about 7 % smaller: `Type.across` and `up` take a pixel from the rows and columns between the strokes, which stay sharp and equally thick. Their shadow is one cell and darker than others. They, the name on the main menu and above the Esc menu (`Wordmark.above`) and the mods' icons are the only things not on whole GUI pixels; they are put in the middle by real ones. The face is `MainMenu.HIGH` and
 its edge `MainMenu.EDGE`. They are normal, not bold: only [names](UI_DESIGN.md#design-rules) are.
 
 ### Rows
@@ -64,6 +64,7 @@ its edge `MainMenu.EDGE`. They are normal, not bold: only [names](UI_DESIGN.md#d
   `Page.top` where a y is asked for; both take the middle of the capitals. `Page.mark` draws the caret and the highlight from the same letters. Never type a y for text in a row by hand.
 - **`Columns` lays out a row of settings**: name from the left, control up to the right edge, and the sign for resetting, a note or a value between them. A slider gets shorter for a long name, then the
   name is cut and told in full beside the pointer. Never type an x for a part of a row by hand.
+- **A switch of two or three words** (`Page.segments`) has 4 of dark around its raised part, that part's edge included, as `SegmentSwitch` in the launcher. In the bar it is as high as the marked name, and further from the names than they are from each other.
 - Everything begins 20 (`Room.INSET`) from the edge of its box. Headings begin where the names do; above cards they begin at the card's edge.
 - The window is short of height, so a page has one bar (`Room.BAR`) and its list goes down to the end of the window, with no line below it.
 - Cards are all the same: the icon at 24 x 24 pixels a little smaller than the GUI's (`ModCard.icon`), or it would outweigh the name, name and switch in one row, one line below them over the whole card, 12 to the sides. Above and below there is the same room for the eye; most icons have two empty rows, which count. Nothing on them is cut: `ModAboutTest`.
@@ -85,6 +86,11 @@ its edge `MainMenu.EDGE`. They are normal, not bold: only [names](UI_DESIGN.md#d
 - The pages of Lunar's that are left on 1.8.9, such as waypoints, keep Lunar's layout inside our style.
 
 **A slider or choice says what its value means**: a percentage, a resolution, seconds. Never Minecraft's place in a list, and no jokes ("*yawn*"). `GameOptions` of each game has the exceptions.
+
+**The value of a slider can be typed** (`NumberBox`, one for all rows of both games): a click selects the number, Enter or a click elsewhere takes it, Escape and nonsense leave the old one. While it is open every
+key belongs to it, also the menu's own. `Numbers` reads what was typed (a comma, a percent sign and a unit are fine) and finds the value whose words come closest; one between two steps is taken as it is
+where the game keeps it. A setting has a field if it says `digits`: in 1.8.9 `GameOptions.NUMBERS` knows how a value becomes its number, and the newer versions ask the game's own words. No field: names
+such as "Bilinear", full screen resolutions, and most of Minecraft's sliders before 1.19. The launcher's memory has the same (`ValueField`).
 
 **GUI scale**: our pages keep their size, so nothing on them moves when it changes. For two and a half seconds the game behind the window is clear and its hotbar shows the new size; on the main
 menu an empty hotbar is drawn (`GuiScale`). The row offers Auto and the sizes this window has room for.

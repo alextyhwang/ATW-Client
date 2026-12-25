@@ -12,6 +12,8 @@ final class Columns {
     static final float ROW = 56, LEFT = Room.INSET;
     /** Between two parts, and between a value and its slider. */
     private static final float GAP = 14, VALUE = 24;
+    /** Between a value and the sign for resetting. */
+    static final float BESIDE = GAP / 2;
     static final float RESET = 36, SWITCH = 56, BUTTON = 200, BUTTON_HIGH = 32, ABOVE = (ROW - BUTTON_HIGH - 4) / 2, KNOB = 28;
     private static final float LONG = 268, SHORT = 72, WIDEST = 170;
     /** The button behind a control that sets something for all mods at once, and where the control ends then. */
@@ -58,8 +60,11 @@ final class Columns {
         float end = from - VALUE;
         String shown = Page.fit(value, Type.ROW, WIDEST);
         Page.line(shown, end - Page.wide(shown, Type.ROW), y + ROW / 2, Type.ROW, color);
-        return end - Math.max(VALUES.getOrDefault(key, 56f), Page.wide(shown, Type.ROW)) - GAP / 2;
+        return end - reserved(key, shown) - BESIDE;
     }
+
+    /** The room a value has. */
+    static float reserved(Object key, String value) { return Math.min(WIDEST, Math.max(VALUES.getOrDefault(key, 56f), Page.wide(value, Type.ROW))); }
 
     /** The groove, and the handle at share of it, which stays inside. */
     static void track(float from, float end, float y, double share, boolean lit) {

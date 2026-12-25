@@ -167,7 +167,7 @@ QVector<ModList::Entry> ModsPage::entries(const QList<Mod>& weave) const {
             if (!WeaveMods::optional(id)) {
                 if (state == WeaveMods::State::Missing)
                     continue;       // the notice names those the game needs
-                entry.instead = QStringLiteral("Always on");
+                entry.instead = WeaveMods::inGame(id) ? QStringLiteral("Set in the game") : QStringLiteral("Always on");
             } else if (state == WeaveMods::State::Missing) {
                 entry.line = QStringLiteral("Its file is missing or damaged");
                 entry.usable = false;

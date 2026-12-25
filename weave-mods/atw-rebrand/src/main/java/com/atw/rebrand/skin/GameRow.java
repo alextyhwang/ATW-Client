@@ -78,6 +78,12 @@ class GameRow {
     /** While it is dragged, and once more with done when it is let go. */
     void share(double to, boolean done) {}
 
+    /** What a slider's field begins with, see {@link Numbers#field}; null where nothing can be typed. */
+    String digits() { return null; }
+
+    /** A number in the unit the value is shown in. What is out of range becomes the nearest there is. */
+    void type(double number) {}
+
     /** A key as Minecraft counts them: a mouse button is 100 less than its number, 0 is none. */
     void bind(int code) {}
 

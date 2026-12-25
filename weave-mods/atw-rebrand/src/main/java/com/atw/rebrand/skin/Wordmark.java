@@ -39,8 +39,8 @@ final class Wordmark {
 
     /**
      * The one spacing there is, whatever the size: a third more than a square between letters, and the same as three and a half such gaps between
-     * words. A square is 2 GUI pixels beside the tabs and above the Esc menu and 3 on the loading screen; everything here is rounded
-     * in GUI pixels, so the mark is the same picture in every window. Only the main menu's is counted in real pixels (menu). src/launch/launchshow.cpp and scripts/generate_branding.py have the same numbers.
+     * words. A square is 2 GUI pixels beside the tabs and 3 on the loading screen; everything here is rounded
+     * in GUI pixels, so the mark is the same picture in every window. Only on the main menu and above the Esc menu it is counted in real pixels (above). src/launch/launchshow.cpp and scripts/generate_branding.py have the same numbers.
      */
     static int gap(int cell) { return Math.round(cell * 4 / 3f); }
 
@@ -78,23 +78,36 @@ final class Wordmark {
     }
 
     /**
-     * The name on the main menu. Its buttons are narrower than the loading screen's bar, so the name gets smaller on its way there: moved is 0 for the loading
-     * screen and 1 for the menu. There its squares are whole real pixels, the most that stay within the buttons.
+     * The name on the main menu, ending at bottom. Its buttons are narrower than the loading screen's bar, so the name gets smaller on its way there: moved is 0 for the loading
+     * screen, where it begins at from, and 1 for the menu.
      */
-    static void menu(float centerX, float from, float to, float moved) {
-        Baked small = fine(NAME, menuSquare(), Theme.accent());
-        if (moved >= 1) {
-            float left = Math.round(centerX - across(NAME, menuSquare()) / 2f);
-            Paint.texture(small.texture.getGlTextureId(), left - small.margin, Math.round(to) - small.margin, small.width, small.height, 0, 0, 1, 1, 0xFFFFFFFF);
-            return;
-        }
+    static void menu(float centerX, float from, float bottom, float moved) {
+        int square = square(MENU);
+        if (moved >= 1) { above(centerX, bottom, MENU); return; }
         Baked large = baked(NAME, Room.MARK, Theme.accent());
-        float scale = 1 + (across(NAME, menuSquare()) / (across(NAME, Room.MARK) * Paint.cell()) - 1) * moved, wide = large.width * scale;
+        // Painted before the way ends, or that would stand still for a moment.
+        fine(NAME, square, Theme.accent());
+        float scale = 1 + (across(NAME, square) / (across(NAME, Room.MARK) * Paint.cell()) - 1) * moved, wide = large.width * scale, to = bottom - tall(square);
         Paint.texture(large.texture.getGlTextureId(), centerX - wide / 2, from + (to - from) * moved - large.margin * scale, wide, large.height * scale, 0, 0, 1, 1, 0xFFFFFFFF);
     }
 
-    /** Real pixels for a square of the name on the main menu: 5, 7, 9, 12 and 14 for GUI pixels of 2 to 6. */
-    static int menuSquare() { return Math.max(1, Math.round(Paint.cell() * 7 / 3)); }
+    /** How many GUI pixels a square has on the main menu and above the Esc menu. */
+    static final float MENU = 2.1f, GAME = 1.8f;
+
+    /** The nearest whole number of real pixels: 4, 6, 8, 11 and 13 on the main menu for GUI pixels of 2 to 6, and 4, 5, 7, 9 and 11 above the Esc menu. */
+    static int square(float gui) { return Math.max(1, Math.round(Paint.cell() * gui)); }
+
+    private static int tall(int square) { return HEIGHT * square + depth(square); }
+
+    /** The name with its lower edge at bottom, in squares of whole real pixels. */
+    static void above(float centerX, float bottom, float gui) {
+        int square = square(gui);
+        float left = Math.round(centerX - across(NAME, square) / 2f), top = Math.round(bottom) - tall(square);
+        Paint.mark("logo", NAME, left, top, across(NAME, square), tall(square));
+        if (Paint.dry()) return;
+        Baked name = fine(NAME, square, Theme.accent());
+        Paint.texture(name.texture.getGlTextureId(), left - name.margin, top - name.margin, name.width, name.height, 0, 0, 1, 1, 0xFFFFFFFF);
+    }
 
     private static Baked fine(String text, int pixels, Theme.Accent accent) {
         String key = text + "fine" + pixels + accent + Paint.s;

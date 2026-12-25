@@ -56,13 +56,43 @@ final class Type {
 
     /** The real pixels for a size of the design in this window. */
     static float of(float design) {
-        // The nearest whole one: 3, 4, 5, 7 and 8 for GUI pixels of 2 to 6.
-        if (step(design) == BUTTON) return GRID * Math.max(1, (float) Math.round(Paint.cell() * 4 / 3));
+        // The nearest whole one, 3, 4, 5, 7 and 8 for GUI pixels of 2 to 6, and then a little less.
+        if (step(design) == BUTTON) return GRID * Math.max(1, (float) Math.round(Paint.cell() * 4 / 3)) - TIGHT;
         return Math.max(GRID, GRID * (float) Math.floor(step(design) * Paint.s / GRID + 0.001f));
     }
 
     /** The height of its capitals. */
-    static float capitals(float size) { return size * CAPITALS / GRID; }
+    static float capitals(float size) { return tight(size) ? up(CAPITALS, size) : size * CAPITALS / GRID; }
+
+    // ---- A little smaller than a whole size, for large buttons ----
+
+    /** What such a size is less than the whole one, which marks it: no other size ends in a half. */
+    private static final float TIGHT = 0.5f;
+
+    private static boolean tight(float size) { return size % 1 == TIGHT; }
+
+    /** Real pixels of a cell. */
+    private static int cell(float size) { return (int) Math.ceil(size / GRID); }
+
+    /** A tight letter is about 7 % smaller, and every stroke is as thick and sharp as before: only the rows and columns between strokes lose this many real pixels. */
+    private static int less(float size) { return Math.max(1, Math.round(cell(size) / 4f - 0.01f)); }
+
+    /** How high above the line the edge of a cell is. No letter has a bar in the second row from below or from above: the bars are in the rows 0, 2, 3, 4 and 6. */
+    private static int up(int cells, float size) { return cells * cell(size) - (cells >= 6 ? 2 : cells >= 2 ? 1 : 0) * less(size); }
+
+    /** How far to the right the edge of a cell is in a letter this many cells wide: the columns beside the outer stems are narrower. In a letter of three there is a stem. */
+    private static int across(int cells, int wide, float size) { return cells * cell(size) - ((wide >= 4 && cells >= 2 ? 1 : 0) + (wide >= 5 && cells >= wide - 1 ? 1 : 0)) * less(size); }
+
+    /** A letter's own cells without the gap behind it. */
+    private static int cells(char letter) { return before(String.valueOf(letter), 1) / 2 - 1; }
+
+    private static int advance(char letter, float size) { return letter == ' ' ? 3 * cell(size) - less(size) : across(cells(letter), cells(letter), size) + cell(size); }
+
+    private static int tightly(String text, int end, float size) {
+        int width = 0;
+        for (int i = 0; i < end; i++) width += advance(text.charAt(i), size);
+        return width;
+    }
 
     /** How far below the upper edge of something this tall its capitals begin when they are in the middle, on a whole GUI pixel, or a real one for the letters of large buttons. Small letters weigh more at the bottom, so an odd one goes above them. */
     static float inside(float height, float size) {
@@ -105,6 +135,7 @@ final class Type {
     private static final java.util.Map<String, Integer> SHARES = new java.util.concurrent.ConcurrentHashMap<>();
 
     private static float measured(String text, float size) {
+        if (tight(size)) return tightly(text, text.length(), size);
         if (!onGrid(size)) return (float) FONT.deriveFont(size).getStringBounds(text, CONTEXT).getWidth();
         return (float) Math.ceil(before(text, text.length()) * size / STEPS);
     }
@@ -125,6 +156,10 @@ final class Type {
         for (PathIterator path = FONT.deriveFont(1024f).createGlyphVector(CONTEXT, String.valueOf(letter)).getOutline().getPathIterator(new AffineTransform(), 1); !path.isDone(); path.next()) {
             int kind = path.currentSegment(at);
             double px = x + Math.floor(at[0] * size / 1024 + 0.501), py = y + Math.floor(at[1] * size / 1024 + 0.501);
+            if (tight(size)) {
+                px = x + across((int) Math.round(at[0] * GRID / 1024), cells(letter), size);
+                py = y - up((int) Math.round(-at[1] * GRID / 1024), size);
+            }
             if (kind == PathIterator.SEG_MOVETO) out.moveTo(px, py);
             else if (kind == PathIterator.SEG_LINETO) out.lineTo(px, py);
             else out.closePath();
@@ -139,26 +174,29 @@ final class Type {
     static void draw(String text, float size, float x, float y, int argb) { draw(text, size, x, y, argb, false); }
 
     /** bold is for the name of a thing in a list or on a card. It is no longer than the same words without it. */
-    static void draw(String text, float size, float x, float y, int argb, boolean bold) {
+    static void draw(String text, float size, float x, float y, int argb, boolean bold) { draw(text, size, x, y, argb, bold, 0); }
+
+    private static void draw(String text, float size, float x, float y, int argb, boolean bold, int deeper) {
         if (Paint.marks != null) {
             // Every letter ends with a gap of an eighth of its size.
             if (bold && bolds != null) bolds.add(text);
             Paint.mark("text", text, Math.round(x), Math.round(y), width(text, size) - size / GRID, capitals(size));
             if (Paint.dry()) return;
         }
-        Label label = label(text, size, bold);
+        Label label = label(text, size, bold, deeper);
         Paint.texture(label.texture.getGlTextureId(), Math.round(x) - PAD, Math.round(y) - above(size), label.width, label.height, 0, 0, 1, 1, argb);
     }
 
     static void draw(String text, float size, float x, float y, int argb, float drop, int shadow) { draw(text, size, x, y, argb, drop, shadow, false); }
 
     static void draw(String text, float size, float x, float y, int argb, float drop, int shadow, boolean bold) {
-        if (drop > 0) draw(text, size, x, y + Math.max(1, Math.round(drop)), shadow, bold);
+        // Strong letters stand a little higher: the shadow is half a cell deeper, down to a whole pixel, and begins right below them all the same.
+        if (drop > 0) draw(text, size, x, y + Math.max(1, Math.round(drop)), shadow, bold, bold ? stronger(size) : 0);
         draw(text, size, x, y, argb, bold);
     }
 
-    private static Label label(String text, float size, boolean bold) {
-        String key = (bold ? "b" : "") + size + ":" + text;
+    private static Label label(String text, float size, boolean bold, int deeper) {
+        String key = (bold ? "b" + deeper : "") + size + ":" + text;
         Label existing = LABELS.get(key);
         if (existing != null) return existing;
         if (LABELS.size() >= LIMIT) {
@@ -166,7 +204,7 @@ final class Type {
             oldest.next().texture.deleteGlTexture();
             oldest.remove();
         }
-        BufferedImage image = raster(text, size, bold);
+        BufferedImage image = raster(text, size, bold, deeper);
         Label created = new Label(new DynamicTexture(image), image.getWidth(), image.getHeight());
         LABELS.put(key, created);
         return created;
@@ -180,18 +218,21 @@ final class Type {
     /** How many real pixels wider bold makes every stroke: half a cell, rounded down. So the gaps between letters stay open and nothing gets longer. */
     static int stronger(float size) { return Math.max(1, (int) (size / GRID / 2)); }
 
-    static BufferedImage raster(String text, float size, boolean bold) {
+    static BufferedImage raster(String text, float size, boolean bold) { return raster(text, size, bold, 0); }
+
+    /** deeper is for a shadow: so many real pixels further down, without a gap. */
+    static BufferedImage raster(String text, float size, boolean bold, int deeper) {
         int more = bold ? stronger(size) : 0;
-        BufferedImage image = new BufferedImage((int) Math.ceil(width(text, size)) + 2 * PAD + more, (int) Math.ceil(capitals(size) + size * 0.3f) + above(size) + PAD, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage image = new BufferedImage((int) Math.ceil(width(text, size)) + 2 * PAD + more, (int) Math.ceil(capitals(size) + size * 0.3f) + above(size) + PAD + deeper, BufferedImage.TYPE_INT_ARGB);
         Graphics2D out = image.createGraphics();
         out.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         out.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
         out.setFont(FONT.deriveFont(size));
         out.setColor(Color.WHITE);
         int left = PAD, line = above(size) + Math.round(capitals(size));
-        if (!onGrid(size)) out.drawString(text, left, line);
-        else for (int step = 0; step <= more; step++)
-            for (int i = 0; i < text.length(); i++) out.fill(letter(text.charAt(i), size, left + step + Math.round(before(text, i) * size / STEPS), line));
+        if (!onGrid(size) && !tight(size)) out.drawString(text, left, line);
+        else for (int step = 0; step <= more; step++) for (int down = 0; down <= deeper; down++)
+            for (int i = 0; i < text.length(); i++) out.fill(letter(text.charAt(i), size, left + step + (tight(size) ? tightly(text, i, size) : Math.round(before(text, i) * size / STEPS)), line + down));
         out.dispose();
         // Fully transparent pixels stay white so filtering never darkens an edge.
         for (int y = 0; y < image.getHeight(); y++) for (int x = 0; x < image.getWidth(); x++)

@@ -18,6 +18,7 @@
 #include "gui/widgets/filechooser.h"
 #include "gui/widgets/pixelslider.h"
 #include "gui/widgets/pixeltoggle.h"
+#include "gui/widgets/valuefield.h"
 #include "gui/widgets/widgetutils.h"
 #include <QDesktopServices>
 #include <QUrl>
@@ -50,10 +51,11 @@ GamePage::GamePage(Config& config, QWidget *parent) : ConfigurationPage(config, 
     QHBoxLayout* memLabelLayout = new QHBoxLayout();
     memLabelLayout->setSpacing(0);
     QLabel* memoryLabel = WidgetUtils::fieldLabel(QStringLiteral("Memory"));
-    QLabel* memoryValLabel = WidgetUtils::fieldValue();
+    ValueField* memoryValue = new ValueField();
+    memoryValue->setAccessibleName(QStringLiteral("Memory in gigabytes"));
     memLabelLayout->addWidget(memoryLabel);
     memLabelLayout->addStretch();
-    memLabelLayout->addWidget(memoryValLabel);
+    memLabelLayout->addWidget(memoryValue);
 
     memorySlider = new PixelSlider();
     memorySlider->setMinimum(1024);
@@ -62,12 +64,15 @@ GamePage::GamePage(Config& config, QWidget *parent) : ConfigurationPage(config, 
     memorySlider->setSingleStep(256);
     memorySlider->setAccessibleName(QStringLiteral("Memory"));
 
-    connect(memorySlider, &QSlider::valueChanged, [this, memoryValLabel](int val){
+    connect(memorySlider, &QSlider::valueChanged, [this, memoryValue](int val){
         // One tick for each half gigabyte the thumb passes.
         if (memorySlider->isSliderDown() && val / 512 != memoryNotch)
             UiSounds::play(UiSounds::Cue::Tick);
         memoryNotch = val / 512;
-        memoryValLabel->setText(memoryLabelText(val));
+        memoryValue->setValue(memoryLabelText(val));
+    });
+    connect(memoryValue, &ValueField::entered, this, [this](double number, const QString& unit) {
+        memorySlider->setValue(qRound(qBound(0., unit.startsWith(QLatin1Char('m')) ? number : number * 1024, 1e9)));
     });
 
     QVBoxLayout* memorySliderContainer = new QVBoxLayout();

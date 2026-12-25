@@ -121,12 +121,6 @@ public final class OptionsPage {
     /** The option that got the last click, until the button is let go. */
     static Object pressed() { return pressed; }
 
-    /** True while the number of a slider is being typed. */
-    static boolean typing() {
-        for (Row row : rows) if (row.kind == Kind.SLIDER && Lunar.<Boolean>call(Lunar.<Object>get(row.component, SLIDER_FIELD), "isActive")) return true;
-        return false;
-    }
-
     static String title(Object section) { return name(section, Kind.TITLE); }
 
     static String name(Object component) { return name(component, kind(component)); }
@@ -399,7 +393,7 @@ public final class OptionsPage {
     private static void slider(Row row, float left, float y, boolean visible, Object matrix) {
         Object component = row.component, field = Lunar.get(component, SLIDER_FIELD);
         float cell = ModsWindow.cell(), x = Page.mouseX / cell, my = Page.mouseY / cell;
-        boolean applies = applies(component), typing = Lunar.<Boolean>call(field, "isActive");
+        boolean applies = applies(component);
         String words = Lunar.call(option(component), "getValueAsString");
         float end = end(component), before = begun(component), begin = pressed == component && before > 0 ? before : Columns.slider(key(component), row.text, left, words, end), value = begin - 24;
         BEGINS.put(component, begin);
@@ -412,15 +406,14 @@ public final class OptionsPage {
         // It takes 4 off each side itself, and a third of its height for its round handle.
         float rim = Lunar.height(track) / 3 + 4, high = Lunar.height(field), wide = Lunar.width(field);
         Lunar.bounds(track, Paint.x(begin + KNOB) / cell - rim, Paint.y(y + ROW / 2) / cell - Lunar.height(track) / 2, (end - begin - 2 * KNOB) * Paint.s / cell + 2 * rim, Lunar.height(track));
-        // A click on the number begins to type one.
-        Lunar.bounds(field, Paint.x(value) / cell - wide, Paint.y(y + ROW / 2) / cell - high / 2, wide, high);
+        // Lunar's own field would open below ours.
+        Lunar.bounds(field, -1000, -1000, wide, high);
         Paint.mark("slider", "", Paint.x(begin), Paint.y(y + ROW / 2 - 12), (end - begin) * Paint.s, 24 * Paint.s);
-        Page.area(value - 60, y + 8, end - value + 68, row.height - 16, button -> { Lunar.call(component, PRESS, x, my, button); pressed = component; });
+        Page.area(begin - 10, y + 8, end - begin + 18, row.height - 16, button -> { Lunar.call(component, PRESS, x, my, button); pressed = component; });
         if (applies) apply(component, y);
-        float free = typing ? value - 90 : Columns.value(key(component), words, begin, y, Surface.TEXT);
+        float free = NumberBox.value(key(component), words, Numbers.said(words), begin, y, number -> Lunar.call(option(component), VALUE_READ, Numbers.plain(number)), TextBox::leave);
         title(row.text, left, y, free - Columns.RESET - 4);
         ModsWindow.inLunarUnits(() -> {
-            if (typing) Lunar.call(field, DRAW, matrix, x, my, true);
             Lunar.call(track, DRAW, matrix, x, my, true);
         });
         reset(row, free, y);
