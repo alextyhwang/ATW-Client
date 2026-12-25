@@ -753,7 +753,7 @@ void MainWindow::tellUpdate() {
     const bool offers = news.step == UpdateNews::Step::Ready && !news.tried && !updateScene && coming.isEmpty() && !(setup && screens->currentWidget() == setup);
     if (offers)
         positionToast();
-    offers ? updateSign->offer(news.version) : updateSign->take();
+    offers ? updateSign->offer(news.newName.isEmpty() ? news.version : news.newName) : updateSign->take();
     if (updateScene)
         updateScene->tell(news, handoffPid != 0);
 }

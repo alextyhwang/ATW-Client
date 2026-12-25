@@ -5,12 +5,14 @@ does not, and nothing of this happens there. The code is in `src/updater`. The v
 
 ## What the player sees
 
-A button "Update" at the top once everything is downloaded and checked. One click opens the scene ([MOTION.md](MOTION.md#update-scene)): the old number breaks into squares, the new
-one is built from them (today both are 1.0.0), the window folds into the logo, and the new launcher unfolds from it with up to three lines of news, "Play" and "Not now". While a game runs it waits
-and goes on by itself. Nothing happens without that click, and LAUNCH never waits for any of it.
+A button "Update" at the top once everything is downloaded and checked. One click opens the scene ([MOTION.md](MOTION.md#update-scene)): squares burst and build "ATW" while the work is done, the window folds into the
+logo, and the new launcher unfolds from it with up to three lines of news, "Play" and "Not now". While a game runs it waits and goes on by itself. Nothing happens without that click, and LAUNCH never waits for any of it.
 
 That scene is for **big updates**, marked in [NEWS.md](NEWS.md). A small one shows the same steps and news as a still picture, as with less motion. `big` in `latest.json` is the build of the last big
 update, so a launcher that missed it still plays the scene when a small one came after it.
+
+**Our own copies** (`"nightly": true` in `versions/update.json`) have the whole scene for every update, and it shows our count: "v9" becomes "v10". The new number is `inner` in `latest.json`, the old one the launcher's own
+(`BuildConfig::VERSION_TAG`). Both go into `ready.json`, so that the new launcher shows the same. Players never see them.
 
 ## Publishing
 

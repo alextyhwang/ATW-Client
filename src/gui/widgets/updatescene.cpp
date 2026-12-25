@@ -29,7 +29,9 @@ namespace {
 constexpr double kSpread = 0.62, kNumberComes = 0.30, kBreaks = 0.95;       // after open()
 constexpr double kLoose = 0.85, kGathers = 0.75;                            // after the number broke
 constexpr double kFlies = 0.52, kBuildsIn = 1.5;                            // one square, and all of them at the fastest
-constexpr double kWave = 0.85, kStays = 1.15, kFolds = 0.52, kUnfolds = 0.6;
+constexpr double kFall = 0.40;                                              // the ring into the number
+constexpr double kWave = 0.85, kStays = 1.75, kFolds = 0.52, kUnfolds = 0.6;
+constexpr int kSparks = 150;
 constexpr double kStill = 0.16;                                             // the new launcher's first picture is the old one's last
 constexpr double kLine = 0.13, kLineComes = 0.42;
 constexpr double kPi = 3.14159265358979;
@@ -135,6 +137,7 @@ UpdateScene::UpdateScene(const UpdateNews& news, const QImage& picture, QWidget*
     });
     connect(later, &QAbstractButton::clicked, this, &UpdateScene::notNow);
     connect(start, &QAbstractButton::clicked, this, &UpdateScene::play);
+    setProperty("numbers", news.newName.isEmpty() ? QString() : news.oldName + QStringLiteral(" > ") + news.newName);      // for tests
     setGeometry(window->rect());
 }
 
@@ -187,9 +190,11 @@ void UpdateScene::open(const QPixmap& before, const QRect& from) {
 
 void UpdateScene::arrive(const QPixmap& behind) {
     arrives = true;
+    news.retells = news.retells && !calm && !news.oldName.isEmpty();
     under = behind;
     lay();
-    released = count;
+    released = plain() ? count : 0;
+    wanted = 1;
     show();
     raise();
     setFocus();
@@ -216,9 +221,12 @@ void UpdateScene::leave(const QPixmap& behind) {
 
 void UpdateScene::tell(const UpdateNews& next, bool plays) {
     using Step = UpdateNews::Step;
+    playing = plays;
+    // This scene tells of an update that is done. Meanwhile the launcher asks whether there is a newer one, and the answer has no news for it.
+    if (arrives)
+        return showButtons();
     const Step before = news.step;
     news = next;
-    playing = plays;
     // What a download takes of the whole, when there is one.
     if (next.step == Step::Getting)
         had = 0.8;
@@ -261,6 +269,8 @@ void UpdateScene::tell(const UpdateNews& next, bool plays) {
 void UpdateScene::tick() {
     const double t = now(), passed = clamp(t - last, 0, 0.1);
     last = t;
+    // The further the work, the faster the ring; afterwards it only drifts.
+    turn += passed * (mood == Mood::Building ? 0.9 + 3.4 * done() * done() : falls >= 0 && shock() < 0 ? 6 : 0.55);
     const double here = since();
 #ifdef Q_OS_MACOS
     if (mood == Mood::Folding || mood == Mood::Unfolding || (mood == Mood::Folded && here < 0.1))
@@ -299,14 +309,19 @@ void UpdateScene::tick() {
         }
         if (landed == count && news.step == UpdateNews::Step::Done) {
             begin(Mood::Whole);
-            waveAt = t + 0.12;
-            UiSounds::play(UiSounds::Cue::Ready);
+            falls = t;
+            waveAt = t + kFall;
+            chimed = false;
         }
         break;
     }
     case Mood::Whole:
-        if (here >= kStays)
-            begin(Mood::Folding);
+        if (!chimed && shock() >= 0) {
+            chimed = true;
+            UiSounds::play(UiSounds::Cue::Ready);
+        }
+        if (arrives ? here >= 1.1 : here >= kStays)
+            begin(arrives ? Mood::News : Mood::Folding);
         break;
     case Mood::Folding:
         if (here >= kFolds) {
@@ -321,9 +336,12 @@ void UpdateScene::tick() {
     case Mood::Unfolding:
         if (here < kUnfolds)
             break;
-        if (arrives) {
+        if (news.retells) {
+            begin(Mood::Building);
+            broke = t + 0.45;
+        } else if (arrives) {
             begin(Mood::News);
-            waveAt = t + 0.45;
+            waveAt = t + 0.35;
             UiSounds::play(UiSounds::Cue::Letters);
         } else {
             begin(Mood::Back);
@@ -398,13 +416,14 @@ void UpdateScene::lay() {
 
     // The number, both of them in whole pixels of the screen.
     const auto wide = [](const QString& number) { return LaunchShow::across(number.toLatin1().constData(), 1, 4 / 3.f, 0); };
-    const double most = std::max(wide(news.old), wide(news.version));
-    cell = std::max(2., std::floor(std::min(14 * k(), visible.width() * 0.76 / most) * dpr)) / dpr;
+    const QString after = news.newName.isEmpty() ? QStringLiteral("ATW") : news.newName, before_ = news.oldName.isEmpty() ? after : news.oldName;
+    const double most = std::max(wide(before_), wide(after));
+    cell = std::max(2., std::floor(std::min((arrives ? 17 : 21) * k(), visible.width() * 0.76 / most) * dpr)) / dpr;
     const auto squares = [&](const QString& number) {
         const double x = std::round((heart().x() - wide(number) * cell / 2) * dpr) / dpr, y = std::round((heart().y() - 5 * cell) * dpr) / dpr;
         return LaunchShow::lay(number.toLatin1().constData(), float(x), float(y), float(cell), float(std::round(cell * 4 / 3 * dpr) / dpr), 0);
     };
-    const QVector<LaunchShow::Block> old = squares(news.old), fresh = squares(news.version);
+    const QVector<LaunchShow::Block> old = squares(before_), fresh = squares(after);
     const QVector<Bit> before = bits;
     bits.clear();
     count = int(fresh.size());
@@ -441,6 +460,29 @@ void UpdateScene::lay() {
         }
     }
 
+    // The line below: the old number, three arrows, the new one.
+    smallOld.clear();
+    smallNew.clear();
+    arrow.clear();
+    tiny = std::max(1., std::round(2.7 * k() * dpr)) / dpr;
+    if (!news.oldName.isEmpty()) {
+        const double gap = 7 * tiny, arrows = 3 * 5 * tiny, whole = wide(news.oldName) * tiny + gap + arrows + gap + wide(news.newName) * tiny;
+        double x = std::round((heart().x() - whole / 2) * dpr) / dpr;
+        const double y = std::round((heart().y() + 5 * cell + 17 * k()) * dpr) / dpr, spacing = std::round(tiny * 4 / 3 * dpr) / dpr;
+        const auto line = [&](const QString& number) { return LaunchShow::lay(number.toLatin1().constData(), float(x), float(y), float(tiny), float(spacing), 0); };
+        const QVector<LaunchShow::Block> from = line(news.oldName);
+        for (int i = 0; i < from.size(); ++i)
+            smallOld << Small{{old[i].x, old[i].y}, {from[i].x, from[i].y}, from[i].row, from[i].top};
+        x = std::round((x + wide(news.oldName) * tiny + gap) * dpr) / dpr;
+        for (int which = 0; which < 3; ++which)
+            for (int row = 0; row < 5; ++row)
+                for (int thick = 0; thick < 2; ++thick)
+                    arrow << QPointF(x + (which * 5 + 2 - std::abs(row - 2) + thick) * tiny, y + (3 + row) * tiny);
+        x = std::round((x + arrows + gap) * dpr) / dpr;
+        for (const LaunchShow::Block& each : line(news.newName))
+            smallNew << Small{{each.x, each.y}, {each.x, each.y}, each.row, each.top};
+    }
+
     mark = LaunchShow::wordmark(LaunchShow::markFor(float(300 * k() * dpr)), 1, float(0.8 * k() * dpr), markMargin);
     shine = mark;
     for (int y = 0; y < shine.height(); ++y) {
@@ -468,6 +510,36 @@ void UpdateScene::lay() {
     };
     light = glow(560 * k(), QColor(accent().top), 0.62);
     halo = glow(std::min(double(width()), 380 * k()), QColor(accent().top), 0.9);
+    // Beams behind the finished number. Two pictures that take turns look as if they moved, and nothing has to be turned.
+    for (int which = 0; which < 2; ++which) {
+        const double size = 620 * k();
+        QImage image(QSize(1, 1) * qRound(size * dpr), QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::transparent);
+        QPainter painter(&image);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(Qt::NoPen);
+        painter.translate(image.width() / 2., image.height() / 2.);
+        const double reach = image.width() / 2.;
+        for (int i = 0; i < 13; ++i) {
+            const double angle = 2 * kPi * (i + 0.7 * noise(i, 61 + which)) / 13, half = 0.05 + 0.075 * noise(i, 63 + which), strength = 0.10 + 0.13 * noise(i, 65 + which);
+            QRadialGradient fades(0, 0, reach * (0.7 + 0.3 * noise(i, 67 + which)));
+            QColor from = mix(QColor(accent().top), Qt::white, 0.35);
+            from.setAlphaF(float(strength));
+            fades.setColorAt(0, from);
+            from.setAlphaF(float(strength * 0.6));
+            fades.setColorAt(0.45, from);
+            from.setAlphaF(0);
+            fades.setColorAt(1, from);
+            // Soft at its sides.
+            for (const double part : {1., 0.7, 0.4}) {
+                QPolygonF beam{QPointF(0, 0), QPointF(std::cos(angle - half * part), std::sin(angle - half * part)) * reach, QPointF(std::cos(angle + half * part), std::sin(angle + half * part)) * reach};
+                painter.setBrush(fades);
+                painter.drawPolygon(beam);
+            }
+        }
+        painter.end();
+        rays[which] = QPixmap::fromImage(image);
+    }
 }
 
 void UpdateScene::paintBackdrop() {
@@ -535,7 +607,7 @@ double UpdateScene::wave(double x) const {
 // A tilted ring around the place of the number.
 QPointF UpdateScene::around(const Bit& bit, double* depth) const {
     const double t = std::max(0., now() - std::max(broke, 0.)), size = k();
-    const double angle = 2 * kPi * bit.a + t * (0.55 + 0.4 * bit.c), reach = 0.78 + 0.36 * bit.b;
+    const double angle = 2 * kPi * bit.a + turn * (0.55 + 0.4 * bit.c), reach = 0.78 + 0.36 * bit.b;
     *depth = std::sin(angle);
     const double lean = 0.16 * std::cos(angle);
     return heart() + QPointF(std::cos(angle) * 222 * reach * size, (std::sin(angle) * 62 * reach + lean * 180 + (bit.c - 0.5) * 74 + 5 * std::sin(t * 1.3 + 6 * bit.b)) * size);
@@ -544,7 +616,7 @@ QPointF UpdateScene::around(const Bit& bit, double* depth) const {
 UpdateScene::Placed UpdateScene::place(const Bit& bit) const {
     const double t = now();
     // The new launcher: they come out of the logo's place.
-    if (arrives) {
+    if (plain()) {
         const double at = mood == Mood::Unfolding ? since() - 0.12 : mood == Mood::Folded ? 0 : mood == Mood::Leaving ? 60 : since() + kUnfolds - 0.12;
         const double part = calm ? 1 : inTurn(bit.order, at);
         return {mixed(area().center(), bit.to, part), cell, clamp(part * 3), 1, part > 0.97 ? 0.8 * (1 - clamp((at - 0.45 - 0.38 * bit.order) / 0.35)) : 0.8 * part, clamp((part - 0.85) / 0.15), 1, bit.row, bit.topTo};
@@ -577,7 +649,7 @@ UpdateScene::Placed UpdateScene::place(const Bit& bit) const {
 void UpdateScene::paintNumber(QPainter& painter) {
     const double edge = std::max(1., std::round(cell * 0.32 * devicePixelRatioF()) / devicePixelRatioF()), line = std::max(1., std::round(cell / 7));
     // Where the new number is going to be.
-    if (!arrives && broke >= 0 && failedAt < 0) {
+    if (!plain() && broke >= 0 && failedAt < 0) {
         painter.setOpacity(veil * lands((now() - broke - 0.35) / 0.5) * 0.42);
         for (int i = 0; i < count; ++i)
             if (bits[i].flies < 0 || now() < bits[i].flies + kFlies)
@@ -586,15 +658,15 @@ void UpdateScene::paintNumber(QPainter& painter) {
     QVector<Placed> all;
     all.reserve(bits.size());
     for (const Bit& bit : bits) {
-        if (calm && !arrives && (failedAt >= 0 ? !bit.had : bit.flies < 0))
+        if (calm && !plain() && (failedAt >= 0 ? !bit.had : bit.flies < 0))
             continue;
-        if ((failedAt >= 0 && !bit.had) || (arrives && !bit.has))
+        if ((failedAt >= 0 && !bit.had) || (plain() && !bit.has))
             continue;
         const Placed each = place(bit);
         if (each.solid > 0.01)
             all << each;
     }
-    if (calm && failedAt < 0 && !arrives && released < 1)
+    if (calm && failedAt < 0 && !plain() && released < 1)
         for (const Bit& bit : bits)     // the old number until something of the new one is there
             all << Placed{bit.from, cell, 1, 0, 0, 1, 1, bit.rowFrom, bit.topFrom};
     std::stable_sort(all.begin(), all.end(), [](const Placed& a, const Placed& b) { return a.depth < b.depth; });
@@ -628,20 +700,103 @@ void UpdateScene::paintNumber(QPainter& painter) {
         }
     painter.setOpacity(veil);
 
-    // At the wave's height some fly off.
-    const double burst = waveAt < 0 ? -1 : now() - waveAt - 0.30;
-    if (burst < 0 || burst > 1.3 || calm)
+}
+
+// As the ring falls into the number, squares fly off to all sides.
+void UpdateScene::paintBurst(QPainter& painter) {
+    const double burst = shock();
+    if (burst < 0 || burst > 1.9)
         return;
-    for (int i = 0; i < 46; ++i) {
-        const double lives = 0.65 + 0.6 * noise(i, 21), age = burst - 0.28 * noise(i, 22);
+    for (int i = 0; i < 120; ++i) {
+        const double lives = 0.8 + 1.0 * noise(i, 21), age = burst - 0.06 * noise(i, 22);
         if (age < 0 || age > lives)
             continue;
-        const double angle = 2 * kPi * noise(i, 23), speed = (90 + 230 * noise(i, 24)) * k(), out = speed * (1 - std::exp(-3 * age)) / 1.6;
-        const double size = (3 + 5 * noise(i, 25)) * k();
-        const QPointF at = heart() + QPointF(std::cos(angle) * (out + 120 * k()), std::sin(angle) * (out * 0.8 + 36 * k()) + 60 * k() * age * age);
+        const double angle = 2 * kPi * noise(i, 23), speed = (150 + 620 * noise(i, 24) * noise(i, 27)) * k(), out = speed * (1 - std::exp(-2.6 * age)) / 1.6;
+        const double size = (3 + 7 * noise(i, 25)) * k() * (1 - 0.4 * age / lives);
+        const QPointF at = heart() + QPointF(std::cos(angle) * (out + 90 * k()), std::sin(angle) * (out * 0.85 + 40 * k()) + 90 * k() * age * age);
         painter.setOpacity(veil * clamp((lives - age) / 0.35));
         painter.fillRect(QRectF(at.x() - size / 2, at.y() - size / 2, size, size), noise(i, 26) < 0.4 ? QColor(Qt::white) : mix(QColor(accent().top), Qt::white, 0.25));
     }
+    painter.setOpacity(veil);
+}
+
+// Small squares that keep to the ring, with what is left of their light behind them. They fall into the number with it, and come out again as a wide, calm one.
+void UpdateScene::paintSparks(QPainter& painter, bool front) {
+    const double t = now(), after = shock();
+    if (calm || failedAt >= 0 || (after < 0 && (plain() || broke < 0 || t < broke)))
+        return;
+    const double comes = after >= 0 ? clamp(after / 0.35) * 0.55 : clamp((t - broke - 0.1) / 0.7) * (0.55 + 0.45 * done());
+    const double reach = after >= 0 ? mixed(0.25, 1.22, lands(after / 1.1)) : 1 - 0.94 * travels(falls < 0 ? 0 : (t - falls) / kFall);
+    const double speed = mood == Mood::Building ? 0.5 + done() : falls >= 0 && after < 0 ? 1.8 : 0.35;
+    for (int i = 0; i < kSparks; ++i) {
+        const double far = 0.62 + 0.72 * noise(i, 52), angle = 2 * kPi * noise(i, 51) + turn * (1.75 - far);
+        if ((std::sin(angle) > 0) != front)
+            continue;
+        const double near = 0.5 + 0.5 * std::sin(angle), size = std::max(1., (1.6 + 3.4 * noise(i, 53)) * k() * (0.6 + 0.6 * near));
+        const QColor color = i % 4 ? mix(QColor(accent().top), Qt::white, 0.15 + 0.5 * noise(i, 54)) : QColor(Qt::white);
+        for (int behind = 0; behind < 4; ++behind) {
+            const double a = angle - behind * 0.055 * speed, wave = 0.16 * std::cos(a);
+            const QPointF at = heart() + QPointF(std::cos(a) * 236 * far, std::sin(a) * 66 * far + wave * 180 + (noise(i, 55) - 0.5) * 46) * k() * reach;
+            painter.setOpacity(veil * comes * (0.35 + 0.65 * near) * (behind ? 0.42 / behind : 1));
+            painter.fillRect(QRectF(at.x() - size / 2, at.y() - size / 2, size, size), color);
+        }
+    }
+    painter.setOpacity(veil);
+}
+
+// The ground is made of the squares it came in: a wave of light goes through them from the number to the edges, and soft ones while it is built.
+void UpdateScene::paintFloor(QPainter& painter) {
+    if (calm || failedAt >= 0)
+        return;
+    const double after = shock(), size = std::round(44 * k()), beat = mood == Mood::Building && broke >= 0 && now() > broke ? std::fmod((now() - broke) * 0.95, 1.) : -1;
+    const double front = after >= 0 ? 760 * k() * lands(after / 1.5) : -1, strength = after >= 0 ? 0.62 * clamp(1 - after / 1.25) : 0;
+    if (strength <= 0 && beat < 0)
+        return;
+    const QRectF visible = area();
+    const QColor color = mix(QColor(accent().top), Qt::white, 0.25);
+    int i = 0;
+    for (double y = visible.top(); y < visible.bottom(); y += size)
+        for (double x = visible.left(); x < visible.right(); x += size, ++i) {
+            const QRectF tile = QRectF(x, y, size, size).intersected(visible);
+            const double far = std::hypot(tile.center().x() - heart().x(), tile.center().y() - heart().y()) + 30 * k() * (noise(i, 71) - 0.5);
+            double lit = strength > 0 ? strength * bell(far - front, 74 * k()) : 0;
+            if (beat >= 0)
+                lit += (0.05 + 0.13 * done()) * (1 - beat) * bell(far - (90 + 330 * beat) * k(), 48 * k());
+            if (lit < 0.012)
+                continue;
+            painter.setOpacity(veil * std::min(1., lit));
+            painter.fillRect(tile.adjusted(1, 1, -1, -1), color);
+        }
+    painter.setOpacity(veil);
+}
+
+// "v9 >>> v10": the old number comes out of the large one, the arrows fill with the work, and the new one stands there when it is done.
+void UpdateScene::paintSteps(QPainter& painter) {
+    if (smallOld.isEmpty() || (!calm && !plain() && (broke < 0 || now() < broke)))
+        return;
+    const double gone = failedAt < 0 ? 1 : 1 - clamp((now() - failedAt) / 0.3);
+    const double comes = gone * (plain() && !calm ? mood == Mood::Folded ? 0 : mood == Mood::Unfolding ? clamp((since() - 0.38) / 0.2) : 1 : 1);
+    if (comes <= 0)
+        return;
+    const double edge = std::max(1., std::round(tiny * 0.4)), part = calm || plain() ? 1 : travels((now() - broke) / 0.6);
+    const auto square = [&](const QPointF& at, double size, const LaunchShow::Inks& inks, double solid) {
+        painter.setOpacity(veil * comes * solid);
+        painter.fillRect(QRectF(at.x(), at.y() + size, size, edge), QColor(8, 9, 15));
+        painter.fillRect(QRectF(at, QSizeF(size, size)), inks.face);
+    };
+    for (const Small& each : smallOld)
+        square(mixed(each.from, each.to, part), mixed(cell, tiny, part), LaunchShow::ink(false, (each.row + 0.5) / LaunchShow::kRows), mixed(1, 0.82, part));
+    const double filled = calm || plain() ? 1 : done(), beat = calm ? 1 : 0.5 + 0.5 * std::sin(now() * 5);
+    for (int i = 0; i < arrow.size(); ++i) {
+        const double lit = clamp(filled * 3 - i / 10), pulse = calm ? 0 : bell(std::fmod(now() * 1.1, 1.6) - 0.25 - (i / 10) * 0.22, 0.16);
+        painter.setOpacity(veil * comes * clamp((now() - (broke < 0 ? 0 : broke) - 0.35) / 0.3) * (0.22 + 0.78 * lit));
+        painter.fillRect(QRectF(arrow[i], QSizeF(tiny, tiny)), mix(QColor(accent().top), Qt::white, 0.10 + 0.6 * pulse + 0.1 * beat * lit));
+    }
+    const double there = calm || plain() ? 1 : shock() < 0 ? 0 : clamp(shock() / 0.18);
+    const double hop = calm || plain() || shock() < 0 ? 0 : 9 * k() * std::exp(-7 * shock()) * std::cos(14 * shock());
+    if (there > 0)
+        for (const Small& each : smallNew)
+            square(each.to - QPointF(0, hop), tiny, LaunchShow::ink(true, (each.row + 0.5) / LaunchShow::kRows), there);
     painter.setOpacity(veil);
 }
 
@@ -712,7 +867,7 @@ void UpdateScene::paintWords(QPainter& painter) {
     using Step = UpdateNews::Step;
     if (arrives)
         return;
-    const double size = wordSize(), y = heart().y() + 172 * k(), middle = area().center().x();
+    const double size = wordSize(), y = heart().y() + (smallOld.isEmpty() ? 172 : 190) * k(), middle = area().center().x();
     const double comes = calm || mood != Mood::Building ? 1 : clamp((now() - broke) / 0.3);
     if (mood == Mood::Opening)
         return;
@@ -747,14 +902,14 @@ void UpdateScene::paintWords(QPainter& painter) {
 }
 
 void UpdateScene::paintNews(QPainter& painter) {
-    if (!arrives || mood == Mood::Folded || mood == Mood::Unfolding)
+    if (!arrives || (mood != Mood::News && mood != Mood::Leaving))
         return;
     const double size = wordSize(), step = 40 * k();
     double wide = 0;
     for (const QString& line : news.news)
         wide = std::max(wide, across(line, size));
     const double bullet = std::round(8 * k()), left = area().center().x() - (wide + bullet + 14 * k()) / 2;
-    const double top = area().top() + area().height() * 0.575 + (3 - news.news.size()) * step / 2;
+    const double top = area().top() + area().height() * (smallOld.isEmpty() ? 0.575 : 0.60) + (3 - news.news.size()) * step / 2;
     for (int i = 0; i < news.news.size(); ++i) {
         const double part = calm || mood == Mood::Leaving ? 1 : inTurn(0, (since() - 0.10 - i * kLine) / kLineComes * 0.55);
         const double x = left - 46 * k() * (1 - part), y = top + i * step;
@@ -769,14 +924,32 @@ void UpdateScene::paintNews(QPainter& painter) {
 void UpdateScene::paintContents(QPainter& painter) {
     painter.save();
     painter.setClipRect(area(), Qt::IntersectClip);
+    paintFloor(painter);
+    // The window shakes for a moment when the ring falls into the number, which gives a little under it.
+    const double after = shock(), pull = calm || falls < 0 ? 0 : travels((now() - falls) / kFall);
+    if (after >= 0 && after < 0.5)
+        painter.translate(std::round(6 * k() * std::exp(-8 * after) * std::sin(after * 74)), std::round(5 * k() * std::exp(-8 * after) * std::cos(after * 61)));
     // The light grows with the number.
-    const double done = arrives ? 1 : clamp(released / std::max(1, count)), beat = 0.5 + 0.5 * std::sin(now() * 1.6);
-    const double flash = waveAt < 0 || calm ? 0 : bell((now() - waveAt - 0.42) / 0.32, 1);
-    const double size = light.width() / devicePixelRatioF();
-    painter.setOpacity(veil * clamp((failedAt >= 0 ? 0.22 : 0.30 + 0.42 * done) + 0.05 * beat + 0.3 * flash));
+    const double beat = 0.5 + 0.5 * std::sin(now() * 1.6), flash = after < 0 ? 0 : std::exp(-3.2 * after), size = light.width() / devicePixelRatioF();
+    if (after > 0) {
+        const double turns = 0.5 + 0.5 * std::sin(now() * 0.9), wide = rays[0].width() / devicePixelRatioF(), seen = clamp(after / 0.4);
+        for (int which = 0; which < 2; ++which) {
+            painter.setOpacity(veil * seen * (which ? turns : 1 - turns));
+            painter.drawPixmap(QRectF(heart().x() - wide / 2, heart().y() - wide / 2, wide, wide), rays[which], QRectF(rays[which].rect()));
+        }
+    }
+    painter.setOpacity(veil * clamp((failedAt >= 0 ? 0.22 : 0.30 + 0.42 * done()) + 0.05 * beat + 0.25 * pull * (after < 0) + 0.4 * flash));
     painter.drawPixmap(QRectF(heart().x() - size / 2, heart().y() - size / 2, size, size), light, QRectF(light.rect()));
     paintDust(painter);
     paintMark(painter);
+    paintSparks(painter, false);
+    painter.save();
+    const double grown = after < 0 ? 1 - 0.07 * pull : 1 + 0.17 * std::exp(-6.5 * after);
+    if (std::abs(grown - 1) > 0.004) {
+        painter.translate(heart());
+        painter.scale(grown, grown);
+        painter.translate(-heart());
+    }
     if (mood == Mood::Opening) {
         const double before = veil;
         veil *= clamp((since() - kNumberComes) / 0.25);
@@ -784,6 +957,16 @@ void UpdateScene::paintContents(QPainter& painter) {
         veil = before;
     } else {
         paintNumber(painter);
+    }
+    painter.restore();
+    painter.setOpacity(veil);
+    paintSteps(painter);
+    paintSparks(painter, true);
+    paintBurst(painter);
+    if (after >= 0 && after < 0.45) {
+        painter.setOpacity(veil * 0.5 * std::exp(-11 * after));
+        painter.fillRect(area(), mix(QColor(accent().top), Qt::white, 0.75));
+        painter.setOpacity(veil);
     }
     paintWords(painter);
     paintNews(painter);
