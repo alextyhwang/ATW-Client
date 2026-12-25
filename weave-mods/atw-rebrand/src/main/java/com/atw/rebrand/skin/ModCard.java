@@ -7,7 +7,7 @@ package com.atw.rebrand.skin;
 final class ModCard {
     /** Icon, name and switch in one row, and one line below them over the whole card. What is seen has the same room above and below. An icon has 24 x 24 pixels, each a little less than one of the GUI's, but whole real ones (icon). A card in the compact list has only the first row. */
     static final float HEIGHT = 90, STEP = HEIGHT + 4 + 8, COMPACT = 52, PAD = 12;
-    private static final float ICON = 36, NAME = PAD + ICON + 10, DOT = 4;
+    private static final float ICON = 36, NAME = PAD + ICON + 14, DOT = 4;
     static final String ONLY = "Only in ATW Client";
 
     String icon, name;
