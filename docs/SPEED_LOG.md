@@ -185,6 +185,7 @@ The changes overlap and can alter occlusion, synchronization and clock speed. A 
 
 | Change | Before | After | Kept |
 |---|---|---|---|
+| December 25: 1.8.9 with a shader pack on High, 2560x1440: a buffer for each piece of ground in place of OptiFine's Render Regions, which left holes in it. With, without, without, with; average and 1% low | A BSL in a forest 228, 158 and 228, 142; in flight 157, 67 and 154, 65. Mellow 354, 179 and 355, 230; 352, 101 and 352, 108 | A BSL 219, 161 and 220, 165; 153, 90 and 153, 95. Mellow 341, 222 and 343, 211; 344, 151 and 347, 196 | yes, for right pictures |
 | 1.8.9, [the lobby](LOBBY.md), v11, quiet: `groundLater` and `Animations.spread` together, on and off every half second, eight rounds. Their work lands in different frames, the pictures' mostly in the first after the tick, the map's in the second | A 638 FPS, 1% low 251 | 641, 279. Frames with a tick 27.0 % faster, +- 1.5; the slowest twentieth 17.3 %, +- 1.8; frames without a tick 1.4 % slower, +- 0.6, as they do that work now | yes |
 | The same way: the map's pictures from arrays (`MapBatch.arrays`) | A 543 FPS, 1% low 203 | 626, 230. Average 13.1 % faster, +- 1.3 | yes |
 | The same way: the font does not ask OpenGL for the color before each line (`TextColor.known`) | A 658 FPS, 1% low 317 | 661, 315. Average +0.5 %, +- 0.5: not decided | no, taken out again |
