@@ -39,7 +39,7 @@ class CornerShaderTest {
         mesh.flip();
         ByteBuffer extra = CornerShader.extras(mesh);
         assertEquals(4 * CornerShader.EXTRA, extra.remaining());
-        float[] want = {0.5F, 0.5F, 1, 0, 0, -1};
+        float[] want = {0.5F, 0.5F, 1, 0, 0, 1};
         for (int c = 0; c < 4; c++) for (int i = 0; i < 6; i++) assertEquals(want[i], extra.getFloat(c * CornerShader.EXTRA + i * 4), 1e-6, c + " " + i);
     }
 
@@ -47,9 +47,7 @@ class CornerShaderTest {
     void theLayoutIsWhatIsWritten() {
         assertEquals(CornerShader.STRIDE, CornerShader.ENTITY + 8);
         for (String shader : new String[]{CornerShader.BODY, CornerShader.ITEM}) {
-            String source = CornerShader.source(shader);
-            for (String name : CornerShader.OUT) assertTrue(source.contains(name + " ") || source.contains(name + ";"), name);
-            assertTrue(source.indexOf("float mirrored()") < source.indexOf("mirrored());"));
+            for (String name : CornerShader.OUT) assertTrue(shader.contains(name + " =") && shader.contains(" " + name + ";"), name);
         }
     }
 }

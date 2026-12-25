@@ -59,7 +59,8 @@ public final class CornerShader {
             + "    outUv = (place.xy + texel(coef) * texels / 256.0 + inset * 0.02) / atlas;\n"
             + "    outMiddle = (place.xy + texel(middle) * texels / 256.0) / atlas;\n"
             + "    if (way.w > 0.5) { outUv = moved(texel(coef)); outMiddle = moved(texel(middle)); }\n"
-            + "    rest(normalize(turned(normal)), normalize(turned(along.xyz)), along.w * mirrored());\n"
+            // A box that is mirrored has its texture the other way round, and so the side on which v grows.
+            + "    rest(normalize(turned(normal)), normalize(turned(along.xyz)), dot(row0.xyz, cross(row1.xyz, row2.xyz)) < 0.0 ? -along.w : along.w);\n"
             + "}\n";
 
     /** Things in hands and on heads. With way.w 1 what shines on them, in the color tint: way holds the cosine and sine of the picture's turn and how far it has moved. */
@@ -72,14 +73,8 @@ public final class CornerShader {
             // Normals go with the inverse of the matrix: its cofactors have the same direction.
             + "    vec3 a = row0.xyz, b = row1.xyz, d = row2.xyz, x = cross(b, d);\n"
             + "    vec3 n = vec3(dot(x, normal), dot(cross(d, a), normal), dot(cross(a, b), normal)) * sign(dot(a, x));\n"
-            + "    rest(normalize(n), normalize(turned(along.xyz)), along.w * mirrored());\n"
+            + "    rest(normalize(n), normalize(turned(along.xyz)), along.w);\n"
             + "}\n";
-
-    /** A box that is mirrored has its texture the other way round, and so the side on which v grows. */
-    private static final String MIRRORED = "float mirrored() { return dot(row0.xyz, cross(row1.xyz, row2.xyz)) < 0.0 ? -1.0 : 1.0; }\n";
-
-    /** With what all of them need. */
-    public static String source(String shader) { return shader.replace("void rest(", MIRRORED + "void rest("); }
 
     /** 24 corners of the unit cube: those of {@link Shape#mesh}, then the middle of the face as coefficients, and where u grows with the side of v. */
     public static float[] mesh() {

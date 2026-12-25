@@ -82,6 +82,12 @@ public final class Game {
         } catch (ReflectiveOperationException other) { return true; }
     }
 
+    static int texture(ResourceLocation of) {
+        net.minecraft.client.renderer.texture.TextureManager all = Minecraft.getMinecraft().getTextureManager();
+        if (all.getTexture(of) == null) all.bindTexture(of);
+        return all.getTexture(of).getGlTextureId();
+    }
+
     static ResourceLocation letters(int page) {
         FontRenderer font = Minecraft.getMinecraft().fontRendererObj;
         if (page < 0) return font.locationFontTexture;
