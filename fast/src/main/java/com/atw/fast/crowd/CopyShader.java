@@ -12,32 +12,41 @@ public final class CopyShader {
 
     private CopyShader() {}
 
-    /** Null when this shader is written in a way we do not know. */
-    public static String around(String own) {
+    /** With a record per copy as attributes. Null when this shader is written in a way we do not know. */
+    public static String around(String own) { return around(own, false); }
+
+    /** With the places in a uniform block, for versions whose pipelines know no data per copy ({@link Runs#blocks}). */
+    public static String blocks(String own) { return around(own, true); }
+
+    private static String around(String own, boolean blocks) {
         int main = own.indexOf("void main()");
         String head = main < 0 ? "" : own.substring(0, main);
         if (!reads(head, "Position")) return null;
         // Only the outline takes its color from the copy: it has no light of its own.
         boolean light = reads(head, "UV2"), flash = reads(head, "UV1"), normal = reads(head, "Normal");
         StringBuilder more = new StringBuilder();
-        in(more, 0, "vec4 AtwRow0");
-        in(more, 1, "vec4 AtwRow1");
-        in(more, 2, "vec4 AtwRow2");
+        // Some things are drawn twice at the very same depth, by different shaders.
+        more.append("invariant gl_Position;\n");
+        if (blocks) {
+            more.append("layout(std140) uniform AtwCopies { vec4 AtwCopy[").append(Runs.BLOCK * 4).append("]; };\n");
+            for (int i = 0; i < 3; i++) more.append("#define AtwRow").append(i).append(" AtwCopy[gl_InstanceID * 4 + ").append(i).append("]\n");
+            more.append("#define AtwLight ivec2(AtwCopy[gl_InstanceID * 4 + 3].xy)\n#define AtwOverlay ivec2(AtwCopy[gl_InstanceID * 4 + 3].zw)\n#define AtwColor AtwCopy[gl_InstanceID * 4 + 3]\n");
+        } else for (int i = 0; i < 3; i++) in(more, i, "vec4 AtwRow" + i);
         // Each function reads the attribute itself, because its second meaning begins only after it.
         more.append("vec3 atwPosition() { vec4 p = vec4(Position, 1.0); return vec3(dot(AtwRow0, p), dot(AtwRow1, p), dot(AtwRow2, p)); }\n#define Position atwPosition()\n");
         if (normal) more.append("vec3 atwNormal() {\n    vec3 a = AtwRow0.xyz, b = AtwRow1.xyz, c = AtwRow2.xyz, x = cross(b, c);\n")
                 .append("    vec3 n = vec3(dot(x, Normal), dot(cross(c, a), Normal), dot(cross(a, b), Normal)) * sign(dot(a, x));\n")
                 .append("    return trunc(clamp(normalize(n), -1.0, 1.0) * 127.0) / 127.0;\n}\n#define Normal atwNormal()\n");
         if (light) {
-            in(more, 3, "ivec2 AtwLight");
+            if (!blocks) in(more, 3, "ivec2 AtwLight");
             more.append("ivec2 atwLight() { return max(UV2, AtwLight); }\n#define UV2 atwLight()\n");
         }
         if (flash) {
-            in(more, 4, "ivec2 AtwOverlay");
+            if (!blocks) in(more, 4, "ivec2 AtwOverlay");
             more.append("#define UV1 AtwOverlay\n");
         }
         if (!light && reads(head, "Color")) {
-            in(more, 5, "vec4 AtwColor");
+            if (!blocks) in(more, 5, "vec4 AtwColor");
             more.append("#define Color AtwColor\n");
         }
         return head + more + own.substring(main);

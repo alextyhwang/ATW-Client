@@ -34,4 +34,13 @@ class CopyShaderTest {
         assertNull(CopyShader.around("in vec3 a_Position;\nvoid main() { }"));
         assertNull(CopyShader.around("in vec3 Position;\nvoid main(void) { }"));
     }
+
+    @Test
+    void withoutDataPerCopyThePlacesComeFromABlock() {
+        String ours = CopyShader.blocks(ITEM);
+        assertTrue(ours.contains("uniform AtwCopies { vec4 AtwCopy[1024]; };"));
+        assertTrue(ours.contains("#define AtwRow2 AtwCopy[gl_InstanceID * 4 + 2]"));
+        assertFalse(ours.contains("in vec4 AtwRow"));
+        assertFalse(ours.contains("in ivec2 AtwLight"));
+    }
 }

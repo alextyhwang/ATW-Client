@@ -3,6 +3,7 @@ package com.atw.modern.crowd;
 
 import com.atw.fast.crowd.CopyShader;
 import com.atw.fast.crowd.Runs;
+import com.atw.fast.crowd.Shelf;
 import com.atw.modern.Atw;
 import com.atw.modern.shaders.Packs;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
@@ -26,7 +27,6 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -63,44 +63,16 @@ public final class Copies {
     /** On {@link StagedVertexBuffer.Draw}. */
     public interface Carrier { Ride atw$ride(boolean wanted); }
 
-    /** The corners of one thing with one texture. */
-    private static final class Model {
-        final RenderType type;
-        final Store store;
-        final int first, corners;
-        final float[] box;
-        Model(RenderType type, Store store, int first, int corners, float[] box) { this.type = type; this.store = store; this.first = first; this.corners = corners; this.box = box; }
-    }
-
-    /** One thing as it can be asked for: shining or not, in these colors, or only its outline. */
-    private static final class Look {
-        FoilType foil;
-        int[] tints;
-        boolean outline, never;
-        int asked, frame;
-        int[] models;
-        Look next;
-    }
-
-    /** All corners of one layout. */
-    private static final class Store {
-        final VertexFormat format;
-        byte[] data = new byte[1 << 16];
-        int end, sent;
-        GpuBuffer buffer;
-        Store(VertexFormat format) { this.format = format; }
-    }
-
     private static final class Way { RenderPipeline copies; boolean good, bad; }
 
-    private static final int MOST = 24 << 20, IDLE = 1200, RING = 6;
+    private static final int RING = 6;
     private static final VertexFormat RECORD = VertexFormat.builder(1).addAttribute("AtwRow0", GpuFormat.RGBA32_FLOAT).addAttribute("AtwRow1", GpuFormat.RGBA32_FLOAT)
             .addAttribute("AtwRow2", GpuFormat.RGBA32_FLOAT).addAttribute("AtwLight", GpuFormat.RG16_SINT).addAttribute("AtwOverlay", GpuFormat.RG16_SINT)
             .addAttribute("AtwColor", GpuFormat.RGBA8_UNORM).build();
-    private static final Map<List<BakedQuad>, Look> LOOKS = new IdentityHashMap<>();
-    private static final ArrayList<Model> MODELS = new ArrayList<>();
-    private static final Map<VertexFormat, Store> STORES = new IdentityHashMap<>();
+    private static final Shelf<RenderType, VertexFormat> SHELF = new Shelf<>();
+    private static final String OUTLINE = "outline";
     private static final Map<RenderPipeline, Way> WAYS = new IdentityHashMap<>();
+    private static final int[] NONE = {};
     private static final Runs RUNS = new Runs();
     private static final ArrayList<Ride> WAITING = new ArrayList<>();
     private static final List<ArrayList<GpuBuffer>> FREE = new ArrayList<>();
@@ -115,7 +87,7 @@ public final class Copies {
     private static boolean why(String reason) { if (LOG) WHY.merge(reason, 1, Integer::sum); return false; }
 
     private static boolean broken, reported, pack = true;
-    private static int frame, longest, taken;
+    private static int frame, taken;
     /** The draw the game asked corners for last, and the one it is about to do. */
     private static StagedVertexBuffer.Draw building;
     private static Ride next;
@@ -150,19 +122,17 @@ public final class Copies {
         if (where == ItemDisplayContext.GUI || where.firstPerson() || submit.quads().isEmpty()) return why("in " + where);
         try {
             if (outline && asked(DEPTH, submit) || !outline && submit.foilType() == FoilType.STANDARD && asked(RECOLORED, renderer)) return why("Lunar's own look");
-            Look look = look(submit, outline);
+            Shelf.Look look = SHELF.look(submit.quads(), outline ? OUTLINE : submit.foilType(), outline ? NONE : submit.tintLayers());
             if (look.never) return why("cannot be kept: " + submit.quads().get(0).materialInfo().sprite().contents().name());
-            look.frame = frame;
             if (look.models == null) {
-                // What is only there for a moment is not worth keeping.
-                if (++look.asked < 3) return why("new");
-                build(submit, look);
+                if (!look.wanted()) return why("new");
+                build(submit, look, outline);
                 if (look.never) return false;
             }
-            for (int model : look.models) if (!way(MODELS.get(model).type)) return why("no way yet for " + ((TypeAccess) (Object) MODELS.get(model).type).atw$pipeline().getLocation() + " @" + Integer.toHexString(System.identityHashCode(((TypeAccess) (Object) MODELS.get(model).type).atw$pipeline())));
+            for (int model : look.models) if (!way(SHELF.model(model).type)) return why("no way yet for " + ((TypeAccess) (Object) SHELF.model(model).type).atw$pipeline().getLocation() + " @" + Integer.toHexString(System.identityHashCode(((TypeAccess) (Object) SHELF.model(model).type).atw$pipeline())));
             Matrix4fc m = submit.pose().pose();
             for (int number : look.models) {
-                Model model = MODELS.get(number);
+                Shelf.Model<RenderType, VertexFormat> model = SHELF.model(number);
                 VertexConsumer out = corners.apply(model.type);
                 Ride ride = ((Carrier) building).atw$ride(true);
                 if (outline) corners(out, m, model.box);
@@ -181,33 +151,15 @@ public final class Copies {
 
     private static int rgba(int argb) { return argb & 0xFF00FF00 | argb >> 16 & 255 | (argb & 255) << 16; }
 
-    private static Look look(ItemFeatureRenderer.Submit submit, boolean outline) {
-        FoilType foil = outline ? FoilType.NONE : submit.foilType();
-        Look first = LOOKS.get(submit.quads());
-        int many = 0;
-        for (Look look = first; look != null; look = look.next, many++)
-            if (look.outline == outline && look.foil == foil && (outline || Arrays.equals(look.tints, submit.tintLayers()))) return look;
-        Look look = new Look();
-        look.outline = outline;
-        look.foil = foil;
-        look.tints = submit.tintLayers().clone();
-        // Somebody changes the colors all the time.
-        look.never = many > 60;
-        if (look.never) return look;
-        look.next = first;
-        LOOKS.put(submit.quads(), look);
-        return look;
-    }
-
     /** Lets the game write the corners once, standing straight, without light. */
-    private static void build(ItemFeatureRenderer.Submit submit, Look look) {
+    private static void build(ItemFeatureRenderer.Submit submit, Shelf.Look look, boolean outline) {
         look.never = true;
         ArrayList<RenderType> types = new ArrayList<>();
         for (BakedQuad quad : submit.quads()) {
-            RenderType type = type(quad, look);
+            RenderType type = type(quad, submit.foilType(), outline);
             if (type == null) continue;
             // Moving pictures only move while somebody says that they are seen, and see-through ones have to be sorted.
-            if (quad.materialInfo().sprite().contents().isAnimated() || !look.outline && type.sortOnUpload() || type.primitiveTopology() != PrimitiveTopology.QUADS) return;
+            if (quad.materialInfo().sprite().contents().isAnimated() || !outline && type.sortOnUpload() || type.primitiveTopology() != PrimitiveTopology.QUADS) return;
             if (!types.contains(type)) types.add(type);
         }
         int[] models = new int[types.size()];
@@ -219,10 +171,10 @@ public final class Copies {
             try (ByteBufferBuilder room = new ByteBufferBuilder(1 << 14)) {
                 BufferBuilder out = new BufferBuilder(room, PrimitiveTopology.QUADS, type.format());
                 for (BakedQuad quad : submit.quads()) {
-                    if (type(quad, look) != type) continue;
+                    if (type(quad, submit.foilType(), outline) != type) continue;
                     int tint = quad.materialInfo().tintIndex();
-                    FLAT.setColor(look.outline || !quad.materialInfo().isTinted() || tint < 0 || tint >= look.tints.length ? -1 : look.tints[tint]);
-                    quad(out, STRAIGHT, quad, look.foil);
+                    FLAT.setColor(outline || !quad.materialInfo().isTinted() || tint < 0 || tint >= look.tints().length ? -1 : look.tints()[tint]);
+                    quad(out, STRAIGHT, quad, outline ? FoilType.NONE : submit.foilType());
                     for (int c = 0; c < 4; c++) for (int k = 0; k < 3; k++) {
                         float at = quad.position(c).get(k);
                         box[k] = Math.min(box[k], at);
@@ -231,16 +183,8 @@ public final class Copies {
                 }
                 try (MeshData mesh = out.buildOrThrow()) {
                     if (mesh.vertexBuffer().remaining() != mesh.drawState().vertexCount() * type.format().getVertexSize()) return;
-                    Store store = STORES.computeIfAbsent(type.format(), Store::new);
-                    ByteBuffer corners = mesh.vertexBuffer();
-                    int size = corners.remaining(), many = mesh.drawState().vertexCount();
-                    if (store.end + size > MOST) return;
-                    if (store.end + size > store.data.length) store.data = Arrays.copyOf(store.data, Math.max(store.data.length * 2, store.end + size));
-                    corners.get(store.data, store.end, size);
-                    models[i] = MODELS.size();
-                    MODELS.add(new Model(type, store, store.end / type.format().getVertexSize(), many, box));
-                    store.end += size;
-                    longest = Math.max(longest, many / 4 * 6);
+                    models[i] = SHELF.put(type, type.format(), type.format().getVertexSize(), mesh.vertexBuffer(), box);
+                    if (models[i] < 0) return;
                 }
             }
         }
@@ -248,10 +192,10 @@ public final class Copies {
         look.never = false;
     }
 
-    private static RenderType type(BakedQuad quad, Look look) {
+    private static RenderType type(BakedQuad quad, FoilType foil, boolean outline) {
         BakedQuad.MaterialInfo of = quad.materialInfo();
-        if (look.outline) return of.itemRenderType().outline().orElse(null);
-        return look.foil == FoilType.NONE ? of.itemRenderType() : look.foil == FoilType.STANDARD ? of.itemGlintRenderType() : of.itemGlintSpecialRenderType();
+        if (outline) return of.itemRenderType().outline().orElse(null);
+        return foil == FoilType.NONE ? of.itemRenderType() : foil == FoilType.STANDARD ? of.itemGlintRenderType() : of.itemGlintSpecialRenderType();
     }
 
     /** The game's own corners of a quad. */
@@ -321,21 +265,21 @@ public final class Copies {
     public static void send() {
         if (WAITING.isEmpty() || broken) return;
         try {
-            for (Store store : STORES.values()) if (store.sent < store.end) {
-                if (store.buffer == null || store.buffer.size() < store.end) {
-                    if (store.buffer != null) store.buffer.close();
-                    store.buffer = RenderSystem.getDevice().createBuffer(() -> "ATW copies, corners", GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST, Math.max(1 << 18, store.data.length));
-                    store.sent = 0;
+            for (Shelf.Store<VertexFormat> store : SHELF.stores()) if (store.waiting()) {
+                if (store.buffer == null || ((GpuBuffer) store.buffer).size() < store.end()) {
+                    if (store.buffer != null) ((GpuBuffer) store.buffer).close();
+                    store.buffer = RenderSystem.getDevice().createBuffer(() -> "ATW copies, corners", GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST, store.room());
+                    store.again();
                 }
-                ByteBuffer more = ByteBuffer.allocateDirect(store.end - store.sent).put(store.data, store.sent, store.end - store.sent).flip();
-                RenderSystem.getDevice().createCommandEncoder().writeToBuffer(store.buffer.slice(store.sent, more.remaining()), more);
-                store.sent = store.end;
+                int from = store.sent();
+                ByteBuffer more = store.fresh();
+                RenderSystem.getDevice().createCommandEncoder().writeToBuffer(((GpuBuffer) store.buffer).slice(from, more.remaining()), more);
             }
             ByteBuffer records = RUNS.write();
             GpuBuffer to = buffer(records.remaining());
             RenderSystem.getDevice().createCommandEncoder().writeToBuffer(to.slice(0, records.remaining()), records);
             for (Ride ride : WAITING) ride.records = to;
-            RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS).getBuffer(longest);
+            RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS).getBuffer(SHELF.longest() / 4 * 6);
         } catch (RuntimeException | LinkageError error) { stop(error); }
         WAITING.clear();
     }
@@ -383,12 +327,12 @@ public final class Copies {
             pass.setUniform("DynamicTransforms", type.dynamicTransforms());
             for (PreparedRenderType.Texture texture : type.textures()) pass.setUniform(texture.name(), texture.textureView(), texture.sampler());
             RenderSystem.AutoStorageIndexBuffer order = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
-            pass.setIndexBuffer(order.getBuffer(longest), order.type());
+            pass.setIndexBuffer(order.getBuffer(SHELF.longest() / 4 * 6), order.type());
             pass.setVertexBuffer(1, ride.records.slice());
-            Store bound = null;
+            Shelf.Store<VertexFormat> bound = null;
             for (Runs.Run run : ride.runs) {
-                Model model = MODELS.get(run.model);
-                if (model.store != bound) pass.setVertexBuffer(0, (bound = model.store).buffer.slice());
+                Shelf.Model<RenderType, VertexFormat> model = SHELF.model(run.model);
+                if (model.store != bound) pass.setVertexBuffer(0, ((GpuBuffer) (bound = model.store).buffer).slice());
                 pass.drawIndexed(model.corners / 4 * 6, run.count(), 0, model.first, run.first());
             }
             if (!reported) { reported = true; Atw.log("Copies: things in hands ride along"); }
@@ -400,7 +344,7 @@ public final class Copies {
     public static void frame() {
         frame++;
         if (LOG && frame % 300 == 0) {
-            StringBuilder all = new StringBuilder("Copies, " + MODELS.size() + " models, " + WAYS.size() + " ways");
+            StringBuilder all = new StringBuilder("Copies, " + SHELF.models() + " models, " + WAYS.size() + " ways");
             WHY.forEach((reason, times) -> all.append(String.format(java.util.Locale.ROOT, "\n  %7.2f  %s", times / 300.0, reason)));
             WHY.clear();
             Atw.log(all.toString());
@@ -409,19 +353,9 @@ public final class Copies {
         RUNS.clear();
         WAITING.clear();
         pack = Packs.IRIS && Shaded.pack();
-        if (frame % IDLE != 0 || LOOKS.isEmpty()) return;
-        // Everything new from time to time when much of it is not seen any more, as after a change of resource packs.
-        int idle = 0, all = 0;
-        for (Look first : LOOKS.values()) for (Look look = first; look != null; look = look.next) { all++; if (frame - look.frame > IDLE) idle++; }
-        if (idle * 2 > all) forget();
-    }
-
-    private static void forget() {
-        LOOKS.clear();
-        MODELS.clear();
-        for (Store store : STORES.values()) if (store.buffer != null) store.buffer.close();
-        STORES.clear();
-        longest = 0;
+        if (!SHELF.stale()) return;
+        for (Shelf.Store<VertexFormat> store : SHELF.stores()) if (store.buffer != null) ((GpuBuffer) store.buffer).close();
+        SHELF.clear();
     }
 
     /** Apart, so that Iris is only touched where it is. */

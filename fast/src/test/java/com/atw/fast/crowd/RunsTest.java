@@ -47,4 +47,22 @@ class RunsTest {
         runs.clear();
         assertFalse(runs.waiting());
     }
+
+    @Test
+    void blocksBeginWhereTheCardAllowsIt() {
+        Runs runs = new Runs();
+        List<Runs.Run> riders = new ArrayList<>();
+        for (int i = 0; i < 5; i++) runs.of(riders, 0).row(runs.of(riders, 0).add(240 | 32 << 16, 3 | 10 << 16, 0) + 8, 7, 8, 9, i);
+        runs.of(riders, 1).add(0, 0, 0xFF0080FF);
+        ByteBuffer all = runs.blocks(256, new boolean[]{false, true});
+        assertEquals(768, all.remaining());
+        assertEquals(512, riders.get(1).first());
+        assertEquals(4, all.getFloat(4 * 64 + 44));
+        assertEquals(240, all.getFloat(48));
+        assertEquals(32, all.getFloat(52));
+        assertEquals(10, all.getFloat(60));
+        assertEquals(1, all.getFloat(512 + 48));
+        assertEquals(128 / 255F, all.getFloat(512 + 52), 1e-6);
+        assertEquals(1, all.getFloat(512 + 60));
+    }
 }

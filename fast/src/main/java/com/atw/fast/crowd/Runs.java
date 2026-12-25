@@ -82,6 +82,34 @@ public final class Runs {
         return out;
     }
 
+    /** How many copies one block of {@link #blocks} holds: 16 KB, what every OpenGL gives. */
+    public static final int BLOCK = 256;
+
+    /**
+     * The same for versions whose pipelines know no data per copy: for a uniform block of vec4, four for each copy. The first three are the rows. The fourth is the light and the
+     * place of the flash as four numbers, or the color, 0 to 1. A block begins at a multiple of align bytes and holds {@link #BLOCK} copies at most; {@link Run#first} counts
+     * the bytes where a run's first block begins, the others follow every BLOCK copies.
+     */
+    public ByteBuffer blocks(int align, boolean[] colored) {
+        int all = 0;
+        for (int i = sent; i < used; i++) all += (pool.get(i).count * 64 + align - 1) / align * align;
+        if (out.capacity() < all) out = ByteBuffer.allocateDirect(all * 2).order(ByteOrder.LITTLE_ENDIAN);
+        out.clear();
+        for (int at = 0; sent < used; sent++) {
+            Run run = pool.get(sent);
+            boolean color = colored[run.model];
+            run.first = at;
+            for (int c = 0, from = 0, to = at; c < run.count; c++, from += INTS, to += 64) {
+                for (int i = 0; i < 12; i++) out.putInt(to + i * 4, run.data[from + i]);
+                int light = run.data[from + 12], flash = run.data[from + 13], tint = run.data[from + 14];
+                for (int i = 0; i < 4; i++) out.putFloat(to + 48 + i * 4, color ? (tint >> i * 8 & 255) / 255F : (short) ((i < 2 ? light : flash) >> (i & 1) * 16));
+            }
+            at += (run.count * 64 + align - 1) / align * align;
+        }
+        out.limit(all);
+        return out;
+    }
+
     /** The frame is drawn: every run can be used again. */
     public void clear() { used = sent = 0; }
 }
