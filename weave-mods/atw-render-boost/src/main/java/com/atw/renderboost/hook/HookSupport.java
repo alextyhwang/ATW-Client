@@ -1,6 +1,7 @@
 package com.atw.renderboost.hook;
 
 import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.*;
 
 final class HookSupport {
@@ -36,4 +37,24 @@ final class HookSupport {
         }
         return false;
     }
+
+    static void get(ClassNode node, String name, String field, String desc) { get(node, name, field, desc, desc); }
+
+    static void get(ClassNode node, String name, String field, String as, String desc) {
+        Type type = Type.getType(desc);
+        MethodNode method = new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_SYNTHETIC, name, "()" + as, null, null);
+        method.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        method.instructions.add(new FieldInsnNode(Opcodes.GETFIELD, node.name, field, desc));
+        method.instructions.add(new InsnNode(type.getOpcode(Opcodes.IRETURN)));
+        method.maxStack = type.getSize();
+        method.maxLocals = 1;
+        node.methods.add(method);
+    }
+
+    static AbstractInsnNode real(AbstractInsnNode insn) { while (insn.getOpcode() < 0) insn = insn.getNext(); return insn; }
+
+    static AbstractInsnNode back(AbstractInsnNode insn) { do insn = insn.getPrevious(); while (insn.getOpcode() < 0); return insn; }
+
+    /** While hooks run, Weave puts something before the names of methods that Lunar replaces. */
+    static boolean named(String name, String wanted) { return name.equals(wanted) || name.endsWith("$" + wanted) && name.startsWith("$weave"); }
 }

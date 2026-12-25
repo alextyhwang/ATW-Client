@@ -262,7 +262,7 @@ void OfflineLauncher::scheduleRenderCore() {
 // Shrink it to fit inside the work area, keeping the aspect ratio.
 // As skin/Version.java writes it.
 static QString gameTitle(const QString& version) {
-    return QStringLiteral("ATW Client %1 - Minecraft %2").arg(BuildConfig::VERSION, version);
+    return QStringLiteral("ATW Client %1 - Minecraft %2").arg(BuildConfig::shown(), version);
 }
 
 static QSize fitGameWindow(int width, int height) {
@@ -894,7 +894,7 @@ bool OfflineLauncher::launch() {
         args << "-Datw.scene=" + scene;
     if (!Scenes::shaders().isEmpty())
         args << "-Datw.shaders=" + Scenes::shaders();
-    args << "-Datw.version=" + BuildConfig::VERSION << "-Datw.minecraft=" + config.gameVersion;
+    args << "-Datw.version=" + BuildConfig::shown() << "-Datw.minecraft=" + config.gameVersion;
     if (!ModTexts::pictures().isEmpty())
         args << "-Datw.mods=" + ModTexts::pictures();
     if (const QString marks = VersionFiles::marks(FS::getPackageRoot()); !marks.isEmpty())

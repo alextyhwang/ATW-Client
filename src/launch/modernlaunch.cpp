@@ -232,7 +232,7 @@ bool OfflineLauncher::launchModern(const Account& account) {
         args << "-Datw.scene=" + scene;
     if (!Scenes::shaders().isEmpty())
         args << "-Datw.shaders=" + Scenes::shaders();
-    args << "-Datw.version=" + BuildConfig::VERSION << "-Datw.minecraft=" + version.id;
+    args << "-Datw.version=" + BuildConfig::shown() << "-Datw.minecraft=" + version.id;
     if (!ModTexts::pictures().isEmpty())
         args << "-Datw.mods=" + ModTexts::pictures();
     if (const QString marks = VersionFiles::marks(root); !marks.isEmpty())

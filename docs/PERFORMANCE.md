@@ -16,8 +16,12 @@ newer versions run on [speed mods](SPEED_MODS.md). Starting quickly has [its own
 
 | What | Where | Why it is on |
 | --- | --- | --- |
+| Players, armor, things in hands and outlines in a handful of draws | [Overlay](../weave-mods/optimal-zone/docs/RENDERING.md) | 71 % more FPS in the lobby, on top of the names |
+| Names above heads in one buffer | [Overlay](../weave-mods/optimal-zone/docs/RENDERING.md) | 166 to 210 FPS in the lobby, 1% low 57 to 86, half the garbage |
 | Name parse cache | [Render Boost](../weave-mods/atw-render-boost/README.md) | 473 to 532 FPS in Bed Wars Practice ([numbers](archive/NAME_PARSE_PERFORMANCE.md)) |
 | OptiFine's Render Regions | option in the package | 626 to 1,017 FPS over terrain on an RTX 4070 ([numbers](archive/RENDER_REGIONS_QUALIFICATION.md)), no difference on Intel Iris Xe. On the Mac see [below](#189-on-the-mac) |
+| The ground in one draw a region, without the sides that look away | [Render Boost](../weave-mods/atw-render-boost/README.md#the-ground) | 290 to 387 FPS over terrain on the weak laptop. In the lobby on the RTX 4070 drawing the ground takes 0.08 instead of 0.35 ms, on the M3 Pro 0.30 instead of 0.57 ms, there with all sides |
+| Item frames' wood kept, their maps and the round shadows in one draw each | Render Boost | In the lobby on the RTX 4070 40 item frames take 0.09 instead of 0.34 ms. On the M3 Pro all of the lobby's entities 7.9 instead of 8.6 ms |
 | Small chunk buffers at first | Render Boost | 977 to 256 MB beside a 3 GB heap. Speed not measured |
 | No repeated chunk lists for players close together | Render Boost | With 80 players spread out that loop took 70 instead of 235 µs |
 | Fast reading of pictures | Render Boost | The weak laptop starts 4 s sooner |
@@ -88,6 +92,7 @@ Use a copy of a package, alone on a quiet computer. A forgotten game in the back
 | --- | --- |
 | Newer versions | A package with the test driver (`modern/build.py --test`): `settle`, `unlimit`, then `bench NAME SECONDS spin`, `sweep`, `fly` or `still`; `crowd 40` for players |
 | Is it real | `scripts/benchmarks/rounds.py`: three runs each in turns. It judges average and 1% low; for collectors also compare `p99`, `max` and `over33` |
+| 1.8.9 with everything a large lobby has, any computer | [The lobby](LOBBY.md): one command, two variants in turns, and where a frame goes |
 | 1.8.9 with a crowd, fast Windows PC | The [lab probe](VULKAN.md#measure-with-the-lab-probe) |
 | 1.8.9 on the Mac | [`scripts/mac/classic_measure.py`](../scripts/mac/classic_measure.py) in a copy of a package without an account: about eight minutes, no hands, also over SSH. It compares its pictures too and says when one is empty or when other programs disturbed a run |
 | 1.8.9 terrain or one spot | [`/atwboost bench 30 10 moving`](../weave-mods/atw-render-boost/README.md#benchmark) in a loaded world |

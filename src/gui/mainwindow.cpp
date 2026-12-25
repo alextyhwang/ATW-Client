@@ -46,6 +46,7 @@
 #include "core/mods/weavemods.h"
 #include "gui/style/atwtheme.h"
 #include "core/look/facestore.h"
+#include "core/shaders/lookstore.h"
 #include "core/look/scenes.h"
 #include "widgets/accountplate.h"
 #include "widgets/versionpanel.h"
@@ -98,9 +99,9 @@ QScrollArea* wrapPage(QWidget* page) {
 
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::load()), offlineLauncher(config, false, NULL){
 #ifdef ATW_CONFIG_ONLY
-    setWindowTitle(QStringLiteral("ATW Config v") + BuildConfig::VERSION);
+    setWindowTitle(QStringLiteral("ATW Config ") + BuildConfig::shown());
 #else
-    setWindowTitle(QStringLiteral("ATW Client ") + BuildConfig::VERSION);
+    setWindowTitle(QStringLiteral("ATW Client ") + BuildConfig::shown());
 #endif
     // Frameless, rounded Figma frame. The minimize hint keeps taskbar/Dock
     // minimizing working without drawing a native frame.
@@ -318,6 +319,28 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), config(Config::lo
                 return Preparation::begin(other);
     });
     preparing->start();
+    // The packs of the shader looks for the versions that are here, so that a click on one starts at once.
+    auto* looks = new LookStore(LookStore::place(), this);
+    auto* getting = new QTimer(this);
+    getting->setInterval(20000);
+    connect(getting, &QTimer::timeout, this, [this, looks]() {
+        if (looks->busy() || !coming.isEmpty())
+            return;     // a version on its way has the line for itself
+        QStringList ready;
+        for (const GameVersions::Version& each : GameVersions::all())
+            if (versions->state(each.id) == VersionStore::State::Ready)
+                ready << each.id;
+        // Without internet the next try is a while away.
+        if (ready == looksFor && sinceLooks.elapsed() < 30 * 60 * 1000)
+            return;
+        looksFor = ready;
+        sinceLooks.start();
+        QVector<ShaderLook::File> files;
+        for (const QString& id : ready)
+            files += LookStore::offered(id, GameVersions::gameDirectory(config, GameVersions::find(id)));
+        looks->want(files);
+    });
+    getting->start();
     updateSign = new UpdateSign(frame);     // not in the row, which has no room for its light
     connect(updateSign, &QAbstractButton::clicked, this, &MainWindow::openUpdate);
     if ((updater = Updater::make(this)))

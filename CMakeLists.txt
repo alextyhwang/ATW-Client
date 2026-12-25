@@ -73,7 +73,7 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 # skin/Version.java and modern/start/com/atw/start/Patch.java; test_version_package.py checks that all are the same.
 set(LCQT_VERSION 1.0.0)
 # Our own count of the builds that went out, never shown to players (docs/RELEASE.md). One more for every release.
-set(LCQT_VERSION_TAG v7)
+set(LCQT_VERSION_TAG v9)
 
 message(STATUS "ATW Client version: ${LCQT_VERSION} (${LCQT_VERSION_TAG})")
 
@@ -130,6 +130,8 @@ set(ATW_CORE_SOURCES
         src/core/versions/versiongroups.h
         src/core/shaders/graphicscard.cpp
         src/core/shaders/graphicscard.h
+        src/core/shaders/lookstore.cpp
+        src/core/shaders/lookstore.h
         src/core/shaders/shaderdesk.cpp
         src/core/shaders/shaderdesk.h
         src/core/shaders/shaderfiles.cpp

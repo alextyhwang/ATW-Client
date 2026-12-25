@@ -12,7 +12,7 @@
 #include <algorithm>
 
 namespace {
-const char* const kTheirs[] = {"config", "logs", "data/agents-custom", "data/games", "data/lunar", "data/packs", "data/home/.lunarclient/settings", "data/home/.lunarclient/profiles",
+const char* const kTheirs[] = {"config", "logs", "data/agents-custom", "data/games", "data/looks", "data/lunar", "data/packs", "data/home/.lunarclient/settings", "data/home/.lunarclient/profiles",
                                "data/home/.lunarclient/licenses", "data/home/.weave", "data/home/AppData/Roaming/.minecraft/lunarclient"};
 const char* const kOurs[] = {"data/home/.weave/mods", "data/home/.weave/.cache", "data/home/AppData/Roaming/.minecraft/lunarclient/assets"};
 

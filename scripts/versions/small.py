@@ -42,7 +42,7 @@ PIECE = 24_000_000
 # Tells an installed launcher where it came from and which of its files are the program's.
 UPDATE = "versions/update.json"
 # Made by the program or the game, and old or full of Minecraft's classes.
-MADE = ("logs", "data/cache", "data/tmp", "data/replaced", f"{update_copy.LUNAR}/offline/multiver/cache", "data/lunar", "data/games", "update-files")
+MADE = ("logs", "data/cache", "data/tmp", "data/replaced", f"{update_copy.LUNAR}/offline/multiver/cache", "data/lunar", "data/games", "data/looks", "update-files")
 # What we put into the Java of 1.8.9, by system: OpenGL on Vulkan for Windows.
 INTO_JAVA = {systems.WINDOWS: ("bin/libgallium_wgl.dll", "bin/opengl32.dll")}
 SCENE_WIDTH = 960
@@ -265,7 +265,7 @@ def row(out, name, windows, public, brought):
     return [name, server.sha256(path), about.st_size, 0 if windows else about.st_mode & 0o777, 0 if windows else int(about.st_mtime), packed(path, public), *([brought[name]] if name in brought else [])]
 
 
-def updates(out, names, public, windows, base, short, before):
+def updates(out, names, public, windows, base, short, before, nightly=False):
     """Writes the package's own note and gives the server what an installed launcher needs. Returns this build's part of latest.json."""
     names = sorted({*names, UPDATE})
     brought = {each[0]: each[1] for each in json.loads((out / "versions/files.json").read_text("utf-8"))["files"] if each[0]}
@@ -278,7 +278,7 @@ def updates(out, names, public, windows, base, short, before):
         build = before["build"] + 1
     # Whoever is older than the last big update sees the scene, also when a small one came after it.
     about["big"] = build if big(inner()) and before.get("inner") != inner() else before.get("big", 0)
-    packing.write(out / UPDATE, json.dumps({"format": 1, "address": base + "/", "system": short, "version": about["version"], "build": build, "files": names}, indent=0))
+    packing.write(out / UPDATE, json.dumps({"format": 1, "address": base + "/", "system": short, "version": about["version"], "build": build, **({"nightly": True} if nightly else {}), "files": names}, indent=0))
     rows.append(row(out, UPDATE, windows, public, {}))
     text = json.dumps(sorted(rows), separators=(",", ":")).encode()
     data = len(text).to_bytes(4, "big") + zlib.compress(text, 9)
@@ -287,7 +287,7 @@ def updates(out, names, public, windows, base, short, before):
     return {**about, "build": build, "list": [name, len(data)], "content": content}
 
 
-def publish(out, public, system, address, code):
+def publish(out, public, system, address, code, nightly=False):
     """The archives and the scripts with their hashes. Returns the lines people paste."""
     if not re.fullmatch(r"[a-z0-9-]{8,64}", code):
         raise SystemExit("The code needs 8 to 64 small letters, digits or dashes")
@@ -300,7 +300,7 @@ def publish(out, public, system, address, code):
     notes = place.parent.parent.parent / f"get-{code}.json"      # beside public, never on the server
     known = json.loads(notes.read_text("utf-8")) if notes.exists() else {}
     base = f"{address}get/{code}"
-    latest = updates(out, [name for name in names if name not in set(player)], public, windows, base, short, known.get(short, {}).get("latest", {}))
+    latest = updates(out, [name for name in names if name not in set(player)], public, windows, base, short, known.get(short, {}).get("latest", {}), nightly)
     names, latest["archives"] = sorted({*names, UPDATE}), {}
     sums = {"latest": latest}
     for old in place.glob(f"{short}-*"):
@@ -345,11 +345,12 @@ def main():
     parser.add_argument("--cache", type=Path, required=True)
     parser.add_argument("--server", type=Path, required=True, help="the folder of server.py")
     parser.add_argument("--code", required=True, help="a word nobody guesses; part of the address")
+    parser.add_argument("--nightly", action="store_true", help="for the trial word: the launcher and the game then show our own number")
     parser.add_argument("--scenes", type=Path, help="the small pictures of an earlier run (OUT/branding/scenes), for a computer without Pillow")
     options = parser.parse_args()
     public, out = options.server.resolve() / "public", options.out.resolve()
     system, address = make(options.package.resolve(), out, packing.Cache(options.cache.resolve()), public, options.scenes)
-    for line in publish(out, public, system, address, options.code):
+    for line in publish(out, public, system, address, options.code, options.nightly):
         print(line)
 
 

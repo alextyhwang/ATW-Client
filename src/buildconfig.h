@@ -11,6 +11,8 @@ namespace BuildConfig {
 
     extern const QString VERSION;
     extern const QString VERSION_TAG;
+    // What windows, the menus and the game call this copy: players see VERSION, a nightly copy "v8 nightly" and a build of our own "v8 dev".
+    const QString& shown();
     extern const QString AGENTS_DIR;
     extern const QString LIBS_DIR;
 

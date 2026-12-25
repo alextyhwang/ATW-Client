@@ -164,6 +164,8 @@ def build(version, options):
     work = Path(tempfile.mkdtemp(prefix="atw-" + version + "-"))
     try:
         sources = [(p, p.relative_to(HERE / "src/main/java")) for p in (HERE / "src/main/java").rglob("*.java")]
+        fast = HERE.parent / "fast/src/main/java"
+        sources.extend((p, p.relative_to(fast)) for p in fast.rglob("*.java"))
         if options.test:
             sources += [(p, p.relative_to(HERE / "src/test/java")) for p in (HERE / "src/test/java").rglob("*.java")]
             sources.append((MODS / "atw-rebrand/src/test/java/com/atw/rebrand/skin/RowCheck.java", Path("com/atw/rebrand/skin/RowCheck.java")))

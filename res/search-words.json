@@ -491,6 +491,7 @@
     "modMenu": "right shift, mods key, open mods, client menu",
     "modernKeybindHandling": "stuck keys, same key twice, keybind conflict, double bind",
     "atw-outlines/Show players through walls": "chams, esp, wallhack, see through walls, glow",
+    "atw-outlines/Behind walls": "chams, see through, esp, wallhack, blob, silhouette",
     "atw-outlines/Players behind walls": "chams, esp, wallhack, see through walls, glow",
     "atw-outlines/Show invisible players": "invis, invisibility, invisible potion, invis esp, ghost",
     "atw-outlines/Invisible players": "invis, invisibility, invisible potion, invis esp, ghost",
