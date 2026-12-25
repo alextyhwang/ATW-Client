@@ -26,7 +26,7 @@ python scripts/versions/shaderlooks.py seen 26.4.1 vulkan mellow makeup reimagin
   MakeUp 79 to 89, BSL 33 to 39, both Complementary 24 to 33.
 - Packs come from Modrinth to the player's own computer when a look is clicked, checked by SHA-512. They are never in our package: most may not be passed on.
 - Low, Medium and High are profiles of the packs. `ShaderFiles::setProfile` writes one into `<pack>.txt`, which Iris and OptiFine both read. The first one is chosen
-  by the graphics card's memory; after that only the player changes it.
+  by the graphics card's memory, and with Metal it is the lowest, because a Mac's memory says little; after that only the player changes it.
 - Below 50 FPS the page and one line in the chat offer something lighter: a lower step, then a lighter look, then Off. With less than 3 GB of graphics memory the
   page says "Too heavy here" for the heavy ones.
 
@@ -39,14 +39,15 @@ versions; without them the pages show colors. `scripts/scenes/lookset.py SHOTS O
 - 26.2 and later draw with OpenGL or Vulkan (`preferredGraphicsBackend`). The page offers "Use OpenGL" for the next start if looks were seen with OpenGL only, if one
   failed, or on an AMD card on Windows, where Iris itself recommends it.
 - Iris for 26.2 ends the game while it starts with Vulkan. So while Iris is on, 26.2 starts with OpenGL and the page says so (`ShaderFiles::beforeStart`).
-- Iris cannot run with Metal: [METAL.md](METAL.md).
+- Iris runs with Metal only on our own build of Pure Metal, on 26.4.1: [METAL.md](METAL.md#iris-on-pure-metal). `ShaderDesk::packsRun` asks for it, so looks seen with Metal are not offered without it.
 
 ## Known failures
 
 - MakeUp has wrong colors on 1.16.5 and is white on 1.17.1. Mellow stays black on 1.16.5 and does nothing on 1.17.1.
 - BSL works on 1.16.5 with NVIDIA, not with Mesa on Linux, where the page turns it off again.
-- Mac: all five were seen on 26.4.1 (MoltenVK), 1.21.11 and 1.20.1 (Apple's OpenGL). On 1.16.5 none works ("Buffer blending is not supported on this platform"). The
+- Mac: all five were seen on 26.4.1 (Metal and MoltenVK), 1.21.11 and 1.20.1 (Apple's OpenGL). On 1.16.5 none works ("Buffer blending is not supported on this platform"). The
   other versions were not looked at there, so they offer none.
+- Mac, 26.3 and 26.4.1 with Apple's OpenGL: packs are drawn, but the game crashed in Apple's driver (`GLEngine`) as soon as another pack or level was chosen, on both. So no look is offered there.
 - Mesa refuses programs of BSL that name an extension in the middle of a shader. The launcher sets `allow_glsl_extension_directive_midshader=true`.
 - 1.8.9: Fast Render, antialiasing and anisotropic filtering stop OptiFine's shaders, and its Render Quality above 1 draws the world at up to four times the pixels.
   They go off with a look and come back with Off.

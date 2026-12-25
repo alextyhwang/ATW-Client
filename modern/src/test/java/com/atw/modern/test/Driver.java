@@ -564,6 +564,74 @@ public final class Driver implements Runnable {
                 load.invoke(null, with.equals("off") ? "" : with);
                 break;
             }
+            case "pack": {
+                // What draws, the pack Iris has in use, whether it gave up on it, and whether the window is in front: macOS halves the frames of one that is not.
+                var engine = Class.forName("com.atw.rebrand.skin.GameShaders").getDeclaredConstructor();
+                engine.setAccessible(true);
+                Object shaders = engine.newInstance();
+                StringBuilder words = new StringBuilder();
+                for (String ask : new String[]{"renderer", "present", "pack", "works"}) {
+                    var method = shaders.getClass().getMethod(ask);
+                    method.setAccessible(true);
+                    words.append(ask).append('=').append(method.invoke(shaders)).append(' ');
+                }
+                say("pack " + words + "front=" + Mc.mc().isWindowActive());
+                break;
+            }
+            case "looks":
+            case "pick": {
+                // With the Shaders page open (tab 3). looks: what it offers. pick ID: as a click on that look.
+                Class<?> pages = Class.forName("com.atw.rebrand.skin.Shaders");
+                var held = pages.getDeclaredField("LINK");
+                held.setAccessible(true);
+                Object link = held.get(null);
+                if (what.equals("pick")) {
+                    var use = link.getClass().getDeclaredMethod("use", String.class);
+                    use.setAccessible(true);
+                    use.invoke(link, with);
+                    break;
+                }
+                var state = link.getClass().getDeclaredMethod("state");
+                state.setAccessible(true);
+                Object now = state.invoke(link);
+                StringBuilder all = new StringBuilder(now == null ? "none yet" : "");
+                if (now != null) {
+                    var list = now.getClass().getDeclaredMethod("rows");
+                    list.setAccessible(true);
+                    for (Object row : (List<?>) list.invoke(now)) for (String part : new String[]{"name", "note", "active"}) {
+                        var field = row.getClass().getDeclaredField(part);
+                        field.setAccessible(true);
+                        all.append(part.equals("name") ? "; " : " ").append(field.get(row));
+                    }
+                    for (String part : new String[]{"offer", "level", "status"}) {
+                        var get = now.getClass().getDeclaredMethod(part);
+                        get.setAccessible(true);
+                        all.append(" | ").append(get.invoke(now));
+                    }
+                }
+                say("looks " + all);
+                break;
+            }
+            //#if MC >= 260300
+            case "full":
+                // full on|off: full screen, by the option that F11 changes too.
+                Mc.mc().options.fullscreen().set(with.equals("on"));
+                say("full " + Mc.mc().options.fullscreen().get());
+                break;
+            //#endif
+            case "heap":
+                System.gc();
+                say("heap " + (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory() >> 20) + " MB after tidying");
+                break;
+            case "ownlook": {
+                // ownlook OFF|LOW|MEDIUM|HIGH: Pure Metal's own looks.
+                Class<?> looks = Class.forName("io.github.imcinq.puremetal.visual.Shaders");
+                for (var set : looks.getMethods()) if (set.getName().equals("setPreset") && set.getParameterCount() == 1) {
+                    for (Object each : set.getParameterTypes()[0].getEnumConstants()) if (each.toString().equalsIgnoreCase(with)) set.invoke(null, each);
+                }
+                say("ownlook " + looks.getMethod("preset").invoke(null));
+                break;
+            }
             case "options": {
                 // The page of one of our mods, with the Mods page open.
                 Pages.mod(with);

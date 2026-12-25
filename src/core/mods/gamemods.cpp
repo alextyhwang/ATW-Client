@@ -87,17 +87,17 @@ bool isAtw(const Version& version, const QString& file) {
     return has(version.mods, file) || file.startsWith(QLatin1String("ATW-"), Qt::CaseInsensitive) || file.startsWith(QLatin1String("fabric-api-"), Qt::CaseInsensitive);
 }
 
-struct About { QString id, name; };
+struct About { QString id, name; QStringList beside; };     // beside: ids it can run beside although the list says no
 
 About about(const QString& path) {
     const QByteArray text = JarEntry::read(path, "fabric.mod.json");
     const QJsonObject json = QJsonDocument::fromJson(text).object();
     if (!json.isEmpty())
-        return {json["id"].toString(), json["name"].toString()};
+        return {json["id"].toString(), json["name"].toString(), json["custom"].toObject()["atw:beside"].toVariant().toStringList()};
     // Some mods write line breaks into their description, which Fabric allows and Qt does not.
     static const QRegularExpression id(QStringLiteral("\"id\"\\s*:\\s*\"([a-z][a-z0-9_-]+)\"")), name(QStringLiteral("\"name\"\\s*:\\s*\"([^\"\\\\\n]+)\""));
     const QString words = QString::fromUtf8(text);
-    return {id.match(words).captured(1), name.match(words).captured(1)};
+    return {id.match(words).captured(1), name.match(words).captured(1), {}};
 }
 
 // Still the file we put there. A player may have replaced it by their own of the same name.
@@ -286,6 +286,19 @@ bool Atw::Core::GameMods::install(const SpeedMod& mod, const QByteArray& jar, co
     return writeOurs(folder, ours) || fail(QStringLiteral("The list of speed mods could not be written."));
 }
 
+bool Atw::Core::GameMods::besideInstead(const QString& folder, const QString& id, const QString& other) {
+    bool any = false;
+    for (const Jar& jar : jars(folder)) {
+        const About words = jar.on ? about(jar.path) : About();
+        if (words.id != id)
+            continue;
+        if (!words.beside.contains(other))
+            return false;
+        any = true;
+    }
+    return any;
+}
+
 const SpeedMod* Atw::Core::GameMods::rendererOf(const Version& version, const QString& folder, bool ready) {
     const auto mod = std::find_if(version.speed.begin(), version.speed.end(), [](const SpeedMod& each) { return !each.without.isEmpty(); });
     const QStringList off = readOff(folder);
@@ -298,7 +311,7 @@ const SpeedMod* Atw::Core::GameMods::rendererOf(const Version& version, const QS
             continue;
         const QString id = about(jar.path).id;
         there = there || (jar.on && id == mod->id);
-        if (mod->without.contains(id) && !isOurs(ours, id, jar))
+        if (mod->without.contains(id) && !isOurs(ours, id, jar) && !besideInstead(folder, mod->id, id))
             return nullptr;
     }
     return ready && !there ? nullptr : &*mod;
@@ -325,7 +338,7 @@ QStringList Atw::Core::GameMods::holdBack(const Version& version, const QString&
         if (!there.contains(mod.id))
             continue;
         for (const QString& other : mod.without) {
-            if (!there.contains(other))
+            if (!there.contains(other) || besideInstead(folder, mod.id, other))
                 continue;
             const auto known = std::find_if(version.speed.begin(), version.speed.end(), [&other](const SpeedMod& each) { return each.id == other; });
             const QString name = known == version.speed.end() ? other : known->name;

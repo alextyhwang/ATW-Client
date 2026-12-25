@@ -54,6 +54,8 @@ public:
     QString renderer() const;
     // The same without what nobody chose: empty where options.txt leaves it to the game.
     QString chosenRenderer() const;
+    // Whether the mod for Metal that is there lets Iris run beside it. The one from its makers does not.
+    bool metalRunsPacks() const;
     // Writes one of these names. The game itself goes back to OpenGL after a start that did not get as far as its menu.
     bool setRenderer(const QString& renderer) const;
     // What this version draws with when nobody chose anything.

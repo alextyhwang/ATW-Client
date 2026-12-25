@@ -319,6 +319,9 @@ void VersionInstaller::begin(const GameVersions::Version& version) {
     for (const int number : std::as_const(pieced))
         join(number);
     for (const GameVersions::SpeedMod& mod : more.missing) {
+        // Comes as one of the version's own files, and the start puts it in.
+        if (mod.here())
+            continue;
         speed.insert(mod.sha512, mod);
         arriving.insert(mod.sha512);
         downloads->add({mod.sha512, mod.size, list.address(mod.url, mod.sha512), {}, true});

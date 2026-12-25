@@ -26,7 +26,7 @@ A new mod also needs:
 ## Into the mods folder
 
 Their licenses keep the files out of the package. The install brings them from Modrinth, and `src/launch/speedmods.cpp` gets what is missing before a start, checked
-by size and SHA-512. Without internet the game starts without them.
+by size and SHA-512. Without internet the game starts without them. A build of our own ([Metal](METAL.md#iris-on-pure-metal)) comes with the version instead.
 
 `src/core/mods/gamemods.cpp` owns `data/games/<version>/mods`:
 

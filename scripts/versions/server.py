@@ -18,6 +18,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 MENU = HERE.parents[1] / "modern/ui"
 LOOK, SETUP = "ATW-look.jar", "ATW-start.jar"
+# Speed mods we build ourselves, and for which versions (scripts/mac/iris-on-metal). Used where the file lies in MODS.
+OWN_BUILDS = {"puremetal": ("pure-metal-*+atw.*.jar", ("26.4.1",))}
 # Cloudflare's limits for the static files of a free Worker.
 LARGEST, MOST = 25 << 20, 20000
 HEADERS = """/*
@@ -63,11 +65,24 @@ def start_of(mods, version):
     return path if path.is_file() else None
 
 
+def builds_of(mods, version):
+    """Our own builds of speed mods that lie beside our mods: the mod's id to the file. Without one the version takes Modrinth's."""
+    found = {}
+    for name, (pattern, versions) in OWN_BUILDS.items():
+        files = sorted(Path(mods).glob(pattern))
+        if len(files) > 1:
+            raise SystemExit("Several builds of one mod: " + ", ".join(f.name for f in files))
+        if files and version in versions:
+            found[name] = files[0]
+    return found
+
+
 def ours(mods, packs, versions):
     """Every file of ours these versions need."""
     files = [Path(mods) / SETUP, Path(mods) / LOOK] + [Path(mods) / f"ATW-{v}.jar" for v in versions] + sorted(p for p in MENU.rglob("*") if p.is_file())
     files += [pack for v in versions if (pack := pack_of(packs, v))]
     files += [start for v in versions if (start := start_of(mods, v))]
+    files += sorted({build for v in versions for build in builds_of(mods, v).values()})
     for path in files:
         if not path.is_file():
             raise SystemExit(f"Build the ATW mods first: {path} is missing")
