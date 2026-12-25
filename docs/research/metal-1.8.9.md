@@ -135,6 +135,27 @@ The driver ordinarily presents with display sync even with vsync off in game. It
 `METALGLDRV_SWAP_INTERVAL=0` override is for measurement only. The driver warns of tearing and out-of-order
 presentation. See [the measurements](../SPEED_LOG.md#native-metal).
 
+### Native crowd hand-off
+
+Set `-Datw.crowd.backend=com.atw.metal.MetalBackend` for the private bridge build. The bridge exposes the direct
+`ByteBuffer` header and record buffer to the driver through a small JNI predicate. A rejected batch returns before
+the driver changes encoder state, so the mod continues with its OpenGL path in the same frame.
+
+The current driver accepts only the BODIES layout. It copies the 76-byte records into upload memory and draws all
+unit-cube faces as one instanced Metal draw. Body matrices, texture atlas, lightmap, lamps, fog and the alpha,
+blend and depth state come from the hand-off. It uses the existing driver framebuffer, depth attachment and
+render encoder. The driver's argument table is restored after the native draw. This is an experiment and does not
+yet accept FILLS, EDGES, GLYPHS or LABELS.
+
+The body shader applies byte 59 as the per-plane turn offset. It preserves the turn needed where armor parts share
+a plane. It accepts the atlas's current GL texture and sampler views. A depth sample for hidden colors requires a
+depth attachment usable as a shader read. If a framebuffer or texture lacks that usage, the batch is rejected before
+drawing.
+
+This path has no measured in-game result yet. It needs the crowd hand-off jar and the private bridge build together.
+The next trial is a clean A/B/B/A lobby run with `ATW_METAL_REGIONS=1`, then bodies, outlines and names in that
+order. Keep the OpenGL fallback available for items in hand, shining armor, capes and unusual entities.
+
 ### Native scene replay
 
 Use the unhurt crowd recording with Render Regions, normal body and stencil shaders, ATW's angled map and

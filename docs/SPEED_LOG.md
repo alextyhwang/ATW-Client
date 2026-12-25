@@ -22,6 +22,10 @@ word one to two seconds earlier.
 
 ## Native Metal
 
+C, 2026-12-25. [Native crowd hand-off](research/metal-1.8.9.md#native-crowd-hand-off) is built and compiles
+against the reviewed crowd layout. The game trial is pending because another authorized Mac turn currently owns
+the screen. No crowd speed claim is made yet.
+
 C, 2026-12-25. [Native terrain in the driver](research/metal-1.8.9.md#native-terrain-inside-the-driver).
 Same game setup as [the driver](#legacy-metal-driver), including the fixed uniform cache. Two turns, Apple then
 hybrid, hybrid then Apple. All four completed with zero GL errors. No background disturbance flag on reported samples.
