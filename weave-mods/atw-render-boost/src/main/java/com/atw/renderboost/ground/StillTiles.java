@@ -43,7 +43,7 @@ public final class StillTiles {
     private static final class Part {
         final ResourceLocation picture;
         final boolean text;
-        final Ground.Group group = new Ground.Group();
+        final Ground.Ranges ranges = new Ground.Ranges();
         /** The cloth of banners with this picture, which moves. */
         final List<Tile> cloth = new ArrayList<>();
         Part(ResourceLocation picture, boolean text) { this.picture = picture; this.text = text; }
@@ -340,8 +340,8 @@ public final class StillTiles {
 
     private static void show(Tile tile) {
         shown++;
-        for (Range range : tile.board) range.part.group.add(range.first * 4, range.count * 4, false);
-        if (!tile.text.isEmpty() && OptiFine.readable((TileEntitySign) tile.who)) for (Range range : tile.text) range.part.group.add(range.first * 4, range.count * 4, false);
+        for (Range range : tile.board) range.part.ranges.add(range.first * 4, range.count * 4, false);
+        if (!tile.text.isEmpty() && OptiFine.readable((TileEntitySign) tile.who)) for (Range range : tile.text) range.part.ranges.add(range.first * 4, range.count * 4, false);
         if (tile.cloth != null) tile.clothPart.cloth.add(tile);
     }
 
@@ -352,7 +352,7 @@ public final class StillTiles {
         if (!open) return;
         open = false;
         boolean any = false;
-        for (Part part : PARTS) any |= part.group.n > 0 || !part.cloth.isEmpty();
+        for (Part part : PARTS) any |= part.ranges.n > 0 || !part.cloth.isEmpty();
         if (any) try { draw(); } catch (LinkageError other) { off(other); }
         for (int i = ALL.size() - 1, n = 0; i >= 0 && n < 8; i--, n++) {
             Tile tile = ALL.get(i);
@@ -391,12 +391,12 @@ public final class StillTiles {
         OpenGlHelper.setClientActiveTexture(OpenGlHelper.defaultTexUnit);
         boolean writes = true;
         for (Part part : PARTS) {
-            if (part.group.n == 0) continue;
+            if (part.ranges.n == 0) continue;
             // Boards come first in the list, their words after all of them.
             if (part.text && writes) { GlStateManager.depthMask(false); writes = false; }
             game.getTextureManager().bindTexture(part.picture);
-            GroundArrays.draw(part.group);
-            part.group.n = 0;
+            GroundArrays.draw(part.ranges);
+            part.ranges.n = 0;
             draws++;
         }
         if (!writes) GlStateManager.depthMask(true);

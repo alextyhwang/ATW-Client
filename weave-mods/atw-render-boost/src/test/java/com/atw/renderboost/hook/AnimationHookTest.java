@@ -46,7 +46,7 @@ class AnimationHookTest implements Opcodes {
         ClassNode node = map(true);
         assertTrue(AnimationHook.map(node));
         assertEquals("open bindTexture updateAnimation close isMultiTexture updateAnimation ", calls(node.methods.get(0)));
-        assertEquals("forget ", calls(node.methods.get(1)), "only a new texture makes the waiting ones worthless");
+        assertEquals("forget forget ", calls(node.methods.get(1)), "only a new texture makes the waiting ones worthless");
         assertFalse(AnimationHook.map(map(false)));
         ClassNode other = map(true);
         other.methods.remove(1);
@@ -64,6 +64,7 @@ class AnimationHookTest implements Opcodes {
             assertTrue(AnimationHook.map(map));
             assertTrue(map.methods.stream().anyMatch(method -> method.name.contains("loadTextureAtlas") && calls(method).startsWith("forget ")));
             assertTrue(AnimationHook.sprite(sprite));
+            assertTrue(sprite.methods.stream().anyMatch(method -> method.name.contains("clearFramesTextureData") && calls(method).startsWith("learn ")));
             for (ClassNode node : new ClassNode[]{map, sprite}) for (MethodNode method : node.methods) {
                 boolean ours = false;
                 for (AbstractInsnNode insn : method.instructions) if (insn instanceof MethodInsnNode && ((MethodInsnNode) insn).owner.startsWith("com/atw/")) ours = true;
