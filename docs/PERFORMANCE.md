@@ -22,7 +22,7 @@ newer versions run on [speed mods](SPEED_MODS.md). Starting quickly has [its own
 | OptiFine's Render Regions | option in the package | 626 to 1,017 FPS over terrain on an RTX 4070 ([numbers](archive/RENDER_REGIONS_QUALIFICATION.md)), no difference on Intel Iris Xe. On the Mac see [below](#189-on-the-mac) |
 | The ground in one draw a region, without the sides that look away | [Render Boost](../weave-mods/atw-render-boost/README.md#the-ground) | 290 to 387 FPS over terrain on the weak laptop. In the lobby on the RTX 4070 drawing the ground takes 0.08 instead of 0.35 ms, on the M3 Pro 0.30 instead of 0.57 ms, there with all sides |
 | Item frames' wood kept, their maps and the round shadows in one draw each | Render Boost | In the lobby on the RTX 4070 40 item frames take 0.09 instead of 0.34 ms. On the M3 Pro all of the lobby's entities 7.9 instead of 8.6 ms |
-| Lunar's motion blur in one pass instead of three | [Render Boost](../weave-mods/atw-render-boost/README.md) | On the M3 Pro the chip needs 0.2 to 0.3 of 3.8 ms less. The same picture |
+| Lunar's motion blur in one pass instead of three | [Render Boost](../weave-mods/atw-render-boost/README.md) | On the M3 Pro the chip needs 0.13 of 3.6 ms less. The same picture |
 | Small chunk buffers at first | Render Boost | 977 to 256 MB beside a 3 GB heap. Speed not measured |
 | No repeated chunk lists for players close together | Render Boost | With 80 players spread out that loop took 70 instead of 235 µs |
 | Fast reading of pictures | Render Boost | The weak laptop starts 4 s sooner |
