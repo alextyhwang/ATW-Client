@@ -54,7 +54,7 @@ public class OccludedPlayerRenderer {
     private static boolean batchEnabled() {
         String override = System.getenv("ATW_OVERLAY_BATCH");
         if (override != null) return "1".equals(override);
-        String defaultValue = "zink".equals(System.getenv("GALLIUM_DRIVER")) ? "true" : "false";
+        String defaultValue = String.valueOf(RenderOptions.fast());
         return Boolean.parseBoolean(System.getProperty("atwoverlay.batch", defaultValue));
     }
 
@@ -122,7 +122,7 @@ public class OccludedPlayerRenderer {
         } finally {
             if (usesStencil) {
                 GL11.glStencilMask(0xFF);
-                GL11.glClear(GL11.GL_STENCIL_BUFFER_BIT);
+                StencilArea.clear(event);
                 GL11.glDisable(GL11.GL_STENCIL_TEST);
             }
             previousState.restore();
@@ -198,7 +198,7 @@ public class OccludedPlayerRenderer {
                     drawStencilSilhouette(event, player, color, fillAlpha, outlineAlpha);
                 } finally {
                     GL11.glStencilMask(0xFF);
-                    GL11.glClear(GL11.GL_STENCIL_BUFFER_BIT);
+                    StencilArea.clear(event);
                 }
             } else {
                 drawDirectSilhouette(event, player, color, maskDepthFunc, fillAlpha, outlineAlpha);
@@ -215,7 +215,7 @@ public class OccludedPlayerRenderer {
         GL11.glEnable(GL11.GL_STENCIL_TEST);
         GL11.glClearStencil(0);
         GL11.glStencilMask(0xFF);
-        GL11.glClear(GL11.GL_STENCIL_BUFFER_BIT);
+        StencilArea.clear(event);
 
         GL11.glStencilFunc(GL11.GL_ALWAYS, OUTLINE_STENCIL_REF, 0xFF);
         GL11.glStencilOp(GL11.GL_KEEP, GL11.GL_KEEP, GL11.GL_REPLACE);

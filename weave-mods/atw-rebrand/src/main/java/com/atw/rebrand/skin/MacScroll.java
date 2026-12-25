@@ -1,9 +1,7 @@
 package com.atw.rebrand.skin;
 
 import com.atw.rebrand.ATWRebrand;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
+import com.atw.rebrand.render.MacLibrary;
 import org.lwjgl.input.Mouse;
 
 /**
@@ -30,11 +28,8 @@ public final class MacScroll {
     static boolean ready() {
         if (ready == null) {
             ready = false;
-            String explicit = System.getProperty("atw.scroll");
-            Path file = explicit != null ? Paths.get(explicit) : Paths.get(System.getProperty("user.home"), "..", "..", "runtime", "libatw-scroll.dylib").normalize();
             try {
-                if (Files.isRegularFile(file)) {
-                    System.load(file.toAbsolutePath().toString());
+                if (MacLibrary.ready()) {
                     start();
                     ready = true;
                 }

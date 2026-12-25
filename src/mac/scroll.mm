@@ -1,4 +1,4 @@
-// libatw-scroll.dylib, for 1.8.9 on the Mac: how far fingers moved on the trackpad, in points, as macOS says it. LWJGL 2 only passes on
+// libatw-scroll.dylib, for 1.8.9 on the Mac. At the end: all pixels of a Retina screen for its window. Before that: how far fingers moved on the trackpad, in points, as macOS says it. LWJGL 2 only passes on
 // whole numbers of "lines", without their kind and without telling the momentum from the fingers. It listens beside the game and takes
 // nothing away. MacScroll.java asks once a frame; each number is what came since then, up is positive.
 //
@@ -64,3 +64,38 @@ extern "C" __attribute__((visibility("default"))) void Java_com_atw_rebrand_skin
 JAVA(double, finger) { return take(&fingers); }
 JAVA(double, momentum) { return take(&after); }
 JAVA(double, lines) { return take(&wheel); }
+
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+
+// LWJGL's view for OpenGL, wherever it is in its window: in full screen macOS puts another window around it.
+static NSView* gameView(NSView* view) {
+    if ([NSStringFromClass(view.class) isEqualToString:@"MacOSXOpenGLView"])
+        return view;
+    for (NSView* each in view.subviews)
+        if (NSView* found = gameView(each))
+            return found;
+    return nil;
+}
+
+// Pixels per point in percent, 0 without a window. LWJGL has a switch for this, but Lunar's build for Apple Silicon always says NO here, whatever the switch says.
+// Retina.java calls it on the game's thread right after LWJGL made a window, as LWJGL itself does: the main thread is free then.
+extern "C" __attribute__((visibility("default"))) int Java_com_atw_rebrand_render_Retina_sharpen(void* env, void* self) {
+    __block int percent = 0;
+    void (^sharpen)(void) = ^{
+        for (NSWindow* window in NSApp.windows) {
+            NSView* view = gameView(window.contentView);
+            if (!view)
+                continue;
+            view.wantsBestResolutionOpenGLSurface = YES;
+            // A window that is made anew keeps its context, which has to hear of it.
+            if ([view respondsToSelector:@selector(openGLContext)])
+                [(NSOpenGLContext*)[(id)view openGLContext] update];
+            percent = int(lround([view convertSizeToBacking:NSMakeSize(100, 100)].width));
+        }
+    };
+    if (NSThread.isMainThread)
+        sharpen();
+    else
+        dispatch_sync(dispatch_get_main_queue(), sharpen);
+    return percent;
+}

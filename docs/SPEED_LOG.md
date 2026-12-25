@@ -52,6 +52,14 @@ word one to two seconds earlier.
 
 | Change | Before | After | Kept |
 |---|---|---|---|
+| 1.8.9 on the Mac, sharp picture with 40 players and outlines, 12 chunks; two to four rounds each, in turns. The ground from vertex buffers instead of display lists, which OptiFine takes while Render Regions are on and cannot work | C 70 FPS, 1% low 49 | 117, 56 | yes |
+| The same: players, labels and particles in fewer draws, as on Zink, with shaders for OpenGL 2.1; marks cleared around a player only. Same pixels | C 117 FPS | 143 to 168 | yes |
+| The same: Render Regions without `ARB_copy_buffer`, moving ground by reading it back | C 143 to 168 FPS | 175 to 195 | yes |
+| The same, all of it together against 1.0.2 with a quarter of the pixels, two rounds each | C 80 and 85 FPS, without outlines 95 and 98 | 210 and 211, 224 and 227 | yes |
+| The same: LWJGL tells OpenGL about its window only when that changed | C 175 to 195 FPS | 196 to 206, better in each of four pairs | yes |
+| The same: Apple's second OpenGL thread (`kCGLCEMPEngine`) | C 192 FPS | 176 | no. One pair; two pairs without the rows above: 119, 120 |
+| The same: at most one frame ahead (a fence), or none (`glFinish`) | C 118 FPS | 119; 97 | no: no frame ever waited behind the graphics chip |
+| 1.8.9 on the Mac: all pixels of the screen, four times as many | C 119 FPS | 117 | yes, for the picture |
 | 1.8.9, `atw-feel`: sure hits turn red at once. From the click to the red, middle of about 35 hits, made-up player on a server on this computer with added ping. One of 171 hits called sure in the last runs was wrong | A 60 ms ping 139 ms, 100 ms ping 203 to 230 ms | A 29 ms and 57 ms; 45 ms with 75 ms ping | yes |
 | 1.8.9, `atw-feel` as on a Mac: 58 to 76 uneven FPS, the second reading of the mouse off, other games running beside it. From the click to the red, middle, all parts off and on in turns | A 60 ms ping 150 to 172 ms, 30 ms ping 110 ms | A 16 to 54 ms and 35 to 54 ms, longer in the first seconds on a server. Click to swing: 28 to 31 ms without, 24 to 39 ms with it, the 39 while the PC was busy | yes |
 | The same: clicks made on the player that were sent as a hit, held for half of the time and for 8 ms, shorter than a frame (`Press.quick`) | A 89 of 104 and 117 of 130 | A 123 of 124 and 115 of 116 | yes |

@@ -29,8 +29,8 @@ therefore equally large, and color tells them apart. Never round up: a window of
 `Type.GRID` and `Type.LEAST`**; another font changes those, not the pages. `LaunchShow::typeSize` in the launcher has the same rule for the loading screen. Text the face cannot show, such as
 accented letters, stays in the original font. Minecraft's own buttons use the resource pack's font at the GUI scale (`GameText`); their edge and glow follow the GUI scale too.
 
-1.8.9 on a Mac draws one pixel for each point, and its window is the screen less 80 points, such as 1200 x 675. **Test that size**, not only the large picture of the newer versions (two pixels for
-a point). Below 1440 x 810 the window with the tabs also takes the margin around it (`Paint.scale`), since the letters do not get smaller with it.
+1.8.9 on a Mac draws all pixels of a Retina screen like the newer versions, two for each point ([how](MAC_BUILD.md#all-pixels-in-189)). Its window is the screen less 80 points, such as 1200 x 675, so on
+an ordinary screen beside the Mac it is that small. **Test that size** too, not only the large picture. Below 1440 x 810 the window with the tabs also takes the margin around it (`Paint.scale`), since the letters do not get smaller with it.
 
 ### Rows
 
@@ -82,6 +82,7 @@ menu's picture only. Inside a world the menus blur the game instead.
   which takes the game's own way, not with `tap` alone.
 - Since 26.3 letters arrive only after a field asks for them (`Mc.typing`), as `TextBox` and `ModsWindow` do. The driver's `type` reports an error when that is missing.
 - From 26.3 on Minecraft has a second option named like the GUI scale, for the F3 screen; `GameOptions.all` keeps them apart. An option that is missing or does something else is often such a double.
+- The GUI scale counts in points: 2 is as large on a Retina screen as on any other, and Auto gives the same menus and HUD as without the additional pixels (`Retina.gui`).
 - Screen resolutions count in full screen only, and a Mac does not get them. In 1.8.9 the system is asked first (`WindowMode.resolution`): LWJGL throws the window away before it tries, and a refusal
   ended the game.
 

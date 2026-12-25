@@ -2,7 +2,11 @@ package com.atw.optimalzone.render;
 
 /** Read once before Weave transforms the target classes. No game class dependencies. */
 public final class RenderOptions {
-    private static final boolean ZINK = "zink".equals(System.getenv("GALLIUM_DRIVER"));
+    // The same switch as Render Boost's MacOptions: on a Mac these paths are on too, with Apple's OpenGL 2.1.
+    private static final boolean MAC = mac(System.getProperty("os.name", ""), System.getProperty("atw.mac.fast", "true"));
+    private static final boolean ZINK = MAC || "zink".equals(System.getenv("GALLIUM_DRIVER"));
+    /** Not on Zink, where nobody measured it. */
+    public static final boolean STENCIL_AREA = enabled("ATW_STENCIL_AREA", MAC);
     public static final boolean GPU_BODY = enabled("ATW_GPU_BODY", ZINK && !"1".equals(System.getenv("ATW_BODY_BATCH")));
     public static final boolean GPU_OBSERVE = enabled("ATW_GPU_OBSERVE", ZINK);
     public static final boolean INSTANCED_MASK = enabled("ATW_INSTANCED_MASK", ZINK);
@@ -15,6 +19,11 @@ public final class RenderOptions {
     public static final boolean FAST_TERRAIN = enabled("ATW_FAST_TERRAIN", false);
 
     private RenderOptions() {}
+
+    static boolean mac(String system, String wanted) { return system.startsWith("Mac") && (wanted.equals("true") || java.util.Arrays.asList(wanted.split(",")).contains("players")); }
+
+    /** Where our faster paths are on unless a variable says otherwise. */
+    public static boolean fast() { return ZINK; }
 
     private static boolean enabled(String key, boolean fallback) {
         String value = System.getenv(key);

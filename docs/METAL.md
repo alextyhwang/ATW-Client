@@ -3,7 +3,8 @@
 What the newer versions draw with on a Mac, how the launcher decides it, and which mods for Metal were tried.
 
 26.3, 26.4 and 26.4.1 start with [Pure Metal](https://github.com/imCinq/pure-metal) (imCinq, Apache-2.0), a [speed mod](SPEED_MODS.md) that only the Mac gets. It
-draws where the game's Graphics API is left on "Default". Everything else there, 1.8.9 too, draws with Apple's OpenGL.
+draws where the game's Graphics API is left on "Default". Everything else there, 1.8.9 too, draws with Apple's OpenGL. What makes that faster is in [Performance](PERFORMANCE.md#189-on-the-mac), and
+there is [a plan for real Metal in 1.8.9](research/metal-1.8.9.md).
 
 ## How it is decided
 

@@ -23,7 +23,7 @@ Why it is made like this:
 
 ## Faster paths on Zink
 
-They are on where the launcher chose Zink and off with other drivers, where they gained nothing. `0` or `1` in the environment before the start decides otherwise (`RenderOptions`,
+They are on where the launcher chose Zink and [on a Mac](../../../docs/PERFORMANCE.md#189-on-the-mac), and off with other drivers, where they gained nothing. `0` or `1` in the environment before the start decides otherwise (`RenderOptions`,
 read once). Each writes its line to the log when it is first used.
 
 | Variable | What it does | Log line |
@@ -41,10 +41,14 @@ read once). Each writes its line to the log when it is first used.
 | `ATW_FAST_LABEL_ROOT` | Asks for an empty name without building a second text | `Using live team text for Lunar label root` |
 | `ATW_CACHE_LABEL_BRIDGE` | Lunar's first conversion of the name kept for a tick | `Reusing Lunar label bridge` |
 
+**With Apple's OpenGL 2.1** there are no vertex array objects, no `gl_VertexID` and no GLSL above 1.20. So `PlainArrays` sets the corners for each draw, each corner carries the number of its part, and the shaders
+are the `PLAIN_` ones in `GpuSkin`. `ATW_INSTANCED_MASK` and `ATW_SHADER_RESOLVE` step aside by themselves. Mesa held to 2.1 (`MESA_GL_VERSION_OVERRIDE`) takes the same path. Only on the Mac is
+`ATW_STENCIL_AREA`: a player's marks are cleared around that player, not on the whole screen (`StencilArea`).
+
 `ATW_BODY_BATCH=1` (skins from the processor) and `ATW_FAST_TERRAIN=1` (skips visited chunks in OptiFine's search) stay off: slower, and not settled ([Performance](../../../docs/PERFORMANCE.md)).
 
 **When a player gets the ordinary draw instead:** another model class, parts with children or several boxes, some but not all outer layers, a changed texture layout, model updaters or sprites, own
-scales; children, spectators, invisible, riding, sleeping or dying players; a running shader program, a display list being recorded, OpenGL below 3.0. An error in a fast path clears what it had
+scales; children, spectators, invisible, riding, sleeping or dying players; a running shader program, a display list being recorded, OpenGL 3.0 to 3.3 or below 2.0. An error in a fast path clears what it had
 drawn, draws the ordinary way and leaves that path off.
 
 Traps:

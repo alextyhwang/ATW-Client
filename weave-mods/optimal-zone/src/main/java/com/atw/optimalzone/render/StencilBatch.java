@@ -25,7 +25,7 @@ final class StencilBatch {
 
     private static boolean gpuEnabled() {
         String override = System.getenv("ATW_GPU_STENCIL");
-        return override == null ? "zink".equals(System.getenv("GALLIUM_DRIVER")) : "1".equals(override);
+        return override == null ? RenderOptions.fast() : "1".equals(override);
     }
 
     private ContextCapabilities context;
@@ -74,7 +74,8 @@ final class StencilBatch {
     }
 
     boolean available() {
-        return !disabled && GLContext.getCapabilities().OpenGL30
+        // The stream of corners needs a vertex array object, the mesh does not.
+        return !disabled && (GLContext.getCapabilities().OpenGL30 || gpu != null && GLContext.getCapabilities().OpenGL20)
                 && GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM) == 0
                 && GL11.glGetInteger(GL11.GL_LIST_INDEX) == 0;
     }
@@ -90,7 +91,7 @@ final class StencilBatch {
                     return false; // Caller clears any partial stencil before replay.
                 }
             }
-            if (!prepare(model, sneak, scale)) return false;
+            if (PlainArrays.needed() || !prepare(model, sneak, scale)) return false;
             return submit(outline, fillRef);
         } catch (RuntimeException | LinkageError e) {
             disabled = true;

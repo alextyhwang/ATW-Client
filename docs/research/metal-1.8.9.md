@@ -1,0 +1,80 @@
+# Real Metal for 1.8.9
+
+A plan. 1.8.9 on the Mac draws with Apple's OpenGL 2.1, which macOS itself turns into Metal ("2.1 Metal" in F3). That is no Metal renderer: the game still speaks the OpenGL of 2006,
+call by call, on one thread. The newer versions show what is possible: 26.4.1 reached 847 FPS with Metal and 438 with Apple's OpenGL ([Metal](../METAL.md#measure)).
+
+## What it can bring
+
+Since December 24, 2026 1.8.9 draws 210 FPS with 40 players in the sharp picture, where it had 80 ([how](../PERFORMANCE.md#189-on-the-mac)). The built-in screen shows 120. So Metal is no rescue any more. It is for full
+lobbies and fights, where the slowest frames count (1% low 110 today), for less heat and battery, for the time from a click to the picture, and for the day Apple takes OpenGL away. The measurements also say where the
+time goes: four times the pixels cost 2 %, so the graphics chip is nearly idle, and the game's thread is busy making calls. Metal helps as far as it makes those cheaper.
+
+## What draws today
+
+Counted in the finished classes of Minecraft, OptiFine and Lunar and in our mods: **225 OpenGL functions, called from 144 classes** (about 40 of Minecraft, 38 of Lunar, 25 of OptiFine, 23 of ours).
+
+| Part | Functions | Classes | What it means for Metal |
+| --- | --- | --- | --- |
+| Fixed function: matrices, `glBegin`, light, fog, alpha test, two textures | 57 | 74 | Metal has none of it. One shader has to do it all, with a small set of variants |
+| Display lists | 5 | 13 | Player models, items, sky, letters. Become vertex buffers made once |
+| Buffers and arrays | 18 | 18 | Ground (28 bytes a corner), and everything the `Tessellator` draws. Goes over almost as it is |
+| Shaders (GLSL 1.20) | 54 | 20 | Lunar's rounded shapes and blur, Minecraft's effects, shader packs, our player paths |
+| Framebuffers | 23 | 5 | The game's own picture, outlines with a stencil, the map |
+| Questions such as `glGetInteger` | 18 | 40 | Have to be answered from memory, never by waiting |
+| Textures | 14 | 42 | As they are; Metal wants BGRA and its own mipmaps |
+| Everything else: blending, depth, stencil, scissor | 36 | | One state object per combination |
+
+Nobody but LWJGL talks to OpenGL. **So the place to cut is below LWJGL, not in the game:** whoever answers these 225 functions replaces OpenGL for Minecraft, OptiFine, Lunar and our mods at once, and no class of the
+game changes. Changing the 144 classes instead would mean doing Lunar's again with each of its builds.
+
+LWJGL 2 looks its functions up by name in Apple's OpenGL framework (`extgl_GetProcAddress`), and it makes its window with an `NSOpenGLContext`. These two places decide. Our library `src/mac/scroll.mm` already reaches
+that window.
+
+## What exists
+
+| What | Licence | What is known | For us |
+| --- | --- | --- | --- |
+| [gl4es](https://github.com/ptitSeb/gl4es): OpenGL 2.1 with lists and fixed function on OpenGL ES 2 | MIT | Minecraft on phones runs on it, 1.8.9 too ([Amethyst](https://github.com/AngelAuraMC/Amethyst-iOS)). Joins small draws. Its own list of gaps: no reading of the stencil, crude conversion of shaders | The upper half |
+| [ANGLE](https://github.com/google/angle): OpenGL ES 2 and 3 on Metal | BSD | "complete" on macOS; Chrome draws with it | The lower half |
+| [Lazarus](https://lazarus.trq.lol/docs/core-renderer.html): Java that answers the old calls with OpenGL 4.1, for Forge 1.8.9 | LGPL-3.0 | Its own numbers on an M2 with OptiFine: 223 to 528 FPS, still with Apple's OpenGL. Needs LWJGL 3 | Proof that the calls themselves cost half of the time. A list of what is needed |
+| Mesa: [Zink](https://docs.mesa3d.org/drivers/zink.html) on [KosmicKrisp](https://docs.mesa3d.org/drivers/kosmickrisp.html), Vulkan on Metal 4 | MIT | Needs macOS 26. Mesa calls Zink on macOS "experimental with very limited capabilities", windows need [changes to Mesa](https://gist.github.com/davidmueller13/0712df2419818eb41140c8e8e3508ee1). There: 70 FPS and wrong pictures. We measured 30 to 60 % of Apple's OpenGL on 1.21.11 | Not now. Three translations in a row |
+| MoltenVK | Apache-2.0 | [Khronos no longer maintains it](https://www.vulkan.org/porting) | No |
+| Pure Metal and the others for 26.x | several | Built on the renderer Minecraft has had since 26.x | Ideas only |
+
+## Two ways
+
+**A. gl4es on ANGLE.** Two finished parts, one window to make, two places in LWJGL to turn. It shows soon whether the picture is right and how much Metal brings. Its ceiling is lower: every call still goes
+through two translators.
+
+**B. Our own library, `atw-metal`.** The same 225 functions, answered in C++ and Metal, for exactly what this game does. Vertices go straight into memory the graphics chip reads too, equal states are joined, and
+the work for the chip is prepared on a second thread. This is the real one, and far more work.
+
+A first, because it answers for little work what B would otherwise find out late: does everything draw, and is the time really in the calls? Its window and its places in LWJGL are used again by B.
+
+## Steps
+
+Each ends with something to see or a number. What Apple's OpenGL has to be beaten at: 210 FPS, 1% low 110. Test scene and tool for all of them: [`classic_measure.py`](../../scripts/mac/classic_measure.py), which also compares the pictures pixel by pixel.
+
+| | Step | Result | Go on when |
+| --- | --- | --- | --- |
+| 1 | Write down one frame: every call of the scene with 40 players, from a layer around LWJGL's functions | How many draws, how many different states, which functions are really used (surely fewer than 225) | The number of states is in the hundreds, not thousands |
+| 2 | ANGLE and gl4es built for the Mac; a small program draws a cube with light, fog and a list into a Metal window | A picture beside Apple's | It is the same |
+| 3 | LWJGL gets its functions from there and a `CAMetalLayer` in its window (`-Datw.gl=metal`) | Main menu, then a world | They look right without Lunar's effects |
+| 4 | Lunar's shaders, blur, outlines, map, inventory, screenshots | Pictures of all pages against Apple's | Differences are explained |
+| 5 | Measure A against Apple's OpenGL | FPS, slowest frames, time to the screen | A is faster: offer it. A is not: its frame record says why |
+| 6 | B, ground first: buffers, one shader, fog, two textures; everything else goes through A into the same picture | FPS over ground | Faster than A |
+| 7 | B, players, items, text, particles; then the rest, until gl4es and ANGLE are not called any more | The same table | |
+| 8 | Presenting: two pictures in flight at most, shown at the screen's next turn, 120 Hz | Milliseconds from a click to the picture | Below Apple's |
+
+Until step 5 nothing changes for anybody: it is a switch in a test package. Apple's OpenGL stays as the way back afterwards, taken by itself when a start with Metal does not reach the menu, as Minecraft does it
+since 26.x ([Metal](../METAL.md#how-it-is-decided)).
+
+## Risks
+
+- **Apple's OpenGL is deprecated but works.** Without this port nothing breaks today.
+- Shader packs of OptiFine are GLSL 1.20 with much old usage. They will be the last to work. Until then a pack means Apple's OpenGL for that start, as Iris does on 26.x.
+- gl4es says itself that its conversion of shaders is crude, and it cannot read a stencil. Lunar has [20 classes with shaders](#what-draws-today) among its and Minecraft's.
+- LWJGL's window belongs to macOS's main thread, drawing to the game's. Each change of size and each new window has to happen on the right one, or both wait for each other forever.
+- Lunar's LWJGL is a build of its own. A new one can move the two places; the check has to stop with a message, not with a black window.
+- Libraries that are loaded into Java on a Mac need a signature, an ad hoc one is enough. They add their size to the download: measure it at step 2.
+- Two translators can be slower than one. That is why step 5 may end it, and step 1 comes first.
