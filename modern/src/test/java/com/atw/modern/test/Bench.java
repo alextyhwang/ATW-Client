@@ -15,6 +15,8 @@ public final class Bench {
     private static String name, motion;
     private static double x, y, z;
     private static float yaw, pitch;
+    private static int pictures, taken;
+    private static boolean due;
 
     private Bench() {}
 
@@ -40,6 +42,9 @@ public final class Bench {
         start = System.nanoTime();
         end = start + (long) (Double.parseDouble(w[1]) * 1e9);
         name = w[0];
+        pictures = w.length > 3 && w[3].startsWith("pictures") ? Integer.parseInt(w[3].substring(8)) : 0;
+        taken = 0;
+        due = false;
         //#if MC >= 260400
         if (w.length > 3 && w[3].equals("gpu")) GpuTime.begin();
         //#endif
@@ -69,6 +74,18 @@ public final class Bench {
         LocalPlayer me = Mc.mc().player;
         if (me == null) return;
         double t = (now - start) / 1e9;
+        //#if MC >= 260300
+        // Pictures while moving: at the same places in every run, whatever its frame rate.
+        if (pictures > 0) {
+            if (due) {
+                due = false;
+                net.minecraft.client.Screenshot.grab(Mc.mc().gameDirectory, "try-" + name + "-" + taken++ + ".png", Mc.mc().gameRenderer.mainRenderTarget(), 1, said -> {});
+            } else if (taken < pictures && t >= taken + 1) {
+                t = taken + 1;
+                due = true;
+            }
+        }
+        //#endif
         if (motion.equals("spin")) Driver.turn(me, (float) (yaw + t * 24), pitch);
         else if (motion.equals("sweep")) Driver.turn(me, (float) (yaw + 25 * Math.sin(t * 0.9)), pitch);
         else if (motion.equals("fly") || motion.equals("walk")) {

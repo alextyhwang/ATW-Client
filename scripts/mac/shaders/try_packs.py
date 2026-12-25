@@ -1,6 +1,6 @@
 """One short game that tells whether shader packs work here: it plays itself, takes the game's own pictures, counts frames and ends.
 
-python3 try_packs.py try.json [PLAN]       PLAN: places (the usual one), cost, medium, packs, stress, plain, launcher; docs/METAL.md
+python3 try_packs.py try.json [PLAN]       PLAN: places (the usual one), cost, keep, medium, packs, stress, plain, launcher; docs/METAL.md
 
 No made-up mouse or keys: the test driver in our mod (modern/build.py --test) does the steps. Whatever happens, the game is closed
 after four minutes, or "limit" seconds in try.json, by a second process of its own, so it also ends when this one is stopped. try.json says how the game starts:
@@ -263,6 +263,19 @@ class Run:
                 (packs / (file + ".txt")).write_text(profile(packs / file, level))
                 self.say(name)
                 self.do(f"shader {file}; wait {self.about.get('warm', 60)}; pack; bench {name} {SPIN} {self.about.get('motion', 'spin')} gpu; wait {SPIN * 20 + 6}; look {LAND[1]}", 60)
+
+    def keep(self, packs):
+        """The ground's shadow kept against drawn anew, in turns, and pictures of both while walking and turning. "only": one look and level."""
+        name = self.about.get("only", ["reimagined-medium"])[0]
+        look, word = name.rsplit("-", 1)
+        file, levels = LOOKS[look]
+        (packs / (file + ".txt")).write_text(profile(packs / file, levels[("low", "medium", "high").index(word)]))
+        self.do((f"size {self.about['size']}; wait 20; " if "size" in self.about else "") + ("offscreen on; " if self.about.get("offscreen") else "") + "window", 30)
+        self.do(f"shader {file}; wait 60; settle 5; pack; keepshadow", 60)
+        for turn, way in enumerate(self.about.get("turns", ["off", "on", "on", "off"])):
+            self.do(f"keepshadow {way}; wait 10; bench {way}{turn} 5 spin gpu; wait 104; keepshadow; look {LAND[1]}", 40)
+        for way in ("off", "on") if self.about.get("pictures", True) else ():
+            self.do(f"keepshadow {way}; server tp @a {LAND[0]}; arrive {LAND[0]}; look 60 12; wait 20; bench walk-{way} 3.4 walk pictures3; wait 72; server tp @a {LAND[0]}; arrive {LAND[0]}; look 60 12; wait 10; bench spin-{way} 3.4 spin pictures3; wait 72", 40)
 
     def places(self, packs):
         for level in ("LOW", "MEDIUM"):

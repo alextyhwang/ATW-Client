@@ -161,6 +161,7 @@ def build(version, options):
     libraries = [p for p in (root / "libraries.txt").read_text().splitlines()]
     game = root / ("client.jar" if plain else "named.jar")
     api = [str(p) for p in (cache / "tools").glob("*.jar") if p.name.startswith(("sponge-mixin", "fabric-loader"))]
+    api += [str(p) for p in (root / "beside").glob("*.jar")]
     work = Path(tempfile.mkdtemp(prefix="atw-" + version + "-"))
     try:
         sources = [(p, p.relative_to(HERE / "src/main/java")) for p in (HERE / "src/main/java").rglob("*.java")]

@@ -20,6 +20,9 @@ TOOLS = [
     (FABRIC, "net/fabricmc/sponge-mixin/0.17.5+mixin.0.8.7/sponge-mixin-0.17.5+mixin.0.8.7.jar"),
 ] + [(CENTRAL, f"org/ow2/asm/{n}/9.11.1/{n}-9.11.1.jar") for n in ("asm", "asm-tree", "asm-commons", "asm-util", "asm-analysis")] + [(CENTRAL, "org/eclipse/jdt/ecj/3.47.0/ecj-3.47.0.jar")]
 
+# Versions whose shaders we change: they need Iris and Sodium to compile.
+BESIDE = ("26.4.1",)
+
 
 def get(url):
     for attempt in range(4):
@@ -49,12 +52,28 @@ def maven(cache, repo, name):
     return path if path.exists() else put(path, repo + name, get(repo + name + ".sha1").decode().strip()[:40])
 
 
+def beside(cache, version):
+    """Mods our own reach into: the files the launcher would download, to compile against and never shipped."""
+    pins = json.loads((Path(__file__).resolve().parents[2] / "scripts/versions/speedmods.json").read_text("utf-8")).get(version, [])
+    for mod in pins:
+        path = cache / version / "beside" / mod["file"]
+        if mod["id"] not in ("sodium", "iris") or path.exists():
+            continue
+        data = get(mod["url"].replace("%2B", "+"))
+        if hashlib.sha512(data).hexdigest() != mod["sha512"]:
+            raise SystemExit("Hash mismatch: " + mod["url"])
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+
+
 def main():
     cache = Path(sys.argv[1])
     entries = {v["id"]: v for v in json.loads(get(MANIFEST))["versions"]}
     with cf.ThreadPoolExecutor(16) as pool:
         jobs = [pool.submit(maven, cache, r, n) for r, n in TOOLS]
         for version in sys.argv[2:]:
+            if version in BESIDE:
+                jobs.append(pool.submit(beside, cache, version))
             root = cache / version
             meta = json.loads(put(root / "version.json", entries[version]["url"], entries[version]["sha1"]).read_text("utf-8"))
             downloads = meta["downloads"]

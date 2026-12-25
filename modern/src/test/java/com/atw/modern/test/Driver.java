@@ -686,6 +686,13 @@ public final class Driver implements Runnable {
                 break;
             }
             //#if MC >= 12000
+            //#if MC == 260401
+            case "keepshadow":
+                // keepshadow on|off, or nothing to ask.
+                if (!with.isEmpty()) com.atw.modern.shaders.KeptShadow.wanted = with.equals("on");
+                else say("shadow " + com.atw.modern.shaders.KeptShadow.state());
+                break;
+            //#endif
             //#if MC >= 260300
             case "offscreen": {
                 // offscreen on|off: nothing goes to the window, so that a hidden desktop or a driver's limit does not set the pace.
