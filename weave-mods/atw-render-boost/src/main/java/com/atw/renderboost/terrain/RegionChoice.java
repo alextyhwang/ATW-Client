@@ -12,7 +12,7 @@ import com.atw.renderboost.MacOptions;
  */
 public final class RegionChoice {
     /** Off until a pack was played with regions that never move, on every driver: single buffers with every pack. For a comparison it takes effect with the next change of pack. */
-    public static boolean on = "true".equals(System.getProperty("atw.pack.regions"));
+    public static boolean on = !"false".equals(System.getProperty("atw.pack.regions"));
     /** Asked by the threads that build pieces too. So the answer changes only where all pieces are made anew, when no thread builds. */
     private static volatile boolean without;
 

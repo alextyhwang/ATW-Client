@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.function.BiConsumer;
 import net.optifine.render.VboRange;
 import net.optifine.render.VboRegion;
-import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL15;
 
 /**
@@ -24,7 +23,6 @@ public final class RegionGaps {
     private static volatile boolean placed;
     /** Nanoseconds a gap rests: longer than the graphics card is ever behind. */
     static final long REST = 200_000_000L;
-    private static final String ORDER = System.getProperty("atw.ground.order", "flush");
     /** For tests: what is written where, as it leaves for the graphics card. */
     public static BiConsumer<VboRange, ByteBuffer> watcher;
     public static long inGaps, atEnd, grown, longest;
@@ -84,9 +82,6 @@ public final class RegionGaps {
                 region.positionTop += size;
                 if (region.positionTop > region.capacity) {
                     grown++;
-                    // OptiFine copies all into a larger buffer. With Mesa on Vulkan that copy can run before the pieces that were written just now, and they are lost.
-                    if (ORDER.equals("finish")) GL11.glFinish();
-                    else if (ORDER.equals("flush")) GL11.glFlush();
                     region.checkVboSize(region.positionTop);
                 }
             }
