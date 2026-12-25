@@ -686,6 +686,17 @@ public final class Driver implements Runnable {
                 break;
             }
             //#if MC >= 12000
+            //#if MC >= 260300
+            case "offscreen": {
+                // offscreen on|off: nothing goes to the window, so that a hidden desktop or a driver's limit does not set the pace.
+                for (String name : new String[]{"surfaceIsInvalid", "windowSurfaceNeedsReconfiguring"}) {
+                    var field = net.minecraft.client.Minecraft.class.getDeclaredField(name);
+                    field.setAccessible(true);
+                    field.setBoolean(Mc.mc(), with.equals("on") == name.equals("surfaceIsInvalid"));
+                }
+                break;
+            }
+            //#endif
             case "unlimit": Mc.mc().options.framerateLimit().set(260); Mc.mc().options.enableVsync().set(false); break;
             case "fps": {
                 // The mean of the game's own counter over the given seconds.

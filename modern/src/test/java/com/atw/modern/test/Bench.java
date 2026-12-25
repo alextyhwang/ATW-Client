@@ -22,7 +22,7 @@ public final class Bench {
         return name != null;
     }
 
-    /** NAME SECONDS spin|sweep|fly|still */
+    /** NAME SECONDS spin|sweep|fly|walk|still [gpu]: with gpu also the chip's time for each pass, on Vulkan. */
     static void begin(String with) {
         String[] w = with.split(" ");
         LocalPlayer me = Mc.mc().player;
@@ -40,6 +40,9 @@ public final class Bench {
         start = System.nanoTime();
         end = start + (long) (Double.parseDouble(w[1]) * 1e9);
         name = w[0];
+        //#if MC >= 260400
+        if (w.length > 3 && w[3].equals("gpu")) GpuTime.begin();
+        //#endif
     }
 
     private static long collections() {
@@ -52,6 +55,9 @@ public final class Bench {
 
     public static void frame() {
         Cost.frame();
+        //#if MC >= 260400
+        GpuTime.frame();
+        //#endif
         if (name == null) return;
         long now = System.nanoTime();
         if (count < at.length) at[count++] = now;
@@ -65,8 +71,8 @@ public final class Bench {
         double t = (now - start) / 1e9;
         if (motion.equals("spin")) Driver.turn(me, (float) (yaw + t * 24), pitch);
         else if (motion.equals("sweep")) Driver.turn(me, (float) (yaw + 25 * Math.sin(t * 0.9)), pitch);
-        else if (motion.equals("fly")) {
-            double px = x + t * 24;
+        else if (motion.equals("fly") || motion.equals("walk")) {
+            double px = x + t * (motion.equals("fly") ? 24 : 4.3);
             Mc.flying(me);
             me.setPos(px, y, z);
             me.xo = me.xOld = px;
@@ -91,5 +97,8 @@ public final class Bench {
         for (int i = n - worst; i < n; i++) slow += took[i];
         System.out.println(String.format(Locale.ROOT, "[ATWTEST] BENCH %s fps=%.1f low1=%.1f p50=%.3f p99=%.3f max=%.1f over16=%d over33=%d frames=%d gc=%dms",
                 name, n / seconds, worst * 1e9 / slow, took[n / 2] / 1e6, took[(int) (n * 0.99)] / 1e6, took[n - 1] / 1e6, over(took, 16_700_000), over(took, 33_400_000), n, collections() - collected));
+        //#if MC >= 260400
+        GpuTime.report(name);
+        //#endif
     }
 }

@@ -1,6 +1,6 @@
 """One short game that tells whether shader packs work here: it plays itself, takes the game's own pictures, counts frames and ends.
 
-python3 try_packs.py try.json [PLAN]       PLAN: places (the usual one), medium, packs, stress, plain, launcher; docs/METAL.md
+python3 try_packs.py try.json [PLAN]       PLAN: places (the usual one), cost, medium, packs, stress, plain, launcher; docs/METAL.md
 
 No made-up mouse or keys: the test driver in our mod (modern/build.py --test) does the steps. Whatever happens, the game is closed
 after four minutes, or "limit" seconds in try.json, by a second process of its own, so it also ends when this one is stopped. try.json says how the game starts:
@@ -24,6 +24,8 @@ from pathlib import Path
 LIMIT = 236
 PACK = "ComplementaryReimagined_r5.10.1.zip"
 OTHERS = {"unbound": ("ComplementaryUnbound_r5.10.1.zip", "MEDIUM"), "bsl": ("BSL_v10.1.10.zip", "MEDIUM"), "makeup": ("MakeUp-UltraFast-9.6b.zip", "shadowless_medium"), "mellow": ("Mellow v3.5.1.zip", "FANCY")}
+LOOKS = {"mellow": ("Mellow v3.5.1.zip", ("FAST", "FANCY", "FABULOUS")), "makeup": ("MakeUp-UltraFast-9.6b.zip", ("shadowless_low", "shadowless_medium", "high")), "reimagined": (PACK, ("LOW", "MEDIUM", "HIGH")),
+         "unbound": ("ComplementaryUnbound_r5.10.1.zip", ("LOW", "MEDIUM", "HIGH")), "bsl": ("BSL_v10.1.10.zip", ("LOW", "MEDIUM", "HIGH"))}
 SPIN = 7
 # Places in the one world it is made for: a beach with trees and the sea to the south, and over that sea.
 LAND, WATER = ("168.5 64 214.5", "0 5"), ("168.5 69 236.5", "0 14")
@@ -248,6 +250,19 @@ class Run:
         self.look("medium", f"shader {PACK}")
         self.look("medium-night", "server time set 18000", 30)
         self.look("medium-water", f"server time set 2500; server gamemode spectator @a; server tp @a {WATER[0]}; wait 20; settle 6", 10)
+
+    def cost(self, packs):
+        """Every look and level: frames, and on Vulkan the chip's time for each pass. "only" in try.json names some of them, "size" the window."""
+        only = self.about.get("only")
+        self.do((f"size {self.about['size']}; wait 30; " if "size" in self.about else "") + ("offscreen on; " if self.about.get("offscreen") else "") + "window; settle 10", 30)
+        for look, (file, levels) in LOOKS.items():
+            for word, level in zip(("low", "medium", "high"), levels):
+                name = f"{look}-{word}"
+                if only and name not in only or not (packs / file).exists() or self.left() < 14:
+                    continue
+                (packs / (file + ".txt")).write_text(profile(packs / file, level))
+                self.say(name)
+                self.do(f"shader {file}; wait {self.about.get('warm', 60)}; pack; bench {name} {SPIN} {self.about.get('motion', 'spin')} gpu; wait {SPIN * 20 + 6}; look {LAND[1]}", 60)
 
     def places(self, packs):
         for level in ("LOW", "MEDIUM"):
