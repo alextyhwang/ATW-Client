@@ -73,7 +73,12 @@ So on a Mac about four fifths grow with the number of pixels, and shadows alone 
 time, and the pack is told the matrix its map was made with. It works from about 130 FPS and steps aside below 100, because the slices hold the ground on all sides, three times what Iris draws. Packs that write colored
 light in the shadow pass keep Iris's way. `-Datw.shadow.keep=true` tries it, and an error ends it. A changed block's shadow follows 50 to 100 ms later.
 
-Measure with `try_packs.py`: `cost` for every look and level with the chip's times, `keep` for both ways in turns with pictures while moving. On a Mac start with `-Dpuremetal.passTiming=true`.
+**Names, signs, floating words and outlines are drawn at the screen's own size**, after the pack has finished (`FullSize` in `modern/`, 26.4.1). So they stay sharp when the world is drawn smaller, and names are no longer
+faint. Words take the depth of the pack's solid world and of the hand, so they stand behind walls, players and the hand, and can be read in water. Lunar puts its names into Minecraft's list itself, so they are caught at the
+list. `-Datw.words.full=false` leaves words to the pack, and an error does too. Outlines get a target of the screen's size and are laid on after the world was scaled up; Lunar draws them against the world's depth, which is
+brought to that size first.
+
+Measure with `try_packs.py`: `cost` for every look and level with the chip's times, `keep` for both ways in turns with pictures while moving, `scale` for sizes, `words` for names, signs and outlines with films of small movements. On a Mac start with `-Dpuremetal.passTiming=true`.
 
 ## Known failures
 

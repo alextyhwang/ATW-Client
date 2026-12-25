@@ -28,7 +28,7 @@ it with the Iris part, both at fixed commits and under the Apache License 2.0, a
 - **Read a newer copy before it is built.** It runs with the player's rights. The code of these commits was read: it opens no connection, starts no program and brings no finished library.
 - The build says about itself that it runs beside Iris: `"atw:beside": ["iris"]` under `custom` in its `fabric.mod.json`. The launcher then lets both in (`GameMods::besideInstead`, `ShaderFiles::metalRunsPacks`). The file from
   Pure Metal's makers does not say it, so nothing changes with that one.
-- While a pack is on, Pure Metal's own looks and the simpler far ground rest. Its render scale works with packs, with MetalFX's spatial scaler: the temporal one needs jitter and motion vectors, which packs do not give. Its "Metal 4" is off as soon as Iris is there.
+- While a pack is on, Pure Metal's own looks and the simpler far ground rest. Its render scale works with packs, best with its own smooth scaler and light sharpening (`BILINEAR`, `LOW`): MetalFX makes leaves harsh and gives letters halos, and its temporal one needs jitter and motion vectors, which packs do not give. Its "Metal 4" is off as soon as Iris is there.
 - A new Iris can move the seven places the build hooks into (`mixin/iris`). A hook that finds nothing says so only in the log.
 - **Metal has no triangle fans.** The sky's dome is one, and drawn as triangles it leaves a flat grey sky and a dark hole at night (`MetalBackendBridge.drawFan`).
 

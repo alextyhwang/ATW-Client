@@ -281,27 +281,31 @@ class Run:
             again = tag in self.done
             self.done.add(tag)
             self.do(f"worldscale {size}; wait 20; bench {tag}{'-again' if again else ''} 5 spin {self.about.get('timer', '')}; wait 104", 40)
+            if self.about.get("nopictures"):
+                continue
             for place, (at, way) in {"beach": LAND, "trees": ("168.5 64 214.5", "60 -4")}.items() if not again else ():
                 self.do(f"look {way}; wait 14; snap try-{tag}-{place}; wait 8", 20)
             self.do(f"look {LAND[1]}", 10)
 
     def words(self, packs):
         """Names, a sign, floating words and outlines, by the pack and at full size, and films of small movements for shimmer. "only", "sizes", "films"."""
-        name = self.about.get("only", ["reimagined-medium"])[0]
-        look, word = name.rsplit("-", 1)
-        file, levels = LOOKS[look]
-        (packs / (file + ".txt")).write_text(profile(packs / file, levels[("low", "medium", "high").index(word)]))
         self.do("""server setblock 167 64 219 minecraft:oak_sign[rotation=8]{front_text:{messages:["One sign","with small","words on it","64 blocks"]}}; server setblock 170 64 220 minecraft:glass;"""
-                """server summon minecraft:text_display 169.6 66.5 221 {text:"Floating words",billboard:"center"}; server summon minecraft:text_display 172 65.4 223 {text:"Behind the wall, never seen",billboard:"center"}; server summon minecraft:text_display 167.2 65.1 216.2 {text:"Behind the hand",billboard:"center"}; server summon minecraft:text_display 167.5 63.2 238 {text:"Behind and in water",billboard:"center"}""", 20)
-        self.do((f"size {self.about['size']}; wait 20; " if "size" in self.about else "") + f"window; shader {file}; wait 60; settle 5; pack", 60)
-        for size in self.about.get("sizes", ["100 BILINEAR LOW pack", "100 BILINEAR LOW full", "67 BILINEAR LOW full"]):
-            *scale, way = size.split()
-            tag = f"{scale[0]}-{way}"
-            self.do((f"worldscale {' '.join(scale)}; " if self.about.get("metal", True) else "") + f"fullwords {'on' if way == 'full' else 'off'}; look 0 8; wait 24; snap try-words-{tag}; wait 8", 30)
-            if self.about.get("night"):
-                self.do(f"server time set 18000; wait 24; snap try-words-{tag}-night; wait 8; server time set 2500; wait 10", 30)
-            for motion, view in (("turn", "60 -4"), ("walk", "60 -4")) if tag in self.about.get("films", ["100-full", "67-full"]) else ():
-                self.do(f"server tp @a {LAND[0]}; look {view}; wait 16; film {motion}-{tag} 48 {motion} 1500 420 900 640; wait 5; server tp @a {LAND[0]}; arrive {LAND[0]}", 60)
+                """server summon minecraft:text_display 169.6 66.5 221 {text:"Floating words",billboard:"center"}; server summon minecraft:text_display 172 65.4 223 {text:"Behind the wall, never seen",billboard:"center"}; server summon minecraft:text_display 167.3 64.35 216.0 {text:"Behind the hand",billboard:"center"}; server summon minecraft:text_display 167.5 63.2 238 {text:"Behind and in water",billboard:"center"}""", 20)
+        self.do((f"size {self.about['size']}; wait 20; " if "size" in self.about else "") + f"window", 30)
+        many = len(self.about.get("only", [1]))
+        for name in self.about.get("only", ["reimagined-medium"]):
+            look, word = name.rsplit("-", 1)
+            file, levels = LOOKS[look]
+            (packs / (file + ".txt")).write_text(profile(packs / file, levels[("low", "medium", "high").index(word)]))
+            self.do(f"shader {file}; wait 60; settle 5; pack", 60)
+            for size in self.about.get("sizes", ["100 BILINEAR LOW pack", "100 BILINEAR LOW full", "67 BILINEAR LOW full"]):
+                *scale, way = size.split()
+                tag = f"{scale[0]}-{way}" if many < 2 else f"{look}-{scale[0]}-{way}"
+                self.do((f"worldscale {' '.join(scale)}; " if self.about.get("metal", True) else "") + f"fullwords {'on' if way == 'full' else 'off'}; look 0 8; wait 24; snap try-words-{tag}; wait 8", 30)
+                if self.about.get("night"):
+                    self.do(f"server time set 18000; wait 24; snap try-words-{tag}-night; wait 8; server time set 2500; wait 10", 30)
+                for motion, view in (("turn", "60 -4"), ("walk", "60 -4")) if tag in self.about.get("films", ["100-full", "67-full"]) else ():
+                    self.do(f"server tp @a {LAND[0]}; look {view}; wait 16; film {motion}-{tag} 48 {motion} 1500 420 900 640; wait 5; server tp @a {LAND[0]}; arrive {LAND[0]}", 60)
 
     def keep(self, packs):
         """The ground's shadow kept against drawn anew, in turns, and pictures of both while walking and turning. "only": one look and level."""
