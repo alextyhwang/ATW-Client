@@ -174,7 +174,7 @@ public final class Bodies {
 
     private static int outer(ModelRenderer[] bones) {
         int flat = 0;
-        for (int i = 0; i < 6; i++) if (bones[6 + i].showModel) flat |= 1 << i;
+        for (int i = 0; i < 6; i++) if (bones[6 + i].showModel && !bones[6 + i].isHidden) flat |= 1 << i;
         return flat;
     }
 
