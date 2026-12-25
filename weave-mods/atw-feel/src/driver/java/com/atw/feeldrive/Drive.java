@@ -56,7 +56,7 @@ public final class Drive implements ModInitializer {
         if (System.getProperty("atw.selftest") == null) return;
         EventBus.subscribe(TickEvent.Post.class, event -> tick());
         EventBus.subscribe(TickEvent.Pre.class, event -> { Runnable run = start; if (run != null) run.run(); });
-        EventBus.subscribe(RenderWorldEvent.class, event -> { Runnable run = frame; if (run != null) run.run(); pace(); });
+        EventBus.subscribe(RenderWorldEvent.class, event -> { Steps.drawing(); Runnable run = frame; if (run != null) run.run(); pace(); });
         EventBus.subscribe(PacketEvent.Send.class, event -> sent(event.getPacket()));
         EventBus.subscribe(PacketEvent.Receive.class, event -> { if (event.getPacket() instanceof S0EPacketSpawnObject) log.add(new long[]{SPAWN, System.nanoTime()}); });
     }
@@ -107,6 +107,12 @@ public final class Drive implements ModInitializer {
                         + " rival=" + rival() + " me=" + (mc.thePlayer == null ? "" : mc.thePlayer.posX + "," + mc.thePlayer.posY + "," + mc.thePlayer.posZ) + " ping=" + com.atw.feel.Ping.ms()); break;
                 case "hz": shortest = 1000 / Double.parseDouble(a[1]); longest = Double.parseDouble(a[0]) == 0 ? 0 : 1000 / Double.parseDouble(a[0]); break;
                 case "control": control = with.equals("on"); if (!with.equals("on") && !with.equals("off")) { control(with); break; } hwnd(); button('C', control); break;
+                case "crowd": crowd(Integer.parseInt(with)); break;
+                case "focus": hwnd(); button('F', true); break;
+                case "turn": { int often = Integer.parseInt(with); hwnd(); apart(() -> {
+                    float from = mc.thePlayer.rotationYaw; int left = skipped(); moving(-often); nap(3000); moving(0); nap(400);
+                    say("turn " + often + " movements a second: " + (mc.thePlayer.rotationYaw - from) + " degrees, left out of the line " + (skipped() - left)); }); break; }
+                case "move": moves = Integer.parseInt(with); break;
                 case "particles": mc.gameSettings.particleSetting = Integer.parseInt(with); break;
                 case "strike": strike(Integer.parseInt(a[0]), a.length > 1); break;
                 case "potions": { Field of = net.minecraft.client.settings.GameSettings.class.getField("ofPotionParticles"); of.set(mc.gameSettings, Boolean.parseBoolean(with)); break; }
@@ -193,14 +199,14 @@ public final class Drive implements ModInitializer {
         static void button(boolean left, boolean press) throws Exception { button(left ? 'L' : 'R', press); }
         static void button(char what, boolean press) throws Exception {
             // On the Mac these are clicks of the whole computer: only while the game has the mouse.
-            if (MAC && press && !(Display.isActive() && org.lwjgl.input.Mouse.isGrabbed())) throw new IllegalStateException("the game does not have the mouse");
+            if (MAC && press && what != 'F' && !(Display.isActive() && org.lwjgl.input.Mouse.isGrabbed())) throw new IllegalStateException("the game does not have the mouse");
             ByteBuffer order = ByteBuffer.allocate(18).put((byte) what).put((byte) (press ? '1' : '0')).putLong(window).putInt(Display.getWidth() / 2).putInt(Display.getHeight() / 2);
             hand.send(new DatagramPacket(order.array(), 18, InetAddress.getLoopbackAddress(), 25577));
             DatagramPacket done = new DatagramPacket(new byte[8], 8);
             hand.receive(done);
             long at = ByteBuffer.wrap(done.getData()).getLong();
             if (at < 0) throw new IllegalStateException("the window did not take the click");
-            if (what == 'C') return;
+            if (what == 'C' || what == 'F') return;
             if (press && aimed) log.add(new long[]{AIMED, at});
             if (press) log.add(new long[]{PRESS, at});
         }
@@ -230,6 +236,7 @@ public final class Drive implements ModInitializer {
         static void apart(Work work) throws Exception {
             hwnd();
             log.clear();
+            synchronized (frames) { frames.clear(); } fullest = 0; filled = 0;
             reds = com.atw.feel.Hits.red;
             busy = true;
             Thread thread = new Thread(() -> {
@@ -245,6 +252,45 @@ public final class Drive implements ModInitializer {
             Collections.sort(all);
             double sum = 0; for (double one : all) sum += one;
             return String.format("n=%d mean=%.1f p10=%.1f p50=%.1f p90=%.1f", all.size(), sum / all.size(), all.get(all.size() / 10), all.get(all.size() / 2), all.get(all.size() * 9 / 10));
+        }
+
+        /** How often a second the mouse reports a movement while a fight goes on. Only on the Mac, by driver/mac/hand.c. */
+        static int moves;
+        private static void moving(int often) throws Exception {
+            if (!MAC) return;
+            hand.send(new DatagramPacket(ByteBuffer.allocate(18).put((byte) 'M').put((byte) '1').putLong(0).putInt(often).putInt(0).array(), 18, InetAddress.getLoopbackAddress(), 25577));
+            hand.receive(new DatagramPacket(new byte[8], 8));
+        }
+
+        /** When each frame began to be drawn: the one before it was finished and handed to the system by then. And how full LWJGL's line is. */
+        private static final List<Long> frames = new ArrayList<>();
+        private static int fullest; private static long filled; private static java.nio.Buffer line, handed;
+        static void drawing() {
+            if (!busy) return;
+            synchronized (frames) { frames.add(System.nanoTime()); }
+            if (MAC) try {
+                if (line == null) {
+                    Method implementation = Display.class.getDeclaredMethod("getImplementation"); implementation.setAccessible(true);
+                    Object display = implementation.invoke(null); Field mouse = display.getClass().getDeclaredField("mouse"); mouse.setAccessible(true);
+                    Class<?> queue = mouse.get(display).getClass().getSuperclass(); Field bytes = queue.getDeclaredField("queue"); bytes.setAccessible(true); line = (java.nio.Buffer) bytes.get(mouse.get(display));
+                }
+                Field read = org.lwjgl.input.Mouse.class.getDeclaredField("readBuffer"); read.setAccessible(true); handed = (java.nio.Buffer) read.get(null);
+                int now = line.position() / 22 + handed.remaining() / 22; fullest = Math.max(fullest, now); filled += now;
+            } catch (ReflectiveOperationException error) { say("ERROR line " + error); }
+        }
+
+        /** Players only this client sees, in rows behind the other one, as heavy to draw as a lobby. */
+        private static final List<EntityOtherPlayerMP> crowd = new ArrayList<>();
+        static void crowd(int many) {
+            for (EntityOtherPlayerMP one : crowd) mc.theWorld.removeEntityFromWorld(one.getEntityId());
+            crowd.clear();
+            net.minecraft.item.Item[] armor = {net.minecraft.init.Items.diamond_boots, net.minecraft.init.Items.diamond_leggings, net.minecraft.init.Items.diamond_chestplate, net.minecraft.init.Items.diamond_helmet};
+            for (int i = 0; i < many; i++) {
+                EntityOtherPlayerMP one = new EntityOtherPlayerMP(mc.theWorld, new com.mojang.authlib.GameProfile(java.util.UUID.nameUUIDFromBytes(("Crowd" + i).getBytes()), "Crowd" + i));
+                one.setPositionAndRotation(mc.thePlayer.posX + (i % 10 - 4.5) * 1.6, mc.thePlayer.posY, mc.thePlayer.posZ + 9 + i / 10 * 2, 180, 0);
+                if (i % 2 == 0) for (int k = 0; k < 4; k++) one.setCurrentItemOrArmor(k + 1, new ItemStack(armor[k]));
+                mc.theWorld.addEntityToWorld(-5000 - i, one); crowd.add(one);
+            }
         }
 
         /** Follows the other player with an unsteady hand and clicks. hold: how long the button is down, in ms; 0 is half of the time. */
@@ -263,23 +309,31 @@ public final class Drive implements ModInitializer {
             String before = feel();
             apart(() -> {
                 nap(300);
+                if (moves > 0) moving(moves);
+                int before2 = skipped();
                 long end = System.nanoTime() + (long) (seconds * 1e9);
                 while (System.nanoTime() < end) {
                     double gap = Math.max(45, 1000 / cps + random.nextGaussian() * 120 / cps);
                     double down = hold > 0 ? hold : gap * .5; button(true, true); nap(down); button(true, false); nap(gap - down);
                 }
+                int out = skipped() - before2;
+                if (moves > 0) moving(0);
                 nap(500);
+                if (moves > 0) say("moves " + moves + " a second asked for, left out of the line " + Math.round(out / seconds) + " a second");
                 report("fight " + cps + (hold > 0 ? " held " + hold : "") + " limit " + mc.gameSettings.limitFramerate + " fps " + Minecraft.getDebugFPS());
                 say("before " + before); say("after  " + feel());
             });
         }
+
+        /** Not there before the update after 1.0.2. */
+        private static int skipped() { try { return Class.forName("com.atw.feel.Moves").getField("skipped").getInt(null); } catch (ReflectiveOperationException older) { return 0; } }
 
         static void report(String name) {
             List<Long> press = new ArrayList<>(), swing = new ArrayList<>(), attack = new ArrayList<>(), flash = new ArrayList<>();
             for (long[] one : log) (one[0] == PRESS ? press : one[0] == SWING ? swing : one[0] == ATTACK ? attack : one[0] == FLASH ? flash : new ArrayList<Long>()).add(one[1]);
             List<Double> toSwing = new ArrayList<>(), toFlash = new ArrayList<>(), sinceAttack = new ArrayList<>();
             int next = 0;
-            for (long at : press) { while (next < swing.size() && swing.get(next) < at) next++; if (next < swing.size() && swing.get(next) - at < 150e6) toSwing.add((swing.get(next++) - at) / 1e6); }
+            for (long at : press) { while (next < swing.size() && swing.get(next) < at) next++; if (next < swing.size() && swing.get(next) - at < 600e6) toSwing.add((swing.get(next++) - at) / 1e6); }
             // The attack behind a flash: one of this very moment if the client showed it, else the last one that can have been answered by now.
             double least = Math.max(20, com.atw.feel.Ping.ms() * .9); int early = 0;
             for (long at : flash) {
@@ -300,9 +354,22 @@ public final class Drive implements ModInitializer {
             for (long at : on) {
                 clicked++;
                 while (from < attack.size() && attack.get(from) < at) from++;
-                if (from < attack.size() && attack.get(from) - at < 150e6) toAttack.add((attack.get(from++) - at) / 1e6);
+                if (from < attack.size() && attack.get(from) - at < 600e6) toAttack.add((attack.get(from++) - at) / 1e6);
             }
             say("  clicks on the player " + clicked + ", sent as a hit " + toAttack.size() + " | press to hit sent " + times(toAttack));
+            List<Long> drawn; synchronized (frames) { drawn = new ArrayList<>(frames); }
+            List<Double> toPicture = new ArrayList<>(); int s = 0, f = 0;
+            for (long at : press) {
+                while (s < swing.size() && swing.get(s) < at) s++;
+                if (s == swing.size()) break;
+                if (swing.get(s) - at >= 600e6) continue;
+                while (f < drawn.size() && drawn.get(f) < swing.get(s)) f++;
+                if (f + 1 < drawn.size()) toPicture.add((drawn.get(f + 1) - at) / 1e6);
+                s++;
+            }
+            double length = drawn.size() < 2 ? 1 : (drawn.get(drawn.size() - 1) - drawn.get(0)) / 1e9;
+            say(String.format("  %.0f FPS | events in line: mean %.0f, most %d", drawn.size() / length, filled / (double) Math.max(1, drawn.size()), fullest));
+            say("  press to finished picture of the swing " + times(toPicture));
             say("  press to swing " + times(toSwing)); say("  press to flash " + times(toFlash)); say("  attack to flash " + times(sinceAttack));
         }
 
