@@ -33,7 +33,7 @@ On a Mac also these, and the three of the next section ([why, and the numbers](.
 Because of the motion blur the number of the main framebuffer's texture changes from frame to frame. Ask `framebufferTexture` each time and never keep it.
 
 `gradlew driverJar` builds the measurement for `scripts/mac/classic_measure.py`, a mod of its own that never belongs into a package somebody plays with.
-Its step `flip NAME SECONDS CLASS FIELD` throws a switch at random every eight frames and compares what the graphics chip needs, on Apple's OpenGL too. `blur` draws the motion blur both ways and counts the pixels that differ.
+Its step `flip NAME SECONDS CLASS FIELD` throws a switch at random every eight frames and compares what the graphics chip needs, on Apple's OpenGL too. `blur NAME` takes four frames in a row, sends them through the game's three passes and through ours from the same beginning, compares every bit and saves both results.
 
 **After a pass of ours OpenGL has to be as `GlStateManager` believes it is**, or the fault shows somewhere else or in no picture at all. `check on`, some seconds of the scene, `check off` compares the two at each of
 Minecraft's sections (switches, texture unit and its texture, blending, depth, color mask), and once a frame the matrix stacks and OpenGL's errors. Each fault is told with the section in which it began. The matrix stack

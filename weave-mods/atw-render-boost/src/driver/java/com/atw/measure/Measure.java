@@ -159,7 +159,7 @@ public final class Measure implements Runnable {
             case "check": if (w[1].equals("on")) StateCheck.begin(); else if (w[1].equals("spoil")) StateCheck.spoil = true; else StateCheck.end(); break;
             // flip NAME SECONDS CLASS FIELD: a switch thrown at random, and what the chip needs with and without it.
             case "flip": Flip.begin(w[1], Double.parseDouble(w[2]), w[3], w[4]); break;
-            case "blur": Frames.window = () -> { try { blur(game); } catch (Exception wrong) { say("ERROR blur " + wrong); } }; break;
+            case "blur": blurred(game, w.length > 1 ? w[1] : null); break;
             // What OpenGL complains about at the end of a frame. "errors" looks at another moment, when the game may have asked already.
             case "complaint": GL11.glGetError(); Frames.window = () -> say("COMPLAINT " + rest + " " + GL11.glGetError() + ", texture stack " + GL11.glGetInteger(GL11.GL_TEXTURE_STACK_DEPTH) + " of " + GL11.glGetInteger(GL11.GL_MAX_TEXTURE_STACK_DEPTH)); break;
             case "surface": Frames.window = () -> surface(game); break;
@@ -495,8 +495,22 @@ public final class Measure implements Runnable {
     }
 
     /** Whether the window itself has all the pixels: its last ones have to be those of the game's own picture. */
-    /** Four pictures in a row through the game's motion blur and through ours, from the same beginning: both results have to be equal in every bit. */
-    private static void blur(Minecraft game) throws Exception {
+    /** Four frames in a row as the window shows them, then blur with them. NAME: both results are saved. */
+    private static void blurred(Minecraft game, String name) {
+        List<int[]> seen = new ArrayList<int[]>();
+        Frames.window = new Runnable() {
+            @Override public void run() {
+                try {
+                    Framebuffer screen = game.getFramebuffer();
+                    seen.add(pixels(screen, screen.framebufferTextureWidth, screen.framebufferTextureHeight));
+                    if (seen.size() < 4) Frames.window = this; else blur(game, seen, name);
+                } catch (Exception wrong) { say("ERROR blur " + wrong); }
+            }
+        };
+    }
+
+    /** The same pictures through the game's motion blur and through ours, from the same beginning: both results have to be equal in every bit. */
+    private static void blur(Minecraft game, List<int[]> seen, String name) throws Exception {
         Class<?> ours = Class.forName("com.atw.renderboost.frame.MotionBlur");
         Field on = ours.getField("on"), kept = ours.getDeclaredField("last");
         kept.setAccessible(true);
@@ -505,14 +519,12 @@ public final class Measure implements Runnable {
         Framebuffer screen = game.getFramebuffer(), last = (Framebuffer) kept.get(null);
         int old = GL11.glGetError();
         int wide = screen.framebufferTextureWidth, high = screen.framebufferTextureHeight;
-        int[] now = pixels(screen, wide, high), was = pixels(last, wide, high), moved = new int[now.length];
+        int[] now = seen.get(3), was = pixels(last, wide, high);
         int[][] made = new int[4][];
         for (int way = 0; way < 2; way++) {
             on.setBoolean(null, way == 1);
             fill(last, was, wide, high);
-            for (int i = 0; i < 4; i++) {
-                System.arraycopy(now, i * 7919, moved, 0, now.length - i * 7919);
-                System.arraycopy(now, 0, moved, now.length - i * 7919, i * 7919);
+            for (int[] moved : seen) {
                 fill(screen, moved, wide, high);
                 GL11.glMatrixMode(GL11.GL_TEXTURE);
                 GL11.glPushMatrix();
@@ -525,7 +537,8 @@ public final class Measure implements Runnable {
             made[way + 2] = pixels(last, wide, high);
         }
         int wrong = 0, blurred = 0;
-        for (int i = 0; i < now.length; i++) { if (made[0][i] != made[1][i] || made[2][i] != made[3][i]) wrong++; if (made[0][i] != moved[i]) blurred++; }
+        for (int i = 0; i < now.length; i++) { if (made[0][i] != made[1][i] || made[2][i] != made[3][i]) wrong++; if (made[0][i] != now[i]) blurred++; }
+        if (name != null) { write(made[0], wide, high, name + "-three"); write(made[1], wide, high, name + "-one"); fill(screen, now, wide, high); }
         say("BLUR " + wide + "x" + high + " different=" + wrong + " blurred=" + blurred + " of " + now.length + ", frames ours " + ours.getField("frames").get(null) + ", error before " + old + ", after " + GL11.glGetError());
         screen.bindFramebuffer(true);
     }
