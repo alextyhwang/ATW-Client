@@ -182,7 +182,7 @@ void Frame::join() {
         auto change=[&](uint32_t from,uint32_t until,bool tile) { for (uint32_t q=from;q<until;++q) { auto& x=draws[q]; x.pipeline=other(x.recipe,tile); if (tile) x.tex[x.own]=x.tex[x.own==0?1:0]; } }; change(a.from,a.until,false); change(b.from,b.until,true); change(d.from,d.until,false);
         for (size_t k:world) passes[steps[k].at].to.color[0]=d.to.color[0];
         Pass& to=passes[steps[i].at]; to.to.color[1]=d.to.color[0]==b.to.color[0]?b.to.color[1]:b.to.color[0]; to.more=steps[at[0]].at; passes[steps[at[0]].at].more=last;
-        for (int k=0;k<2;++k) { auto& p=passes[steps[at[k]].at]; p.to.color[0]=p.to.color[1]=p.to.depth=nil; } left.push_back((__bridge const void*)m); return;
+        for (int k=0;k<2;++k) { auto& p=passes[steps[at[k]].at]; p.to.color[0]=p.to.color[1]=p.to.depth=nil; } left.push_back({(__bridge const void*)m,to.to.color[1]}); return;
     }
 }
 

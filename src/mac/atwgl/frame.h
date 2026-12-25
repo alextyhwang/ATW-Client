@@ -110,8 +110,8 @@ struct Frame {
     id<MTLRenderPipelineState> (*other)(uint32_t recipe,bool tile)=nullptr;
     /** A draw that only clears depth, for the middle of a pass. */
     Draw (*wipe)(float z,int stencil,int w,int h)=nullptr;
-    /** Pictures that were never written to memory, as nobody read them. */
-    std::vector<const void*> left; bool joins=true;
+    /** Pictures that were never written to memory, as nobody read them, and the one that shows the same world: what the blur wrote beside it. They go from the list when somebody draws into them or deletes them. */
+    struct Left { const void* picture; id<MTLTexture> like; }; std::vector<Left> left; bool joins=true;
 
     static constexpr int TILE=32; id<MTLComputePipelineState> finder=nil;
     void start();

@@ -123,6 +123,8 @@ static_assert(sizeof(Builtin)%16==0);
 /** Depth that no draw has used is only a note of how it was cleared last. */
 struct Render { id<MTLTexture> t=nil; int w=0,h=0; bool depth=false,fresh=true; float z=1; int stencil=0; };
 id<MTLTexture> real(Texture& t); id<MTLTexture> real(Render& r);
+/** A picture ends. Its address may belong to another one next, so nothing may remember it. */
+void ends(id<MTLTexture> t);
 struct Attachment { Texture* texture=nullptr; Render* render=nullptr; id<MTLTexture> t() const { return texture?real(*texture):render?real(*render):nil; } id<MTLTexture> there() const { return texture?texture->t:render?render->t:nil; } bool any() const { return texture?texture->w>0:render&&render->w>0; } };
 struct Fbo { Attachment color[2],depth; int outputs=1; };
 struct Array { bool on=false; int size=4; unsigned type=GL_FLOAT; bool unit=false; int stride=0; const char* at=nullptr; unsigned vbo=0; int step=0; };
@@ -235,9 +237,9 @@ id<MTLTexture> real(Render& r) { if (!r.t && r.w) { r.t=make(r.w,r.h,1,r.depth?M
 void storage(Texture& t,int w,int h,int levels,bool opaque,bool depth=false) {
     if (t.w==w && t.h==h && t.levels>=levels && t.opaque==opaque && t.depth==depth) return;
     if (!t.t || !(t.w==w && t.h==h && t.opaque==opaque && t.depth==depth)) { // another picture, or none on the chip yet
-        if (t.drawn) t.drawn=frame.number; if (!(t.w==w && t.h==h && t.opaque==opaque)) t.waiting.clear(); if (t.t) frame.keep.push_back(t.t); if (t.seen) frame.keep.push_back(t.seen); t.t=t.seen=nil; t.w=w;t.h=h;t.levels=levels;t.opaque=opaque;t.depth=depth; t.used=0; return; }
+        if (t.drawn) t.drawn=frame.number; if (!(t.w==w && t.h==h && t.opaque==opaque)) t.waiting.clear(); if (t.t) { ends(t.t); frame.keep.push_back(t.t); } if (t.seen) frame.keep.push_back(t.seen); t.t=t.seen=nil; t.w=w;t.h=h;t.levels=levels;t.opaque=opaque;t.depth=depth; t.used=0; return; }
     auto old=t.t; int had=t.levels; bool grow=old && t.w==w && t.h==h && t.depth==depth && !depth;
-    if (old) frame.keep.push_back(old);
+    if (old) { ends(old); frame.keep.push_back(old); }
     t.t=make(w,h,levels,depth?MTLPixelFormatDepth32Float_Stencil8:MTLPixelFormatBGRA8Unorm); t.w=w;t.h=h;t.levels=levels;t.opaque=opaque;t.depth=depth;
     if (t.seen) frame.keep.push_back(t.seen); t.seen=alphaless(t);
     if (grow) for (int i=0;i<had;++i) { // level by level through memory: a frame may have filled them just now
@@ -355,9 +357,15 @@ id<MTLDepthStencilState> depthOf(const Depth& k) {
 
 // ---- Draws ----
 void back(); bool screenWide(const Draw& d,const Layout& l);
-/** A picture that stayed in the tiles is asked for after all. That must not happen; if it does, joining was wrong for this game. */
-void gone(id<MTLTexture> t) { auto& l=frame.left; auto f=std::find(l.begin(),l.end(),(__bridge const void*)t); if (f!=l.end()) { l.erase(f); frame.joins=false; doubt("a picture that was left in the tiles"); } }
-void anew(id<MTLTexture> t) { auto& l=frame.left; auto f=std::find(l.begin(),l.end(),(__bridge const void*)t); if (f!=l.end()) l.erase(f); }
+void anew(id<MTLTexture> t) { auto& l=frame.left; for (size_t i=0;i<l.size();++i) if (l[i].picture==(__bridge const void*)t) { l.erase(l.begin()+i); return; } }
+void ends(id<MTLTexture> t) { static const bool say=getenv("ATW_GL_WATCH")!=nullptr; if (say) for (auto& o:frame.left) if (o.picture==(__bridge const void*)t) fprintf(stderr,"[ATW Metal] watch: a picture that was left in the tiles ends, frame %llu\n",frame.frames); anew(t); }
+/** A picture that stayed in the tiles is asked for after all. It gets what the blur wrote beside it in the same frame: the same world, a little of the frame before in it. */
+void gone(id<MTLTexture> t) {
+    auto& l=frame.left; auto at=[&](id<MTLTexture> x) { return std::find_if(l.begin(),l.end(),[&](auto& o) { return o.picture==(__bridge const void*)x; }); }; auto f=at(t); if (f==l.end()) return;
+    id<MTLTexture> like=f->like; for (int i=0;i<4 && like;++i) { auto g=at(like); if (g==l.end()) break; like=g->like; if (i==3) like=nil; } anew(t);
+    if (!like || like==t || like.width!=t.width || like.height!=t.height || like.pixelFormat!=t.pixelFormat) { frame.joins=false; doubt("a picture that was left in the tiles"); return; }
+    tell("a picture that was left in the tiles is asked for, and gets the one beside it"); Move k{}; k.fromTexture=like; k.toTexture=t; k.w=t.width; k.h=t.height; frame.keep.push_back(like); frame.move(k,false);
+}
 Target where(bool cleared=false,bool deep=true) {
     auto& f=target(); if (frame.moved && f.color[0].there()==frame.moved) { if (cleared) frame.moved=nil; else back(); } Target t{}; Attachment* first=&f.color[0]; for (int i=0;i<f.outputs&&i<2;++i) t.color[i]=f.color[i].t(); t.depth=deep?f.depth.t():f.depth.there(); id<MTLTexture> any=first->t()?first->t():f.depth.t(); if (any) { t.w=any.width; t.h=any.height; }
     for (auto& a:f.color) if (a.texture) { a.texture->used=a.texture->drawn=frame.number; if (!frame.left.empty()) anew(a.texture->t); }
@@ -729,7 +737,7 @@ API void glGetBufferSubData(GLenum t,GLintptr at,GLsizeiptr n,GLvoid* p) { auto&
 API void glActiveTexture(GLenum t) { LISTED(glActiveTexture(t)); s.unit=(t-GL_TEXTURE0)&7; }
 API void glGenTextures(GLsizei n,GLuint* o) { for (int i=0;i<n;++i) { o[i]=textureNumbers.take(); auto t=std::make_unique<Texture>(); t->name=o[i]; t->min=0x2702; textures[o[i]]=std::move(t); } }
 API void glBindTexture(GLenum k,GLuint n) { LISTED(glBindTexture(k,n)); if (k!=GL_TEXTURE_2D) { doubt("texture of kind "+std::to_string(k)); return; } if (!n) { s.bound[s.unit]=nullptr; return; } auto& t=textures[n]; if (!t) { t=std::make_unique<Texture>(); t->name=n; textureNumbers.mine(n); } s.bound[s.unit]=t.get(); }
-API void glDeleteTextures(GLsizei n,const GLuint* o) { for (int i=0;i<n;++i) { auto f=textures.find(o[i]); if (f==textures.end()) continue; auto* t=f->second.get(); for (auto& b:s.bound) if (b==t) b=nullptr; for (auto& k:kept) for (auto& b:k.second.bound) if (b==t) b=nullptr; for (auto& k:fbos) for (auto& a:k.second.color) if (a.texture==t) a.texture=nullptr; if (t->t && t->t==frame.moved) frame.moved=nil; if (t->t) frame.keep.push_back(t->t); if (t->seen) frame.keep.push_back(t->seen); if (t->tiles) frame.keep.push_back(t->tiles); textures.erase(f); textureNumbers.give(o[i]); } }
+API void glDeleteTextures(GLsizei n,const GLuint* o) { for (int i=0;i<n;++i) { auto f=textures.find(o[i]); if (f==textures.end()) continue; auto* t=f->second.get(); for (auto& b:s.bound) if (b==t) b=nullptr; for (auto& k:kept) for (auto& b:k.second.bound) if (b==t) b=nullptr; for (auto& k:fbos) for (auto& a:k.second.color) if (a.texture==t) a.texture=nullptr; if (t->t && t->t==frame.moved) frame.moved=nil; if (t->t) { ends(t->t); frame.keep.push_back(t->t); } if (t->seen) frame.keep.push_back(t->seen); if (t->tiles) frame.keep.push_back(t->tiles); textures.erase(f); textureNumbers.give(o[i]); } }
 API void glTexParameterf(GLenum,GLenum p,GLfloat v) { auto* t=bound(); if (!t) return; unsigned i=v; switch (p) { case GL_TEXTURE_MIN_FILTER:t->min=i; break; case GL_TEXTURE_MAG_FILTER:t->mag=i; break; case GL_TEXTURE_WRAP_S:t->s=i; break; case GL_TEXTURE_WRAP_T:t->r=i; break; case GL_TEXTURE_MAX_LEVEL:t->most=i; break; case 0x84FE:t->aniso=v; break; case 0x884C:if (i) doubt("texture that compares"); break; case GL_TEXTURE_MIN_LOD:case GL_TEXTURE_MAX_LOD:case GL_TEXTURE_LOD_BIAS:if (p==GL_TEXTURE_LOD_BIAS&&v!=0) doubt("texture bias"); break; default:doubt("texture parameter "+std::to_string(p)); } t->sampler=nil; }
 API void glTexParameteri(GLenum k,GLenum p,GLint v) { glTexParameterf(k,p,v); }
 static int proxyW,proxyH;
