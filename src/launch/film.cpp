@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "buildconfig.h"
 #include "config/accentsetting.h"
 #include "core/look/scenes.h"
 #include "core/versions/gameversions.h"
@@ -22,18 +23,27 @@
 #include "util/fs.h"
 
 namespace {
-constexpr double kSlow = .55, kFast = 1.3;      // still looks like the same calm flight
-constexpr double kDrift = .06;                  // in the ending: it never stands still before the game is there
-constexpr double kKeep = 4.2;                   // seconds at the end that are flown only once the menu is there, a good second of real time
-constexpr double kTunnel = 2.;                  // seconds of the ending before the last scene can be seen
-constexpr double kPatience = 4.;                // no player waits longer than this for the camera
+constexpr double kFast = 1.5, kSlow = .6;       // the same calm flight all the way
+constexpr double kRush = 2., kLongest = 5.;     // only for a menu that is there so much too soon that it would wait longer than this many seconds
+constexpr double kRoom = 1.;                    // never slower in a room: only the endings have more than 60 pictures a second
+constexpr double kGlide = .25;                  // in an ending, for a menu that comes much later than thought: its 240 pictures are 60 new ones a second then
+constexpr double kDrift = 16., kCreep = .04;     // that glide becomes slower in the last seconds of film, by this time constant, and never stands still
+constexpr double kLast = 1.95;                  // seconds of film that are left when the menu comes as thought
+constexpr double kTurns = .55, kTurnsNow = .4;  // how gently the speed changes, before the menu is there and after
+constexpr double kPatience = 7.;                // no player waits longer than this for the camera
 constexpr double kSpawnFast = 3.2, kSpawnPatience = .55;
-constexpr double kMoving = .92;                 // seconds after the click until the film moves
-constexpr double kUnknown = 16., kUnknownNewer = 27.;    // a first start
+constexpr double kMoving = .6;                  // seconds after the click until the film moves
+constexpr double kEase = .97;                  // as much film as fills the time at about its own speed
+// A first start; rather too short, because a slow camera is better than a menu that waits.
+#ifdef Q_OS_WIN
+constexpr double kUnknown = 12., kUnknownNewer = 18.;
+#else
+constexpr double kUnknown = 12., kUnknownNewer = 12.;
+#endif
 
-double lastTime(const QString& name) {
-    QFile file(FS::combinePaths(FS::getPackageRoot(), QStringLiteral("data/tmp/launch-show/")) + name);
-    return file.open(QIODevice::ReadOnly) ? file.readAll().trimmed().toDouble() : 0;
+QByteArray noted(const QString& name) {
+    QFile file(FS::combinePaths(FS::getPackageRoot(), QStringLiteral("data/tmp/launch-show"), name));
+    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
 }
 }
 
@@ -60,16 +70,24 @@ FilmPlan FilmPlan::of(const QString& gameVersion) {
         plan.rooms << room.toDouble();
     plan.starts << plan.start;
     for (const QJsonValue& start : json[QStringLiteral("starts")].toArray())
-        if (start.toDouble() > plan.start && start.toDouble() < plan.end - kKeep && QFileInfo::exists(plan.picture(start.toDouble())))
+        if (start.toDouble() > plan.start && start.toDouble() < plan.end - kLast && QFileInfo::exists(plan.picture(start.toDouble())))
             plan.starts << start.toDouble();
-    const double last = lastTime(QStringLiteral("whole-") + gameVersion);
     const bool joins = plan.spawn > 0 && AccentSetting::joinsHypixel();
-    plan.begin((last > 0 ? last : gameVersion == QLatin1String(GameVersions::kClassic) ? kUnknown : kUnknownNewer) + (joins ? lastTime(QStringLiteral("joined-") + gameVersion) : 0), joins);
+    plan.begin(guess(gameVersion).whole() + (joins ? noted(QStringLiteral("joined-") + gameVersion).trimmed().toDouble() : 0), joins);
     return plan.valid() && !plan.files(0).isEmpty() && QFileInfo::exists(plan.cover()) ? plan : FilmPlan();
 }
 
+StartGuess FilmPlan::guess(const QString& gameVersion) {
+    QByteArray earlier = noted(QStringLiteral("start-") + gameVersion);
+    // From before v10 only the time of the last start is known.
+    if (const QByteArray last = noted(QStringLiteral("whole-") + gameVersion).trimmed(); earlier.isEmpty() && last.toDouble() > 0)
+        earlier = "build " + BuildConfig::VERSION_TAG.toUtf8() + "\nwhole " + last;
+    const bool classic = gameVersion == QLatin1String(GameVersions::kClassic);
+    return StartGuess(earlier, BuildConfig::VERSION_TAG.toUtf8(), classic ? kUnknown : kUnknownNewer, classic);
+}
+
 void FilmPlan::begin(double seconds, bool joins) {
-    const double wanted = std::max(1., seconds - kMoving + kKeep);
+    const double wanted = std::max(1., (seconds - kMoving) * kEase + kLast);
     double best = 1e9;
     for (const double each : std::as_const(starts)) {
         if (joins && each >= ending)
@@ -138,39 +156,23 @@ double FilmPace::rest(int more) const {
     return sum + goalEnd - goal;
 }
 
-bool FilmPace::tooFar() const { return hurried && (atSpawn() ? rest(0) / kSpawnFast > kSpawnPatience : length > kPatience); }
+bool FilmPace::tooFar() const { return hurried && (atSpawn() ? rest(0) / kSpawnFast > kSpawnPatience : rest(0) / kRush > kPatience); }
 
 double FilmPace::settled() const {
     const double over = hurried && inEnding() && !atSpawn() ? std::min(1., std::max(0., 1 - (goalEnd - place) / kStill)) : 0;
     return over * over * (3 - 2 * over);
 }
 
-// Longer for a longer way, but not as much longer: the menu is waiting. The curve is fastest in its middle.
-void FilmPace::hurry(double most) {
-    if (hurried)
-        return;
-    hurried = true;
-    more = 0;
-    fastest = std::max(1.5, most);
-    whole = rest(0);
-    first = rate;
-    length = std::max(.55 * std::sqrt(whole), 1.5 * whole / fastest);
+int FilmPace::detail() const {
+    // A little ahead of the need: the reader has some pictures already.
+    const double slowest = std::min(rate, wanted);
+    return !inEnding() || slowest >= 1.3 ? 0 : slowest >= .62 ? 1 : 2;
 }
 
 void FilmPace::step(double dt) {
     if (arrived() || dt <= 0)
         return;
     left = std::max(0., left - dt);
-    if (hurried && !atSpawn()) {
-        // From the speed it has to the film's own, which slows down by itself at the end.
-        const auto way = [&](double seconds) {
-            const double u = std::min(1., seconds / length), a = std::min(3., first * length / whole), b = std::min(1., .8 * length / whole);
-            return whole * ((((a + b - 2) * u + 3 - 2 * a - b) * u + a) * u);
-        };
-        const double before = way(flown);
-        flown += dt;
-        rate = flown < length ? (way(flown) - before) / dt : rest(0) / dt;
-    }
     // As many rooms as bring the speed closest to normal.
     // Near the gap it stays with what it wanted: the pictures of the other way would not be there in time.
     if (hurried || room < 0) {
@@ -178,23 +180,30 @@ void FilmPace::step(double dt) {
     } else if (roomEnd() - place > 1.6) {
         double best = 1e9;
         for (int n = 0; n < 40; ++n) {
-            const double off = std::abs(std::log(rest(n) / std::max(.5, left)));
+            const double off = std::abs(std::log(std::max(.05, (rest(n) - kLast) / std::max(.6, left))));
             if (off >= best)
                 break;
             best = off;
             more = n;
         }
     }
-    const double wanted = (rest(more) - kKeep) / std::max(.4, left);
-    // However long the game takes, more than a second of the last stretch stays.
-    const double drift = (known ? kDrift : kDrift / 4) * std::min(1., std::max(.08, (goalEnd - kKeep / 2 - place) / (kKeep / 2)));
-    double target = std::min(kFast, std::max(room < 0 ? kDrift : kSlow, wanted));
-    if (hurried)                    // to the spawn
-        target = std::min(kSpawnFast, std::max(2., rest(0) / .25));
-    else if (room < 0)              // the closer to the last stretch, the less of the way is given away
-        target = std::min(target, std::max(drift, ((known ? goalEnd - kKeep : std::max(goal + kTunnel, goalEnd - kKeep - left)) - place) / 1.6));
-    if (!hurried || atSpawn())
-        rate += (target - rate) * (1 - std::exp(-dt / (hurried ? .08 : .7)));
+    const double way = rest(0), even = (rest(more) - kLast) / std::max(.6, left);
+    if (hurried && atSpawn()) {
+        wanted = std::min(kSpawnFast, std::max(2., way / .25));
+    } else if (hurried) {
+        // Never faster than the flight is, however much is left: a menu that waits a second longer is better than a rush.
+        wanted = std::max(.95, std::min(std::min(kRush, std::max(kFast, way / kLongest)), way / 1.3));
+    } else if (room >= 0) {
+        wanted = std::min(kFast, std::max(kRoom, even));
+    } else {
+        // Slow, but not slower, as long as the menu can come any moment; the glide is for one that is long overdue.
+        // After a few seconds of gliding it stays with that: faster and slower again for a menu that still does not come would only look nervous.
+        const bool glides = even < kSlow * .6 && (glided > 4 || way - kLast >= kSlow * 1.2);
+        glided += glides ? dt : 0;
+        wanted = glides ? std::max(kCreep, std::min(std::max(kGlide, even), way / kDrift)) : std::min(std::min(kFast, std::max(kSlow, even)), std::max(std::min(kCreep, (way - .1) / 5), (way - .6) / 1.3));
+    }
+    const double most = hurried ? atSpawn() ? 40. : 1.6 : .9, pull = (wanted - rate) / (hurried ? atSpawn() ? .08 : kTurnsNow : kTurns);
+    rate = std::max(.004, rate + std::min(most, std::max(-most, pull)) * dt);
     place += rate * dt;
     if (room >= 0 && place >= roomEnd()) {
         const double over = place - roomEnd();
@@ -212,7 +221,7 @@ void FilmPace::step(double dt) {
         }
     }
     if (room < 0)
-        place = std::min(place, hurried ? goalEnd : goalEnd - kStill);
+        place = std::min(place, hurried ? goalEnd : goalEnd - .1);
 }
 
 // ---- The player of this system ----
@@ -258,11 +267,9 @@ void Film::overlay(int layer, const QImage& image, const QPoint& at) {
     player->over[layer] = {image, at, true};
 }
 
-void Film::expect(double seconds, bool sure) {
-    if (!player)
-        return;
-    player->sure = sure;
-    player->expected = std::max(0., seconds);
+void Film::expect(double seconds) {
+    if (player)
+        player->expected = std::max(0., seconds);
 }
 void Film::hurry() { if (player) player->hurried = true; }
 void Film::finale(bool atSpawn) { if (player) player->toSpawn = atSpawn; }

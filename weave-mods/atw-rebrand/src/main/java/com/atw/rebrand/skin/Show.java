@@ -15,7 +15,7 @@ public final class Show {
     private static final Path FOLDER = folder();
     /** Windows' animation setting, passed on by the launcher. */
     static final boolean CALM = Boolean.getBoolean("atw.calm");
-    private static final long SETTLE = 1_500_000_000L, UNCOVER = 6_000_000_000L;
+    private static final long SETTLE = 1_500_000_000L, UNCOVER = 9_000_000_000L, LOOK = 25_000_000L;
     private static float base = -1, told = -1;
     private static long since, drawn;
     private static int frames;
@@ -51,7 +51,7 @@ public final class Show {
         tell("at", done + " " + what);
     }
 
-    /** False while the launcher still covers the menu. Its camera flies the last stretch first; after six seconds nobody waits for it any more. */
+    /** False while the launcher still covers the menu. Its camera flies the last stretch first; after nine seconds nobody waits for it any more. */
     static boolean uncovered() {
         if (FOLDER == null) return true;
         long now = System.nanoTime();
@@ -85,6 +85,20 @@ public final class Show {
         if (!told(name)) return false;
         try { return Files.readString(FOLDER.resolve(name)).trim().equals("1"); }
         catch (IOException gone) { return false; }
+    }
+
+    private static long looked;
+    private static boolean gone;
+
+    /**
+     * Pictures a second that are enough while the launcher still flies over our menu: a few. In full screen on a Mac the game else takes the chip for pictures that nobody sees, and the
+     * camera stutters. Asked with every frame, so it looks for the launcher's file only now and then.
+     */
+    static int frames(int limit) {
+        if (FOLDER == null || drawn == 0 || gone) return limit;
+        long now = System.nanoTime();
+        if (now - looked > LOOK) { looked = now; gone = told("gone") || now - drawn > UNCOVER; }
+        return gone ? limit : Math.min(limit, 12);
     }
 
     static boolean told(String name) { return FOLDER != null && Files.exists(FOLDER.resolve(name)); }

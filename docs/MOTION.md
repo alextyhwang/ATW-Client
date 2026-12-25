@@ -69,16 +69,27 @@ Linux keeps the squares: its package has no decoder for H.265, and what a system
 - A film can begin at several places (`starts` in its `.json`, each with a picture). `FilmPlan::begin` takes the one that leaves as much of the film as the game needed the last time, so a computer that is ready
   after 8 seconds sees a short flight and not the first third of a long one. The launcher shows that picture (`Scenes::Kind::Cover`), never the end. It moves from the moment it fills the window, and the letters land over
   it: it never stands still.
-- `FilmPace` decides the speed and, in the gap after each room, whether the next room or the ending follows. All gaps look the same, so nobody sees the change. It aims at how long the last start took and never stands
-  still. **The last 4.2 seconds of the film wait for the menu**: once it is drawn, the camera flies what is left in one curve, about a second long and never more than four, down to the film's last picture, and the menu
-  waits for it. A guess that was wrong only makes that curve longer. Nothing fades from one view to another. `pace_test` plays starts of 4 to 60 seconds with right and wrong guesses.
-- A graphics card that could not fly the rest in four seconds stops the film, and the menu's picture comes over it in squares.
+- **It flies between .6 and 1.5 times the film's own speed** and changes that gently, from the first second to the landing: no creeping and no rush. `FilmPace` decides the speed and, in the gap after each room, whether the
+  next room or the ending follows. All gaps look the same, so nobody sees the change. When the menu is there about two seconds of film are left, and the menu waits for them; the camera comes to rest on the film's last
+  picture. Nothing fades from one view to another. Only a menu that comes more than twice as late as thought gets a glide at .25, slower still in its last
+  seconds: it never stands still, however long the game takes.
+- **`StartGuess` says when the menu comes.** It keeps the times of the last five starts (`start-VERSION` in `data/tmp/launch-show`) and of the steps on the way: Java, the window, what the game loads. Each step of this start
+  that comes sooner or later corrects the guess, so a slow start is known early. The first start of a new build counts apart. A very first one is compared with usual steps.
+- At least 60 new pictures reach the screen every second. Rooms have 60 for a second of film and are never flown slower than that. The endings have 240 in three layers, and the reader decodes only the layers the speed
+  needs (`FilmPace::detail`, `Reel::layers`).
+- `pace_test table` prints speeds, new pictures and waits for menus after 8 to 38 seconds, guessed right and 30 % off both ways. In a real start `ATW_FILM_OUT` and `ATW_FILM_ALL=1` (below) save every picture with
+  its place in the film.
+- A menu that is there so much too soon that it would wait more than five seconds is flown to at up to twice the film's speed. What still takes over seven seconds, or a graphics card that is too slow, stops
+  the film, and the menu's picture comes over it in squares.
 - Every picture on the screen is blended from the two of the film around it, in whole steps of the monitor's refresh. Showing the nearest one stutters. Where it goes faster than the film, it is the mean of up to
   five that it passed, as in a real camera.
 - **The last picture of the launcher and the first of the game are the same**, so the change cannot be seen: name, words and bar on the same pixels (`RoomTest`), the film's last
   picture is the menu's, also where the menu's is darker in the middle (`NIGHT` in `encode.sh`). So a film and `branding/scenes/VERSION.jpg` are made together and go into every package together. On the Mac the colors have to mean the same too: up to 26.1 the game's window takes the screen's own, since 26.2 it asks for sRGB. `LaunchShow::appear` does as the
   game does, and the film's layer as its window. Saved pictures do not show a difference there; only what macOS makes of a window does (`CGWindowListCreateImage`, which a program may ask about its own).
-- In full screen on the Mac the picture stands still for up to 0.2 s shortly before the menu, while macOS gives the game the whole screen.
+- In full screen on the Mac (off by default) the last seconds stutter: 5 to 15 pictures a second. macOS turns on its Game Mode the moment the game fills the screen, and lets other programs work only now and
+  then. Without `LSSupportsGameMode` in the game's bundle it is smooth, but then the game has no Game Mode at all. Marking the launcher as a game, a real-time thread, and keeping or taking back the front do not help:
+  the game takes the front itself. What is left to try is a game that fills the screen only when the camera has landed.
+- While the camera still flies over the game's menu, the game draws only 12 pictures a second (`Show.frames`): in full screen on a Mac it else takes the chip for pictures nobody sees, and the film gets 10 a second.
 - `filmplayer.*` reads the file, keeps the pace and changes scenes for both systems. `film_win.cpp` and `film_mac.mm` only decode and draw.
 - Each place in the file has a reading thread of its own, and where the film may go on next is always read ahead, so a change of scene never waits for the disk.
 - The films are H.265 with 1440 lines. Windows often has no decoder for it, but nearly every graphics card since about 2015 does: `pack.py` writes down what the card has to know about each
