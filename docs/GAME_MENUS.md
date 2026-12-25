@@ -64,6 +64,7 @@ its edge `MainMenu.EDGE`. They are normal, not bold: only [names](UI_DESIGN.md#d
   `Page.top` where a y is asked for; both take the middle of the capitals. `Page.mark` draws the caret and the highlight from the same letters. Never type a y for text in a row by hand.
 - **`Columns` lays out a row of settings**: name from the left, control up to the right edge, and the sign for resetting, a note or a value between them. A slider gets shorter for a long name, then the
   name is cut and told in full beside the pointer. Never type an x for a part of a row by hand.
+- **A switch of two or three words** (`Page.segments`) has 4 of dark around its raised part, that part's edge included, as `SegmentSwitch` in the launcher. In the bar it is as high as the marked name, and further from the names than they are from each other.
 - Everything begins 20 (`Room.INSET`) from the edge of its box. Headings begin where the names do; above cards they begin at the card's edge.
 - The window is short of height, so a page has one bar (`Room.BAR`) and its list goes down to the end of the window, with no line below it.
 - Cards are all the same: the icon at 24 x 24 pixels a little smaller than the GUI's (`ModCard.icon`), or it would outweigh the name, name and switch in one row, one line below them over the whole card, 12 to the sides. Above and below there is the same room for the eye; most icons have two empty rows, which count. Nothing on them is cut: `ModAboutTest`.
