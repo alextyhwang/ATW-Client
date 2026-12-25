@@ -67,6 +67,7 @@ PACKAGE needs 26.4.1 installed (`atw-launch --install 26.4.1`), WORLD is any sav
 
 `lobby_scene.py` writes the scene down as text, from the same list of events that 1.8.9's packets are made of. `Lobby.java` in the driver sets the blocks through the game's own server, 128 blocks higher, and plays
 the rest. **Do not set these numbers beside those of 1.8.9:** the players exist in this client only, so no network is in it; the world's own server runs in the same program; levels and marks beside names are missing.
+On a hidden desktop Windows shows 128 frames a second there. So the test mod draws them without asking for the window's picture (`lobby show off`), as `show off` does in 1.8.9.
 
 ## Where a frame goes
 

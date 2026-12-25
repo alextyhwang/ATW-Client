@@ -31,10 +31,10 @@ def prepare(package, out, a, before):
     lobby_scene.write(out / 'scene.txt')
 
 
-def steps(out, a, rounds, extra):
+def steps(out, a, rounds, extra, unseen=False):
     """All at once: the driver takes the file, plays it line by line, and ends the game."""
     folder = out.as_posix()
-    play = ['wait 40', 'enter', 'wait 20', f'size {a.size.replace("x", " ")}', *CALM, 'server tp @a 0.5 200 -11', 'fly', 'wait 80', 'unlimit', f'lobby frames {folder}', f'lobby build {folder}/scene.txt', 'lobby enter', 'wait 40', 'settle 40', *extra]
+    play = ['wait 40', 'enter', 'wait 20', f'size {a.size.replace("x", " ")}', *CALM, 'server tp @a 0.5 200 -11', 'fly', 'wait 80', 'unlimit', f'lobby frames {folder}', f'lobby build {folder}/scene.txt', 'lobby enter', 'wait 40', 'settle 40', *(['lobby show off'] if unseen else []), *extra]
     for step in [more for _, some in rounds for more in some]:
         if not step.startswith(('mix ', 'side ', 'set ')): sys.exit(f'"{step}" is not known in {a.game}: only set CLASS FIELD VALUE')
     for number, (name, more) in enumerate(rounds):
@@ -45,10 +45,10 @@ def steps(out, a, rounds, extra):
     return [one.strip() for step in play for one in step.split('; ')] + ['wait 20', 'mark lobby done', 'quit']
 
 
-def run(package, out, a, before, rounds, extra, start, stop, games, properties):
+def run(package, out, a, before, rounds, extra, unseen, start, stop, games, properties):
     """As lobby.run: one start, and the lines of each round."""
     prepare(package, out, a, before); file = out / 'steps.txt'
-    file.write_text('\n'.join(steps(out, a, rounds, [f'lobby {step}' for step in extra])) + '\n', 'utf8')
+    file.write_text('\n'.join(steps(out, a, rounds, [f'lobby {step}' for step in extra], unseen)) + '\n', 'utf8')
     config = package / 'config/settings.json'; settings = json.loads(config.read_text('utf-8-sig')); kept = settings.setdefault('lobbyKept', settings.get('jvmArgs', ''))
     settings['jvmArgs'] = ' '.join([kept, *properties, f'-Datw.selftest={file.as_posix()}', *before['jvm']]); config.write_text(json.dumps(settings, indent=1))
     log = package / 'logs/launcher/renderer.log'; log.unlink(missing_ok=True)

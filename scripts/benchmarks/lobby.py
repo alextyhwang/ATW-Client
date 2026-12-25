@@ -119,7 +119,7 @@ def run(package, out, a, before, rounds, extra):
     if a.game != '1.8.9':
         if a.profile or a.late or a.ticks or a.chip or a.allocations: sys.exit('--profile, --late, --chip and --allocations are for 1.8.9')
         stop(package); hosts = out / 'hosts.txt'; hosts.write_text(f'127.0.0.1 localhost\n127.0.0.1 {socket.gethostname()}\n')
-        return lobby_modern.run(package, out, a, before, rounds, extra, lambda: start(package, out, a, before), lambda: stop(package), lambda: of_version(package, a.game), [f'-Djdk.net.hosts.file={hosts.as_posix()}'])
+        return lobby_modern.run(package, out, a, before, rounds, extra, bool(DESKTOP and not a.visible), lambda: start(package, out, a, before), lambda: stop(package), lambda: of_version(package, a.game), [f'-Djdk.net.hosts.file={hosts.as_posix()}'])
     steps = [*FIRST, *extra, *(['show off'] if DESKTOP and not a.visible else [])]
     if MAC: steps = [f'library {out / "measure.dylib"}', 'front', *steps]
     for number, (name, more) in enumerate(rounds):

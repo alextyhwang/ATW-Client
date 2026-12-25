@@ -25,6 +25,9 @@ public final class Bench {
         return count - 1;
     }
 
+    /** Frames are drawn but not shown (UnseenMixin). */
+    public static boolean unseen;
+
     static boolean running() {
         return name != null;
     }

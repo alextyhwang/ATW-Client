@@ -50,7 +50,7 @@ import net.minecraft.world.scores.criteria.ObjectiveCriteria;
 /**
  * Plays the lobby of 1.8.9 (scripts/benchmarks/lobby_scene.py wrote it down) in a world on this computer: the same players at the same places in the same tick, and the
  * camera's same way. The ground is set by the game's own server; whoever is there exists only in this client, so nothing goes over a network.
- * Steps: lobby build FILE, lobby enter, lobby round NAME, lobby side a|b STEP, lobby mix even|odd|off, lobby frames FOLDER, lobby at SECOND.
+ * Steps: lobby build FILE, lobby enter, lobby round NAME, lobby side a|b STEP, lobby mix even|odd|off, lobby frames FOLDER, lobby at SECOND, lobby show on|off.
  */
 final class Lobby {
     private static final int ROUND = 400, PLAYER = -1000, STAND = -3000, FRAME = -5000, HEIGHT = 200;
@@ -93,6 +93,7 @@ final class Lobby {
             case "side": MIX.get(w[1].charAt(0) - 'a').add(w[1].substring(2)); return true;
             case "mix": mixing = !w[1].equals("off"); turned = w[1].equals("even") ? 0 : 1; mixed = -1; return true;
             case "set": set(w[1]); return true;
+            case "show": Bench.unseen = w[1].equals("off"); return true;
             case "round":
                 if (name != null) return false;
                 if (began == 0 || at() < 1 || at() > 1.5) return false;
