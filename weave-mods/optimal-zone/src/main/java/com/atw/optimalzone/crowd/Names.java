@@ -25,7 +25,6 @@ public final class Names {
     /** The switch. Can change at any time. */
     public static boolean on = RenderOptions.CROWD_NAMES;
     private static final long FRESH = 50_000_000L, REFUSED = 1_000_000_000L, GONE = 3_000_000_000L;
-    private static final float FAINT = 32 / 255F;
 
     private static final class Line {
         float x, y, z;
@@ -38,6 +37,10 @@ public final class Names {
         final int id;
         Entity who;
         Line[] lines = {};
+        /** What another mod of ours puts over the name, and what it is made of. */
+        Line[] level = {};
+        String first, second;
+        int colors;
         long read, seen;
         boolean refused;
         Tag(int id) { this.id = id; }
@@ -105,14 +108,7 @@ public final class Names {
             if (tag.refused) { render.renderName(who, x, y, z); return; }
         }
         float light = LabelShader.light(Game.light(true), Game.light(false));
-        for (Line line : tag.lines) {
-            int at = line.label * 4;
-            places[at] = (float) (x + line.x);
-            places[at + 1] = (float) (y + line.y);
-            places[at + 2] = (float) (z + line.z);
-            places[at + 3] = light;
-            shown++;
-        }
+        for (Line line : tag.lines) show(line, x, y, z, light);
     }
 
     static void end() {
@@ -132,7 +128,7 @@ public final class Names {
         for (int i = ALL.size() - 1, looked = 0; i >= 0 && looked < 8; i--, looked++) {
             // A few in each frame, the list turns by itself.
             Tag tag = ALL.get(i);
-            if (now - tag.seen > GONE) { ALL.remove(i); TAGS.removeObject(tag.id); drop(tag.lines); }
+            if (now - tag.seen > GONE) { ALL.remove(i); TAGS.removeObject(tag.id); drop(tag.lines); drop(tag.level); }
         }
         if (ALL.size() > 8) ALL.add(0, ALL.remove(ALL.size() - 1));
     }
@@ -173,26 +169,73 @@ public final class Names {
         }
         drop(tag.lines);
         tag.lines = found.toArray(new Line[0]);
-        for (Line line : tag.lines) {
-            int label = 0;
-            while (label < labels && taken[label]) label++;
-            if (label == taken.length) {
-                taken = Arrays.copyOf(taken, label * 2);
-                places = Arrays.copyOf(places, label * 8);
-            }
-            taken[label] = true;
-            labels = Math.max(labels, label + 1);
-            line.label = label;
-            for (int i = 0; i < line.quads.count(); i++) {
-                int page = line.quads.page(i), quads = 0;
-                boolean had = false;
-                for (int[] at : line.places) had |= at[0] == page;
-                if (had) continue;
-                for (int k = i; k < line.quads.count(); k++) if (line.quads.page(k) == page) quads++;
-                if (bank(page) == null) { BANKS.addKey(page + 1, new LabelBank()); PAGES.add(page); }
-                line.places.add(new int[]{page, bank(page).put(line.quads, page, label), quads});
-            }
+        for (Line line : tag.lines) keep(line);
+        return true;
+    }
+
+    /** Gives a finished label its number and its places in the buffers. */
+    private static void keep(Line line) {
+        int label = 0;
+        while (label < labels && taken[label]) label++;
+        if (label == taken.length) {
+            taken = Arrays.copyOf(taken, label * 2);
+            places = Arrays.copyOf(places, label * 8);
         }
+        taken[label] = true;
+        labels = Math.max(labels, label + 1);
+        line.label = label;
+        for (int i = 0; i < line.quads.count(); i++) {
+            int page = line.quads.page(i), quads = 0;
+            boolean had = false;
+            for (int[] at : line.places) had |= at[0] == page;
+            if (had) continue;
+            for (int k = i; k < line.quads.count(); k++) if (line.quads.page(k) == page) quads++;
+            if (bank(page) == null) { BANKS.addKey(page + 1, new LabelBank()); PAGES.add(page); }
+            line.places.add(new int[]{page, bank(page).put(line.quads, page, label), quads});
+        }
+    }
+
+    private static void show(Line line, double x, double y, double z, float light) {
+        int at = line.label * 4;
+        places[at] = (float) (x + line.x);
+        places[at + 1] = (float) (y + line.y);
+        places[at + 2] = (float) (z + line.z);
+        places[at + 3] = light;
+        shown++;
+    }
+
+    /**
+     * For LevelHead: a line of two texts over a name, drawn with all others. Its middle stands at x y z from the eye. False when it has to be drawn in the old way.
+     * Faint and without a shadow through walls, solid with a shadow in view, as LevelHead does it.
+     */
+    public static boolean level(Entity who, double x, double y, double z, String first, int firstColor, String second, int secondColor, boolean plate) {
+        if (!open || writing) return false;
+        Tag tag = TAGS.lookup(who.getEntityId());
+        if (tag == null || tag.who != who) return false;
+        int colors = firstColor * 31 + secondColor * 2 + (plate ? 1 : 0);
+        if (tag.level.length == 0 || !first.equals(tag.first) || !second.equals(tag.second) || colors != tag.colors) {
+            drop(tag.level);
+            tag.level = new Line[0];
+            FontRenderer letters = (FontRenderer) font;
+            int width = letters.getStringWidth(first + second) / 2, next = letters.getStringWidth(first) - width;
+            Line line = new Line();
+            line.quads = new Quads();
+            if (plate) line.quads.plate(-width - 2, -1, width + 2, 9, 63 << 24);
+            for (int pass = 0; pass < 2; pass++) for (int part = 0; part < 2; part++) {
+                String text = part == 0 ? first : second;
+                int rgb = part == 0 ? firstColor : secondColor, at = part == 0 ? -width : next;
+                // First the shadow, which is only there in view, then the letters for both.
+                boolean fine = pass == 0 ? Letters.lay(line.quads, Font.of(letters), text, at + 1, 1, 0xFF000000 | (rgb & 0xFCFCFC) >> 2, true, Quads.CLEAR)
+                        : Letters.lay(line.quads, Font.of(letters), text, at, 0, 0x35000000 | rgb & 0xFFFFFF, false, 0);
+                if (!fine) return false;
+            }
+            keep(line);
+            tag.level = new Line[]{line};
+            tag.first = first;
+            tag.second = second;
+            tag.colors = colors;
+        }
+        show(tag.level[0], x, y, z, LabelShader.light(Game.light(true), Game.light(false)));
         return true;
     }
 
@@ -225,9 +268,9 @@ public final class Names {
 
     public static void text(Object renderer, String text, boolean shadow) {
         FontRenderer letters = (FontRenderer) renderer;
-        int rgb = (int) (letters.red * 255 + .5F) << 16 | (int) (letters.blue * 255 + .5F) << 8 | (int) (letters.green * 255 + .5F);
         boolean see = letters.alpha < .5F;
-        if (see && Math.abs(letters.alpha - FAINT) > .001F || renderer != font || !Letters.lay(see ? faint : solid, Font.of(letters), text, letters.posX, letters.posY, rgb, shadow)) broken = true;
+        int color = (see ? (int) (letters.alpha * 255 + .5F) : 255) << 24 | (int) (letters.red * 255 + .5F) << 16 | (int) (letters.blue * 255 + .5F) << 8 | (int) (letters.green * 255 + .5F);
+        if (!see && letters.alpha < .999F || renderer != font || !Letters.lay(see ? faint : solid, Font.of(letters), text, letters.posX, letters.posY, color, shadow, 0)) broken = true;
     }
 
     public static void plate(float left, float top, float right, float bottom, float opacity) {

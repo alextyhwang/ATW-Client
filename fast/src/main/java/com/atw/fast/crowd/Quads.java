@@ -2,7 +2,7 @@ package com.atw.fast.crowd;
 
 import java.util.Arrays;
 
-/** Flat quads of one label: corners in the label's own pixels, the place in the texture, color. Grows, never shrinks. */
+/** Flat quads of one label: corners in the label's own pixels, the place in the texture, color; alpha is that of the pass through walls, the other one is solid. Grows, never shrinks. */
 public final class Quads {
     /** x y u v of a corner, four corners a quad. */
     public static final int FLOATS = 16;
@@ -10,6 +10,8 @@ public final class Quads {
     public static final int PLATE = 0, LETTER = 1, LINE = 2;
     /** Added to a kind: it lies behind the letters of its own label, in the same plane. */
     public static final int BEHIND = 4;
+    /** Added to a kind: not in the pass through walls. */
+    public static final int CLEAR = 8;
 
     float[] corners = new float[FLOATS * 32];
     int[] rgba = new int[32];

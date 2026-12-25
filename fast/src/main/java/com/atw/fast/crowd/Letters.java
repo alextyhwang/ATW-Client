@@ -31,12 +31,12 @@ public final class Letters {
 
     private Letters() {}
 
-    /** Adds the line's quads. False when it cannot be laid out once and for all; what was added is taken back. */
-    public static boolean lay(Quads out, Font font, String text, float x, float y, int rgb, boolean shadow) {
-        int start = out.count, color = 0xFF000000 | swap(rgb);
+    /** Adds the line's quads. The color is 0xAARRGGBB; codes in the text change all but its alpha. False when it cannot be laid out once and for all; what was added is taken back. */
+    public static boolean lay(Quads out, Font font, String text, float x, float y, int argb, boolean shadow, int more) {
+        int start = out.count, alpha = argb & 0xFF000000, color = alpha | swap(argb);
         float at = x;
         boolean bold = false, struck = false, under = false, italic = false, pages = font.pagesOnly();
-        int plain = color, behind = shadow ? Quads.BEHIND : 0;
+        int plain = color, behind = (shadow ? Quads.BEHIND : 0) + more;
         for (int i = 0; i < text.length(); i++) {
             char c = text.charAt(i);
             if (c == 167 && i + 1 < text.length()) {
@@ -44,7 +44,7 @@ public final class Letters {
                 if (code < 16) {
                     bold = struck = under = italic = false;
                     if (code < 0) code = 15;
-                    color = 0xFF000000 | swap(font.code(shadow ? code + 16 : code));
+                    color = alpha | swap(font.code(shadow ? code + 16 : code));
                 } else if (code == 16) { out.drop(start); return false; }
                 else if (code == 17) bold = true;
                 else if (code == 18) struck = true;

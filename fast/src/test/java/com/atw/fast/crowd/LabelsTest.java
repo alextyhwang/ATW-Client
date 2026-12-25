@@ -18,7 +18,7 @@ class LabelsTest {
     @Test void aLineOfText() {
         Quads q = new Quads();
         assertEquals(256, Letters.PLAIN.length());
-        assertTrue(Letters.lay(q, FONT, "a \u00a7c\u00a7lb\u00a7r\u4e00", 10, 0, 0x123456, false));
+        assertTrue(Letters.lay(q, FONT, "a \u00a7c\u00a7lb\u00a7r\u4e00", 10, 0, 0xFF123456, false, 0));
         // a, b twice because it is bold, one sign from a page.
         assertEquals(4, q.count());
         assertEquals(10, q.corners[0]);
@@ -29,15 +29,15 @@ class LabelsTest {
         assertEquals(0xFF563412, q.rgba[0]);
         assertEquals(q.rgba[0], q.rgba[3]);
         assertEquals(0xFF000000 | Letters.swap(12 * 0x010203), q.rgba[1]);
-        assertFalse(Letters.lay(q, FONT, "x\u00a7ky", 0, 0, 0, false));
+        assertFalse(Letters.lay(q, FONT, "x\u00a7ky", 0, 0, 0, false, 0));
         assertEquals(4, q.count());
     }
 
     @Test void onlyTheChangedLabelIsSentAgain() {
         LabelBank bank = new LabelBank();
         Quads a = new Quads(), b = new Quads();
-        Letters.lay(a, FONT, "first name", 0, 0, 0, false);
-        Letters.lay(b, FONT, "second", 0, 0, 0, false);
+        Letters.lay(a, FONT, "first name", 0, 0, 0, false, 0);
+        Letters.lay(b, FONT, "second", 0, 0, 0, false, 0);
         int one = bank.put(a, -1, 0), two = bank.put(b, -1, 7);
         assertTrue(bank.changed().remaining() >= (a.count() + b.count()) * LabelBank.QUAD);
         assertNull(bank.changed());

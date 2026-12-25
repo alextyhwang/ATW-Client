@@ -24,17 +24,17 @@ public final class LabelShader {
                 + "    float number = info.x - first;\n"
                 + "    vec4 p = number >= 0.0 && number < float(LABELS) ? places[int(number)] : vec4(-1.0);\n"
                 // The plate belongs to the pass through walls only.
-                + "    if (p.w < 0.0 || (faint == 0.0 && info.y < 0.5)) { gl_Position = vec4(0.0, 0.0, -2.0, 1.0); color = vec4(0.0); place = vec2(0.0); letter = away = 0.0; return; }\n"
+                + "    if (p.w < 0.0 || (faint < 0.5 ? info.y < 0.5 : info.y > 7.5)) { gl_Position = vec4(0.0, 0.0, -2.0, 1.0); color = vec4(0.0); place = vec2(0.0); letter = away = 0.0; return; }\n"
                 + "    vec4 world = vec4(p.xyz + right * at.x + down * at.y, 1.0);\n"
                 + "    gl_Position = gl_ModelViewProjectionMatrix * world;\n"
                 // A letter and its shadow share a plane. Without this, rounding decides which one is seen.
-                + "    float behind = info.y > 3.5 ? 1.0 : 0.0, kind = info.y - 4.0 * behind;\n"
+                + "    float behind = mod(info.y, 8.0) > 3.5 ? 1.0 : 0.0, kind = mod(info.y, 4.0);\n"
                 + "    gl_Position.z += behind * 0.000002 * gl_Position.w;\n"
                 + "    vec3 eye = (gl_ModelViewMatrix * world).xyz;\n"
                 + "    away = round > 0.5 ? length(eye) : abs(eye.z);\n"
                 + "    float block = floor(p.w / 16.0);\n"
                 + "    vec4 bright = texture2DLod(lightmap, vec2(block + 0.5, p.w - block * 16.0 + 0.5) / 16.0, 0.0);\n"
-                + "    color = vec4(tint.rgb * bright.rgb, info.y < 0.5 || faint == 0.0 ? tint.a : tint.a * faint);\n"
+                + "    color = vec4(tint.rgb * bright.rgb, faint > 0.5 ? tint.a : 1.0);\n"
                 + "    letter = kind == 1.0 ? 1.0 : 0.0;\n"
                 + "    place = uv;\n"
                 + "}\n";

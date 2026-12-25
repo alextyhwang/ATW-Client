@@ -57,7 +57,7 @@ final class Labels {
                 GL20.glUniform1f(first, from);
                 GlStateManager.disableDepth();
                 GlStateManager.depthMask(false);
-                GL20.glUniform1f(faint, 32 / 255F);
+                GL20.glUniform1f(faint, 1);
                 pages();
                 GlStateManager.enableDepth();
                 GlStateManager.depthMask(true);
