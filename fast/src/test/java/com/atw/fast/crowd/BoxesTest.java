@@ -62,4 +62,31 @@ class BoxesTest {
         }
         assertTrue(atlas.count() >= 16);
     }
+
+    @Test void thingsLieInHandsAndEqualOnesAreOneModel() {
+        Things things = new Things();
+        byte[] sword = new byte[4 * Things.CORNER], bow = new byte[8 * Things.CORNER];
+        bow[3] = 1;
+        assertEquals(0, things.model(sword));
+        assertEquals(1, things.model(bow));
+        assertEquals(1, things.model(bow.clone()));
+        assertArrayEquals(new int[]{4, 8, 2}, new int[]{things.first(1), things.corners(1), things.revision()});
+        float[] m = {0, 1, 0, 5, 1, 0, 0, 6, 0, 0, 1, 7}, local = {2, 0, 0, 1, 0, 2, 0, 2, 0, 0, 2, 3};
+        for (int i = 0; i < 9; i++) things.add(1, m, 0, local, i);
+        things.add(0, m, 0, local, 77);
+        ByteBuffer b = things.records();
+        assertEquals(10 * Things.STRIDE, b.remaining());
+        // The sword comes first, whoever was added first: x and y are swapped by m.
+        assertArrayEquals(new float[]{0, 2, 0, 7, 2, 0, 0, 7, 0, 0, 2, 10}, floats(b, 0));
+        assertEquals(77, b.getInt(48));
+        assertEquals(8, b.getInt(9 * Things.STRIDE + 48));
+        things.begin();
+        assertEquals(0, things.count() + things.many(1));
+    }
+
+    private static float[] floats(ByteBuffer b, int at) {
+        float[] f = new float[12];
+        for (int i = 0; i < 12; i++) f[i] = b.getFloat(at + i * 4);
+        return f;
+    }
 }

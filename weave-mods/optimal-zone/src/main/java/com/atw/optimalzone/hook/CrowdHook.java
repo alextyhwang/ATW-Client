@@ -31,11 +31,14 @@ public final class CrowdHook extends Hook implements Opcodes {
                 m.instructions.insert(place);
                 return true;
             case "Tessellator": if (!m.name.equals("draw") || !m.desc.equals("()V")) return false;
-                InsnList quads = new InsnList();
-                quads.add(new VarInsnNode(ALOAD, 0));
-                quads.add(new FieldInsnNode(GETFIELD, owner, "worldRenderer", "L" + R + "WorldRenderer;"));
-                quads.add(new MethodInsnNode(INVOKESTATIC, NAMES, "drawn", "(L" + R + "WorldRenderer;)V", false));
-                return early(m, NAMES, quads);
+                for (String who : new String[]{NAMES, BODIES}) {
+                    InsnList quads = new InsnList();
+                    quads.add(new VarInsnNode(ALOAD, 0));
+                    quads.add(new FieldInsnNode(GETFIELD, owner, "worldRenderer", "L" + R + "WorldRenderer;"));
+                    quads.add(new MethodInsnNode(INVOKESTATIC, who, "drawn", "(L" + R + "WorldRenderer;)V", false));
+                    early(m, who, quads);
+                }
+                return true;
             case "FontRenderer": if (!m.name.endsWith("renderStringAtPos") || !m.desc.equals("(Ljava/lang/String;ZI)V") || (m.access & ACC_STATIC) != 0) return false;
                 InsnList text = new InsnList();
                 text.add(new VarInsnNode(ALOAD, 0));

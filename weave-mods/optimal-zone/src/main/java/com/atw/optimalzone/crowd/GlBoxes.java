@@ -235,8 +235,7 @@ final class GlBoxes {
             } else once(7, 3, GL11.GL_FLOAT, false, 48);
             once(10, 4, GL11.GL_UNSIGNED_BYTE, true, 64);
             once(11, 4, GL11.GL_UNSIGNED_BYTE, false, 68);
-            if (core) GL31.glDrawArraysInstanced(GL11.GL_QUADS, 0, Shape.CORNERS, boxes.count());
-            else ARBDrawInstanced.glDrawArraysInstancedARB(GL11.GL_QUADS, 0, Shape.CORNERS, boxes.count());
+            many(GL11.GL_QUADS, 0, Shape.CORNERS, boxes.count());
         } finally {
             for (int i = 0; i < BoxShader.ATTRIBUTES.length; i++) {
                 GL20.glDisableVertexAttribArray(i);
@@ -252,7 +251,14 @@ final class GlBoxes {
         step(index, 1);
     }
 
-    private static void step(int index, int boxes) {
+    static boolean able() { return able; }
+
+    static void many(int mode, int first, int corners, int many) {
+        if (core) GL31.glDrawArraysInstanced(mode, first, corners, many);
+        else ARBDrawInstanced.glDrawArraysInstancedARB(mode, first, corners, many);
+    }
+
+    static void step(int index, int boxes) {
         if (core) GL33.glVertexAttribDivisor(index, boxes);
         else ARBInstancedArrays.glVertexAttribDivisorARB(index, boxes);
     }

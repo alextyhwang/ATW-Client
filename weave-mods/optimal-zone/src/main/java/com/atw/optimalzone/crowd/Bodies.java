@@ -5,20 +5,24 @@ import com.atw.optimalzone.OptimalZoneMod;
 import com.atw.optimalzone.OverlayPlayerClassifier;
 import com.atw.optimalzone.render.OverlayColorResolver;
 import com.atw.optimalzone.render.RenderOptions;
+import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.AbstractClientPlayer;
 import net.minecraft.client.entity.EntityOtherPlayerMP;
 import net.minecraft.client.model.*;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.OpenGlHelper;
+import net.minecraft.client.renderer.WorldRenderer;
 import net.minecraft.client.renderer.entity.*;
 import net.minecraft.client.renderer.entity.layers.*;
+import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.item.EntityArmorStand;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemArmor;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.EnumWorldBlockLayer;
 import net.minecraft.util.IntHashMap;
 import net.minecraft.util.ResourceLocation;
 import net.weavemc.api.event.EventBus;
@@ -70,6 +74,9 @@ public final class Bodies {
         int[] parts = {};
         float[] moved = {};
         LayerRenderer<EntityLivingBase>[] rest;
+        /** The model in the hand, or -1, and how it lies there. */
+        int thing = -1;
+        final float[] grip = new float[Pose.SIZE];
         Rig(int id) { this.id = id; }
     }
 
@@ -119,6 +126,7 @@ public final class Bodies {
         bodies.clear();
         fills.clear();
         edges.clear();
+        GlThings.things.begin();
         through = false;
         laters = 0;
         open = true;
@@ -127,6 +135,7 @@ public final class Bodies {
     static void clear() {
         for (Rig rig : ALL) RIGS.removeObject(rig.id);
         ALL.clear();
+        GlThings.things.clear();
     }
 
     /** All textures got new places. */
@@ -168,7 +177,7 @@ public final class Bodies {
             RenderLivingEvent before = new RenderLivingEvent.Pre(render, who, x, y, z, partial);
             EventBus.postEvent(before);
             if (before.isCancelled()) return true;
-            if (rig.pieces.length + rig.rest.length > 0 || rig.unseen && rig.real) build(rig, x, y, z, partial);
+            if (rig.pieces.length + rig.rest.length > 0 || rig.thing >= 0 || rig.unseen && rig.real) build(rig, x, y, z, partial);
             Names.draw((Render) render, who, x, y, z);
             EventBus.postEvent(new RenderLivingEvent.Post(render, who, x, y, z, partial));
         } finally { taking = false; }
@@ -224,7 +233,7 @@ public final class Bodies {
         if (rig.sneaks && player) y -= 0.125;
         int block = Game.light(true), sky = Game.light(false);
         boolean shown = rig.real && (rig.unseen ? mod.shouldRenderInvisOverlay() : mod.shouldRenderChams());
-        if (rig.pieces.length > 0 || shown) {
+        if (rig.pieces.length > 0 || shown || rig.thing >= 0) {
             pose(rig, swing, amount, age, head, pitch, partial);
             ModelRenderer[] parts = rig.bones;
             Pose.stand(stand, x, y, z, body, rig.scale, LIFT - (rig.sneaks ? 0.2F : 0));
@@ -252,6 +261,8 @@ public final class Bodies {
             if (hurt) flash(rig, partial);
             int plain = Boxes.state(block, sky, 0, marks), red = Boxes.state(block, sky, 1, marks);
             for (Piece p : rig.pieces) bodies.add(p.shape, poses, p.pose * Pose.SIZE, p.slot.place(), p.texels, p.color, (hurt && p.flash ? red : plain) | (p.solid ? Boxes.SOLID << 24 : 0), hidden);
+            // The third matrix is the right arm.
+            if (rig.thing >= 0) GlThings.things.add(rig.thing, poses, 2 * Pose.SIZE, rig.grip, plain);
         }
         if (rig.rest.length > 0 || HandOver.asked()) {
             if (laters == LATER.size()) LATER.add(new Later());
@@ -266,10 +277,11 @@ public final class Bodies {
         if (!open) return;
         open = false;
         try {
-            if (bodies.count() + fills.count() > 0) {
+            if (bodies.count() + fills.count() + GlThings.things.count() > 0) {
                 if (!reported) { reported = true; OptimalZoneMod.log("[ATW Overlay] Players, armor and outlines of a crowd in one buffer"); }
                 if (!GlBoxes.bodies()) { again(); return; }
             }
+            GlThings.draw();
             for (int i = 0; i < laters; i++) if (LATER.get(i).rig.rest.length > 0) later(LATER.get(i));
             if (laters > 0) { GlStateManager.disableBlend(); GlStateManager.enableCull(); GlStateManager.color(1, 1, 1, 1); }
             if (fills.count() > 0) GlBoxes.outlines();
@@ -378,6 +390,7 @@ public final class Bodies {
         rig.parts = new int[0];
         rig.rest = none();
         rig.away = false;
+        rig.thing = -1;
         boolean bare = true;
         for (ItemStack thing : rig.things) bare &= thing == null;
         // A stand that only carries a name.
@@ -422,7 +435,7 @@ public final class Bodies {
                         flashing = layer.shouldCombineTextures();
                         layer.doRenderLayer(who, swing, amount, partial, age, head, pitch, PIXEL);
                     }
-                } else if (kind instanceof LayerHeldItem) { if (rig.things[0] != null) rest.add(layer); }
+                } else if (kind instanceof LayerHeldItem) { if (rig.things[0] != null && !hold(rig, layer, partial)) rest.add(layer); }
                 else if (kind instanceof LayerCustomHead) { if (rig.things[4] != null && !(rig.things[4].getItem() instanceof ItemArmor)) rest.add(layer); }
                 else if (kind instanceof LayerArrow) { if (who.getArrowCountInEntity() > 0) rest.add(layer); }
                 else if (kind instanceof LayerDeadmau5Head) { if ("deadmau5".equals(who.getName())) rest.add(layer); }
@@ -446,6 +459,62 @@ public final class Bodies {
             System.arraycopy(hung.get(i), 1, rig.moved, i * 3, 3);
         }
         return true;
+    }
+
+    private static boolean holding;
+    private static byte[] mesh;
+    private static final float[] seen = new float[16];
+
+    /** Lets the game put the thing into a hand that hangs straight at the origin, and keeps what it would have drawn. */
+    private static boolean hold(Rig rig, LayerRenderer<EntityLivingBase> layer, float partial) {
+        ItemStack thing = rig.things[0];
+        // Shining, a bow being drawn, water in a hand, chests and heads: the game does these.
+        if (!GlBoxes.able() || rig.uses || thing.hasEffect() || rig.who instanceof EntityPlayer player && player.fishEntity != null
+                || Block.getBlockFromItem(thing.getItem()) != null && Block.getBlockFromItem(thing.getItem()).getBlockLayer() == EnumWorldBlockLayer.TRANSLUCENT
+                || Minecraft.getMinecraft().getRenderItem().getItemModelMesher().getItemModel(thing).isBuiltInRenderer()) return false;
+        ModelRenderer arm = rig.model.bipedRightArm;
+        float[] was = {arm.rotateAngleX, arm.rotateAngleY, arm.rotateAngleZ, arm.rotationPointX, arm.rotationPointY, arm.rotationPointZ};
+        arm.rotateAngleX = arm.rotateAngleY = arm.rotateAngleZ = arm.rotationPointX = arm.rotationPointY = arm.rotationPointZ = 0;
+        boolean before = broken;
+        broken = false;
+        mesh = null;
+        holding = true;
+        GL11.glPushMatrix();
+        GL11.glLoadIdentity();
+        try { layer.doRenderLayer(rig.who, 0, 0, partial, 0, 0, 0, PIXEL); }
+        finally {
+            GL11.glPopMatrix();
+            holding = false;
+            arm.rotateAngleX = was[0]; arm.rotateAngleY = was[1]; arm.rotateAngleZ = was[2]; arm.rotationPointX = was[3]; arm.rotationPointY = was[4]; arm.rotationPointZ = was[5];
+        }
+        boolean fine = !broken && mesh != null;
+        broken = before;
+        if (!fine) return false;
+        for (int row = 0; row < 3; row++) for (int c = 0; c < 4; c++) rig.grip[row * 4 + c] = seen[c * 4 + row];
+        rig.thing = GlThings.things.model(mesh);
+        return true;
+    }
+
+    /** Called where the game would draw a finished buffer of corners. */
+    public static void drawn(WorldRenderer quads) {
+        int size = quads.getVertexCount() * Things.CORNER;
+        if (!holding || quads.getVertexFormat() != DefaultVertexFormats.ITEM || quads.getDrawMode() != GL11.GL_QUADS) broken = true;
+        else if (size > 0) {
+            numbers.clear();
+            GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, numbers);
+            for (int i = 0; i < 16; i++) {
+                float v = numbers.get(i);
+                if (mesh != null && v != seen[i]) broken = true;
+                seen[i] = v;
+            }
+            int from = mesh == null ? 0 : mesh.length;
+            mesh = mesh == null ? new byte[size] : Arrays.copyOf(mesh, from + size);
+            java.nio.ByteBuffer data = quads.getByteBuffer().duplicate();
+            data.clear();
+            data.get(mesh, from, size);
+        }
+        quads.finishDrawing();
+        quads.reset();
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"}) private static LayerRenderer<EntityLivingBase>[] none() { return new LayerRenderer[0]; }
