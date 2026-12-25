@@ -200,8 +200,9 @@ class MenuSkinTest {
 
     @Test void everyIconIsSquareAndEveryModIconIsPacked() {
         for (Icon icon : Icon.values()) {
-            assertTrue(icon.rows.length <= 12 && icon.rows.length % 2 == 0, icon.name());
-            for (String row : icon.rows) assertTrue(row.length() == icon.rows[0].length() && row.length() <= 12 && row.length() % 2 == 0, icon.name());
+            int most = (int) (java.util.EnumSet.of(Icon.TROPHY, Icon.CHART, Icon.GLOBE).contains(icon) ? Icon.LARGE : Icon.BOX) / 2;
+            assertTrue(icon.rows.length <= most && icon.rows.length % 2 == 0, icon.name());
+            for (String row : icon.rows) assertTrue(row.length() == icon.rows[0].length() && row.length() <= most && row.length() % 2 == 0, icon.name());
         }
         for (String needed : new String[]{"missing", "avatar", "grass", "crosshair", "fps", "keystrokes"})
             assertNotNull(getClass().getResource("/atw-rebrand/icons/" + needed + ".png"), needed);

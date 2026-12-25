@@ -185,7 +185,7 @@ class RoomTest {
             String where = RowCheck.name(each);
             float size = Type.of(Type.BUTTON);
             assertEquals(0, size % Type.GRID, where);
-            assertTrue(size >= Type.of(Type.ROW) * 3 / 2 && size <= Type.of(Type.ROW) * 5 / 3 + 0.01f, where + ": " + size);
+            assertTrue(size >= Type.of(Type.ROW) * 5 / 4 && size <= Type.of(Type.ROW) * 3 / 2, where + ": " + size);
             List<Paint.Mark> marks = RowCheck.drawn(() -> HudMenu.draw(true, true, "Advancements", false, button -> { }));
             for (String word : new String[] {"Back to Game", "Mods", "Settings", "Save and Quit to Title"}) {
                 Paint.Mark text = marks.stream().filter(mark -> mark.what().equals("text") && mark.words().equals(word)).reduce((shadow, letters) -> letters).orElseThrow(() -> new AssertionError(word + " is cut in " + where));

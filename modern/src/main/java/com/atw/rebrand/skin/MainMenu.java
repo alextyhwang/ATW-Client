@@ -9,7 +9,7 @@ import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 /** The design's main menu, with the places and motion of the 1.8.9 client's. */
 public final class MainMenu extends AtwScreen {
     /** The three buttons, as wide as the name above them, and their distance. */
-    static final float WIDE = Wordmark.width(Wordmark.NAME, Room.MARK), LEFT = 720 - WIDE / 2, HIGH = 56, EDGE = 6, FIRST = 347, STEP = HIGH + EDGE + 12, NAME = 239;
+    static final float WIDE = 380, LEFT = 720 - WIDE / 2, HIGH = 48, EDGE = 4, FIRST = 363, STEP = HIGH + EDGE + 8, NAME = 275;
 
 
     public MainMenu() { super("ATW Client", null); }
@@ -51,7 +51,7 @@ public final class MainMenu extends AtwScreen {
                 Reveal.arriving(1 - Reveal.out(Reveal.time() / 160), 0, Loading::track);
                 Reveal.arriving(1 - Reveal.in(0, 200), 0, Loading::footer);
             }
-            Wordmark.draw(Wordmark.NAME, Paint.x(720), Paint.y(Room.NAME + (NAME - Room.NAME) * moved), Room.MARK);
+            Wordmark.menu(Paint.x(720), Paint.y(Room.NAME), Paint.y(NAME), moved);
             Reveal.arriving(Reveal.in(0, 200), 0, () -> footer(Version.NAME, corner(32), bottom(758), Type.of(Type.ROW), Surface.TEXT));
             Reveal.arriving(Reveal.in(680, 220), 0, MainMenu::hint);
             stack("Multiplayer", FIRST, -1, () -> com.atw.modern.menu.Menus.openServers(this));
@@ -87,7 +87,7 @@ public final class MainMenu extends AtwScreen {
                 Reveal.arriving(Reveal.in(430, 90), 0, () -> Surface.label(label, nowX, nowY, nowWide, nowFace, Type.BUTTON, 1, true));
                 return;
             }
-            float move = Surface.raised(left, top, wide, face, Surface.Size.LARGE, primary ? Theme.accent() : null, over, pressed, true);
+            float move = Surface.raised(left, top, wide, face, Surface.Size.NORMAL, primary ? Theme.accent() : null, over, pressed, true);
             Surface.label(label, left, top + move, wide, face, Type.BUTTON, Surface.light(over, pressed), true);
         });
     }
