@@ -535,8 +535,8 @@ public final class Bodies {
         for (int i = 0; i < laters; i++) if (LATER.get(i).rig.rest.length > 0) { PackCrowd.next(LATER.get(i).rig.who); later(LATER.get(i)); }
         if (laters > 0) { GlStateManager.disableBlend(); GlStateManager.enableCull(); GlStateManager.color(1, 1, 1, 1); }
         Clock.out(Clock.LAYERS);
-        // Shapes come over the finished picture. Nothing about them changes until the next frame begins.
-        if (fills.count() + frontFills.count() > 0) AfterShaders.add(Bodies::marks);
+        // Shapes come over the finished picture, but over no person. Nothing about them changes until the next frame begins.
+        if (fills.count() + frontFills.count() > 0) AfterShaders.behind(Bodies::marks);
         for (int i = 0; i < laters; i++) after(LATER.get(i));
     }
 

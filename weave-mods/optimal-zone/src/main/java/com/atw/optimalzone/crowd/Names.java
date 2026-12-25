@@ -188,6 +188,7 @@ public final class Names {
     /** For somebody whose body is ours: they know their name's record and their light. */
     @SuppressWarnings("unchecked")
     static void draw(Bodies.Rig rig, double x, double y, double z, int block, int sky) {
+        if (skip) return;
         Render<Entity> render = (Render<Entity>) (Render<?>) rig.render;
         if (!open || writing || rig.sneaks) { old(render, rig.who, x, y, z); return; }
         if (rig.tag == null || rig.tag.gone) rig.tag = tag(rig.who);

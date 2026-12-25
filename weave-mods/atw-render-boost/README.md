@@ -15,10 +15,11 @@ new Lunar or OptiFine must cost speed at worst, never a picture.
 | `ChunkBufferHook` | Chunk building starts with small buffers. Minecraft enlarges one when a chunk needs it | a size is not Minecraft's own; `BufferGrowHook` could not do its part | `-Datw.renderboost.leanChunkBuffers=false` |
 | `BufferGrowHook` | The buffer grows for water and lava too. Minecraft enlarges it only for blocks, and the game ended in a piece with very much water, sooner with a shader pack, whose corners are twice as long | `WorldRenderer` is another one | none: it only prevents a crash |
 | `TextureReadHook` | Reads the pixels of standard pictures directly for uploads, with every graphics driver | custom image classes, premultiplied alpha, parts of a picture: `getRGB` as before | `ATW_FAST_TEXTURE_READ=0` |
-| `GroundHook`, regions | One draw for each of OptiFine's Render Regions and layer, see [below](#the-ground) | a shader pack, Render Regions off, a field or a place in the code it needs is missing | `-Datw.ground.regions=false` |
+| `GroundHook`, regions | One draw for each of OptiFine's Render Regions and layer, see [below](#the-ground) | Render Regions off, a field or a place in the code it needs is missing | `-Datw.ground.regions=false` |
 | `GroundHook`, sides | Leaves out the sides of blocks that look away from the camera | the same, and water. Off on a Mac, where it was slower | `-Datw.ground.sides=false`, on a Mac `=true` |
 | `GroundSearchHook` | Finds the ground in view without searching again whenever the camera turns, see [below](#the-ground-in-view) | a field or a place in the code it needs is missing; the camera above or below the world, a spectator, F3's switch for seeing through everything, the shadow of a shader pack | `-Datw.ground.search=false` |
-| `RegionChoiceHook` | No Render Regions while a shader pack is on, see [below](#regions-and-shader-packs) | OptiFine's option or the making of the pieces looks different; on a Mac | `-Datw.pack.regions=true` |
+| `RegionGapsHook` | Pieces of ground go into gaps in OptiFine's Render Regions and are never moved, see [below](#pieces-that-never-move) | OptiFine's class looks different; on a Mac | `-Datw.ground.gaps=false` |
+| `RegionChoiceHook` | No Render Regions while a shader pack is on, where pieces would still be moved | OptiFine's option or the making of the pieces looks different; on a Mac | `-Datw.pack.regions=false`: never with a pack |
 | `SkyHook`, sky | Draws the sky after the solid ground, see [below](#the-sky-after-the-ground) | a shader pack, clouds, the Nether and the End, red and blue glasses, another order of drawing. Off on a Mac, where nobody measured it | `-Datw.sky.later=false`, on a Mac `=true` |
 | `SkyHook`, outlines | The picture into which glowing entities are drawn is not laid over the screen while it is empty (`OutlinePicture`) | Lunar does not note any more whether it is empty | `-Datw.outline.empty=false` |
 | `LoadHook` | All of the map appears after a change of world, and sooner, see [below](#how-the-ground-appears) | a field or a place in the code it needs is missing: that part only, and the log says how many were found | `-Datw.ground.load=` with the parts that stay on: `place,again,search,air,pace,own` |
@@ -81,14 +82,18 @@ in one of the six directions is always drawn, and sides of one direction keep th
 - Where the picture is taken from comes from `ActiveRenderInfo`, not from the player: third person and view bobbing move it.
 - Both switches are static fields, so [the lobby](../../docs/LOBBY.md) can compare them within one start.
 
-### Regions and shader packs
+### Pieces that never move
 
-While a shader pack is on, each piece of ground has a buffer of its own (`RegionChoice`). OptiFine closes the gaps in a region by moving one piece after each draw, inside the same buffer: each lands where the one before it came
-from. With Mesa on Vulkan (Zink) that order is lost, though the copies don't overlap and OpenGL reports no error. A piece then has corners of another: holes in the ground and long streaks, until it is built again.
+OptiFine closes the gaps in a region by moving one piece after each draw, inside the same buffer: each lands where the one before it came from. With Mesa on Vulkan (Zink) that order is lost, though the copies don't overlap and
+OpenGL reports no error. A piece then has corners of another: holes in the ground and long streaks, until it is built again. Shader packs showed it most, because every change of pack fills all regions anew.
 
+So here nothing moves (`RegionGaps`). A piece that has grown goes into the smallest gap that is large enough, or to the end of the buffer. A gap rests for 0.2 s first, so that the graphics card has finished with it. That also
+makes one draw a region possible with a shader pack, for the shadow map and for the picture (`Ground`).
+
+- On a Mac OptiFine still moves pieces: `RegionCopyHook` reads each back and writes it again, in order.
+- `-Datw.ground.gaps=false` gives placing back to OptiFine. Then, and with `-Datw.pack.regions=false`, each piece has a buffer of its own while a pack is on (`RegionChoice`): right as well, but a draw for each piece.
 - The threads that build pieces ask OptiFine about regions too. So the answer changes only where OptiFine makes all pieces anew (`ViewFrustum`), when none of them builds.
-- Without a pack regions stay. With our drawing by region no piece was ever damaged.
-- On a Mac they stay with packs too: `RegionCopyHook` reads each piece back and writes it again, in order.
+- The test mod's `bytes` steps compare every piece on the graphics card with what was sent.
 
 ## The ground in view
 

@@ -15,7 +15,7 @@ import org.lwjgl.opengl.GL15;
  * the regions by it is a true order from near to far, and for water from far to near. Inside a region the pieces keep OptiFine's order.
  */
 public final class Ground {
-    public static boolean on = !"false".equals(System.getProperty("atw.ground.regions"));
+    public static boolean on = !"false".equals(System.getProperty("atw.ground.regions")), packs = !"false".equals(System.getProperty("atw.pack.regions"));
     static final int WATER = 3, QUADS = 7;
     private static final Group[] NONE = {};
     private static Group[] groups = NONE;
@@ -47,8 +47,8 @@ public final class Ground {
 
     /** True when the layer is drawn. False before anything was drawn: OptiFine does it. */
     public static boolean draw(GroundList list, int layer) {
-        // Shader packs may want more of a draw than we know about.
-        if (!on || OptiFine.shaders()) return false;
+        // With a shader pack the pieces come from OptiFine's own search, once for the shadow map and once for the picture, and the pointers and the draw are its own.
+        if (!on || !packs && OptiFine.shaders()) return false;
         List<?> all = list.atw$pieces();
         int size = all.size();
         if (size == 0) return false;

@@ -8,6 +8,8 @@ public class VboRange {
     public native int getPosition();
     public native int getSize();
     public native int getPositionNext();
+    public native void setPosition(int position);
+    public native void setSize(int size);
     public native LinkedList.Node<VboRange> getNode();
     public native VboRange getNext();
 }
