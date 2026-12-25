@@ -53,6 +53,8 @@ public:
     bool hasLevels() const { return !profiles.isEmpty(); }
     int level() const;
     static QStringList levelNames();
+    // The level a look starts with on this computer.
+    int firstLevel(const ShaderLook* look) const;
     bool busy() const { return reply; }
 
     void use(const QString& key);
@@ -79,12 +81,13 @@ private:
     bool packsRun() const;
     const ShaderLook::File* offered(const ShaderLook& look) const;
     bool openGlHelps() const;
-    int firstLevel(const ShaderLook* look) const;
     // Draws with the processor's own graphics, or with a small old card.
     const ShaderLook* light() const;
     // The one this computer should try first.
     const ShaderLook* best() const;
     bool weak() const { return card.megabytes < 3000; }
+    // What the screen asks of this card at its own rate, 144 Hz at most, in millions of pixels a second of an RTX 4070; 0 when unknown.
+    double demand() const;
     static bool same(const QString& path, const ShaderLook::File& file);
 
     const QString store;

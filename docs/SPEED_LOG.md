@@ -15,9 +15,142 @@ word one to two seconds earlier.
 
 | Change | What is known |
 |---|---|
+| 2026-12-25, C, 1.8.9 [Metal driver experiment](research/metal-1.8.9.md#private-metal-experiment) | Apple, 40 players at 2400×1560, one frame of 19,602 calls. Player loop 11,868 including 1,647 state queries, terrain 5,203, map 1,434. [Game trial below](#legacy-metal-driver). |
 | 1.8.9: skip neighbors already visited in the search for the ground in view (`ATW_FAST_TERRAIN=1`, off). That search is 24 to 40 % of the game's thread | one pair on B, flying 160 to 119 FPS, 40 players 89 to 52, but other programs ran. Not valid |
 | Java on Linux: compiler threads at a lower priority (`-XX:ThreadPriorityPolicy=1 -XX:CompilerThreadPriority=6`), transparent huge pages (`-XX:+UseTransparentHugePages`). Both work without root in Java 17, 21 and 25 | not measured. In 26.4.1 the three compiler threads take three times as much as the one that draws, while new land comes |
 | Versions other than 26.4.1: lists for preparations with the classes that come after the menu (below) | not measured. All lists have to be made again for each release |
+
+## Native Metal
+
+### Our own OpenGL on Metal
+
+C, 2026-12-25. [Our library](../src/mac/atwgl/README.md) in the running game against Apple's OpenGL: 40 players, 30 named stands, motion blur, map and outlines on, 12 chunks. Average FPS / 1% low, two seconds a round. Two starts each: Apple,
+ours, ours, Apple at the first size and ours, Apple, Apple, ours at the next two.
+
+| Picture | Apple's OpenGL | Ours |
+|---|---|---|
+| 2400×1560 | 262/86, 262/119, 264/123, 257/109, 268/89, 257/124 | 458/250, 477/213, 424/31, 476/263, 455/184, 473/259. The 31 was one shader compiled in play, built beforehand since |
+| 2560×1440 | 267/122, 262/124, 244/125, 243/83 | 463/252, 476/263, 456/246, 472/185 |
+| 3024×1964, full screen | 199/100, 194/99, 184/97, 182/97 | 349/209, 360/140, 347/206, 359/196 |
+| 2716×1698, [the lobby](LOBBY.md), one start and one round of 19 s each | 193/104 | 368/197 |
+
+| Step, one frame of the older recording, replayed back to back | Per frame, ms | Pixels |
+|---|---|---|
+| Apple's OpenGL | 2.54 | |
+| Ours, every pass as the game asks | 1.88, later the same day 1.62 | 142 of 3,744,000 differ by more than 32 in the world, in the menu none by more than 1 |
+| The HUD straight into the window's picture | 1.50 against 1.62 in turns | the same as without |
+
+| Step, in the running game at 2400×1560 | Before | After | Pixels |
+|---|---|---|---|
+| World, motion blur and HUD in one pass, switched at random every 16 frames, three blocks of 3,300 frames | chip 3.03, 2.97, 2.95 ms with up to three frames under way, a frame 1.97, 1.93, 1.92 ms | chip 2.57, 2.49, 2.46, a frame 1.73, 1.69, 1.67 | the same, in the replay |
+| Depth for the outlines copied on the chip instead of through memory, one start each | 540 FPS on average, one pass half of the time | 593 and 623, 880 without outlines | the same, in the replay |
+
+After the one pass, before the depth: 2560×1440 559/181, 573/283, 560/276, 586/299 against 240/82, 253/118, 251/119, 246/116 with Apple's OpenGL in turns. Full screen 3024×1964 360/106 and 366/133 with a compiler beside it, then 406/239 and
+413/176, against 180/92, 182/102, 182/96, 181/74.
+
+**A long run**, 20 minutes in one start at 2400×1560: six rounds with a fight, the inventory, a change of packs, full screen, another world and back. 617 to 628 FPS at the start of each round, 602 to 639 at its end, 449 to 457 in full screen,
+1,801 to 1,818 over flat land. No drift, no late pipeline, no unknown call. The game's memory rose from 5.6 to 6.1 GB, ever slower. Two leaks were found and closed
+since: programs were never deleted, and memory of frames never went back (96 instead of up to 623 MB now). Then the
+third and largest part: every texture had its place on the chip at once, also 108 large ones that nobody ever drew. Now they wait packed until their first draw, and depth until the first draw that uses it.
+
+| After two worlds and two changes of packs, one start each | Apple's OpenGL | Ours before | Ours now |
+|---|---|---|---|
+| The whole game | 4.50 and 5.07 GB | 5.79 | 5.27 |
+| Of that graphics, without Java's own share, which changes by half a gigabyte from start to start | 1.12 GB both times | 2.07 | 1.41 |
+| Textures on the chip | | 757 MB | 309, and 33 for 3,832 that wait |
+
+The lobby afterwards: 392/207 in one round. The run over 30 minutes has still to be made with this.
+
+Sides of the ground that look away left out (`GroundSides`), in the game, switched at random: chip 2.155 instead of 2.292 ms, −6.0 % (−0.145 to −0.072 ms), rounds of 491 to 501 instead of 471 to 490 FPS, no ground pixel differs. Slower with Apple's
+OpenGL, so the agent switches it on only for this library.
+
+### One Metal pass
+
+C, 2026-12-25, 2400×1560, 40 players and 30 named stands, motion blur, map and outlines on. In the game with nightly and Apple's OpenGL: 244 to 250 FPS, 1% low 118 to 124, the game's thread 2.1 to 2.4 ms, the chip 92 to 97 % busy.
+
+| Nightly's frame of 3,496 calls, replayed without a window, ms | Per frame | Calls | Chip | Decision |
+|---|---|---|---|---|
+| Apple's OpenGL | 2.65 to 2.89 | 0.35 to 0.50 | 2.56 to 2.61 | the mark |
+| Metal driver | 4.05 | 4.03 | 3.46 | no |
+| Metal driver, native ground | 3.05 | 1.59 | 3.48 | no. No hybrid in this driver can win |
+
+One start of the hybrid with crowd and ground in Metal: 80 FPS, thread 3.5 to 4.0 ms, still bound to the display, wrong picture. Left out one at a time from Apple's replay, of about 3.2 ms: motion blur's three passes 1.05, ground 0.76,
+last copy 0.34, HUD 0.25, all living things with names 0.11, sky 0.10.
+
+| [Native scene](research/metal-1.8.9.md#one-pass-and-what-it-needs), older recording with 19,443 calls | Chip, ms | Pixels that differ |
+|---|---|---|
+| As the game draws it, 8 passes | 3.25 | |
+| A shader for each kind of draw | 2.70 | 0 |
+| and solid quads without a discard | 2.56 | 0 |
+| and the sky last, one pass from sky to HUD, no copies | 1.69 | 0 |
+
+Window and display took about 1 ms on top of Apple's replay.
+
+C, 2026-12-25. [Native terrain in the driver](research/metal-1.8.9.md#native-terrain-inside-the-driver).
+Same game setup as [the driver](#legacy-metal-driver), including the fixed uniform cache. Two turns, Apple then
+hybrid, hybrid then Apple. All four completed with zero GL errors. No background disturbance flag on reported samples.
+The driver forces 120 Hz display sync. The first hybrid fight ended across a measurement file read and is excluded.
+
+| Trial | Apple | Metal with native terrain | Decision |
+|---|---|---|---|
+| 40 players, average / slowest 1% FPS | 216.1 / 106.6 and 221.8 / 124.5 | 120.0 / 89.3 and 120.0 / 91.9 | Keep Apple. Hybrid swap 2.25 and 2.23 ms, Apple 1.06 and 1.09. |
+| Fight | 221.5 / 133.2 and 217.5 / 116.3 | 77.8 / 61.5 | One clean hybrid sample. |
+| Same 19,443 calls in driver replay, native terrain off then on, 120 repeats | Driver alone, issue 7.62 ms, through finish 12.49 | Issue 4.56 ms, through finish 9.00 | First pair. The 406 terrain calls cost 3.092 then 0.107 ms in a separate profile. GPU query rose from 4.29 to 5.46 ms. |
+
+C, 2026-12-25. [Native scene](research/metal-1.8.9.md#native-scene-replay) from the same 19,443-call recording as
+the driver tests below. 40 players at 2400×1560, 300 prepared frames per run, Apple/Metal/Metal/Apple at nice 19,
+background CPU peaked at 1.04 cores. Wall interval in ms with up to three unfinished GL frames or two on Metal.
+GL includes recorded uploads. Metal reuses the prepared meshes and textures while copying state and poses per frame.
+No Java, presentation or window. These timings cannot be converted into in-game FPS.
+
+| Step | Apple | Native Metal | Scope |
+|---|---|---|---|
+| Full scene, compatible terrain ranges combined, other draws in original order | 4.601 and 4.568 | 2.985 and 2.973. Median submit 0.194 and 0.185, GPU 2.959 and 2.958 | About 35% less elapsed time for prepared work. Of 3,744,000 pixels, 3 differ by more than 8 in a channel, none by more than 32. Before trail blending, 2,377 and 161 respectively, mostly distant foliage. |
+
+C, 2026-12-25. [Body test](research/metal-1.8.9.md#native-body-test) from a 40-player recording, 2400×1560,
+two runs of 1,000 repeats after warmup, background CPU at most 1.50 cores. Times in ms. No window.
+
+| Step | Apple control | Native Metal | Scope |
+|---|---|---|---|
+| Instance 40 skinned bodies in one draw | 40 original body draws on black | Median submit 0.0084 both runs, GPU 0.1137 and 0.1135, mean frame interval 0.1324 and 0.1322 | 16 pixels differ, 12 by more than 8 in a channel. Isolated rendering cost only. No game speedup established. |
+
+## Legacy Metal driver
+
+C, 2026-12-25, 1.8.9 at 2400×1560, distance 12, Render Regions, map and outlines on. Four offline launches in Apple, Metal, Metal, Apple order.
+Both 40-player pictures and both fight pictures per driver showed 40 entities. The counter at the end of timing ranged from 36 to 40.
+All launches finished with zero GL errors, foreground throughout, no disturbance flag. Pairs are average FPS / slowest 1% FPS.
+
+| Trial | Apple | Metal via metalgldrv | Decision |
+|---|---|---|---|
+| 40 players, five seconds | 222.3 / 87.8 and 216.7 / 101.9 | 31.5 / 20.6 and 30.6 / 17.3 | Keep Apple. Roughly seven times faster. |
+| Fight, four seconds | 221.3 / 58.5 and 201.7 / 48.5 | 28.4 / 14.5 and 30.4 / 27.5 | Keep Apple. Short samples, especially for lows. |
+| [Same recorded calls](research/metal-1.8.9.md#replaying-a-frame), independent of timing | Zero RGB differences against the game's own crowd, fight and inventory screenshots | With saved client arrays in display lists and inverse-model-view normal rescaling, 699, 718 and 52 pixels respectively differ by more than 8 in any channel out of 3,744,000 | Good reference for the native renderer. Small edge differences remain. |
+
+Same computer, offscreen, 40 players, 2400×1560, 19,443 recorded calls, 200 repeats per run after warmup. Median ms, old/new/new/old.
+The most expensive calls before the change were display lists (12.36 ms), multi-draw terrain (7.27) and arrays (1.59). Profiling pointed to repeated lookup of built-in uniforms.
+
+| Step | Before | After | Decision |
+|---|---|---|---|
+| 2026-12-25, reuse unchanged fixed uniforms | Issue 23.05 and 23.35, through finish 29.96 and 30.41 | Issue 7.64 and 7.81, through finish 12.64 and 12.82 | Keep in the lab. Six frames including the menu, both terrain paths, fight and inventory identical between builds. Apple issues the crowd frame in 2.49 to 2.83. |
+
+2026-12-25, C, [back-to-back Apple replay](research/metal-1.8.9.md#finding-the-cost-of-a-pass), same 40-player frame. Four passes, forward/reverse/reverse/forward,
+96 repeats after 32 warmups per case. Background CPU peaked at 1.46 cores. Full median 4.20 ms (4.13–4.42). No window swap. Omissions are diagnostic only.
+The changes overlap and can alter occlusion, synchronization and clock speed. A slower result after omitting a stage cannot establish its individual cost.
+
+| Omitted or changed | Median ms | Difference from full, ms |
+|---|---|---|
+| Player loop including names and outlines | 3.12 | −1.08 |
+| Alpha-tested terrain, 1,000,836 of 1,237,320 vertices | 3.35 | −0.85 |
+| Sky | 4.11 | −0.09 |
+| Map | 4.13 | −0.07 |
+| Lunar HUD framebuffer and composite | 4.15 | −0.05 |
+| Outlines | 4.26 | +0.06 |
+| Three static terrain draws | 4.44 | +0.24 |
+| Names | 4.64 | +0.44 |
+| All terrain | 4.79 | +0.59 |
+| Three post effects | 4.99 | +0.79 |
+| Final copy | 5.06 | +0.86 |
+| One static terrain draw, wrong layer state | 5.15 | +0.95 |
 
 ## Starts of the newer versions
 
@@ -52,8 +185,17 @@ word one to two seconds earlier.
 
 | Change | Before | After | Kept |
 |---|---|---|---|
+| 1.8.9, [the lobby](LOBBY.md), v11, quiet: `groundLater` and `Animations.spread` together, on and off every half second, eight rounds. Their work lands in different frames, the pictures' mostly in the first after the tick, the map's in the second | A 638 FPS, 1% low 251 | 641, 279. Frames with a tick 27.0 % faster, +- 1.5; the slowest twentieth 17.3 %, +- 1.8; frames without a tick 1.4 % slower, +- 0.6, as they do that work now | yes |
+| The same way: the map's pictures from arrays (`MapBatch.arrays`) | A 543 FPS, 1% low 203 | 626, 230. Average 13.1 % faster, +- 1.3 | yes |
+| The same way: the font does not ask OpenGL for the color before each line (`TextColor.known`) | A 658 FPS, 1% low 317 | 661, 315. Average +0.5 %, +- 0.5: not decided | no, stays off |
+| 1.8.9, [the lobby](LOBBY.md): Lunar's motion blur in one pass instead of three (`frame.MotionBlur`), motion blur on. On and off every half second, eight rounds, quiet | A 563 FPS, 1% low 223 | 561, 224: not decided, a difference from 0.8 % on would have shown | costs nothing on A; it is there for C |
+| 1.8.9, [the lobby](LOBBY.md): the map's look at the ground for a tick comes one frame later (`groundLater`). On and off every half second, eight rounds | A frames with a tick | 15.8 % faster, +- 1.6; the slowest twentieth 11.3 %, +- 2.0; average 0.9 %, +- 0.7 | yes |
+| 1.8.9, the lobby: water, fire and other moving pictures of a tick are sent over the frames after it (`Animations.spread`). The same way | A frames with a tick | 8.6 % faster, +- 1.8; the slowest twentieth 6.2 %, +- 2.8; average the same, +- 1.0 | yes |
+| 26.4.1 on the Mac with Complementary Reimagined: the world at 67 % of each side with Pure Metal's smooth scaler and light sharpening, words and outlines at full size, 67, 100, 67. Average and 1% low, December 25, a quiet hour | C 2560x1440: Low 96, 91; Medium 66, 62. 3024x1842: Low 71, 65; Medium 50, 43 | C Low 144 and 147, 109 and 131; Medium 98 and 106, 86 and 90. 3024x1842: Low 110 and 110, 98 and 88; Medium 77 and 81, 68 and 72 | yes, by itself when full size misses the screen's rate |
+| 26.4.1: the outline effect's passes, and the depth for words of the world, only where outlined players and words are on the screen (`Spot`), three players in view, on, on, off, by the chip's own time | C 0.90 ms | C 0.68 and 0.68 ms. Same pictures at three times of day | yes. In a crowd around the player it saves nothing |
 | December 25: 1.8.9, our map in three draws of one list of corners (`MapBatch`) instead of about five calls for each corner. The map's own time per frame, middle of 9,000 frames with four players on it; with 100 players in the lobby. Same picture | A 0.034 ms; 0.24 to 0.28 ms | A 0.020 ms; 0.09 to 0.15 ms, its look at the ground included | yes |
 | The map of a room made on joining a world instead of at the first door (`Inside.make`). The first tick inside, replayed without a game | A 9 to 40 ms | A 6 ms at most, middle of the first second 3 | yes |
+| 1.8.9: signs, banners and closed chests from one buffer, a draw for each picture (`StillTiles`) | A in the lobby, 80 of them, eight rounds in turns | 3.7 % more frames, +- 1.7, the slowest twentieth 3.9 %, +- 2.8. With 225 in view their share fell from about 1.0 to 0.1 ms | yes |
 | 26.4.1: sides of solid blocks that look away from the sun are not sent into a pack's shadow map (`SunSides`). The shadow pass by the chip's own time, Complementary Reimagined, Medium, the world at 67 %, on, on, off, December 25 | C 3.02 ms | C 2.76 and 2.75 ms. Same pictures in the morning, at noon and in the evening | yes. 2 % of a frame |
 | 26.4.1 on the Mac with Complementary Reimagined, 2560x1440: the world drawn at 67 and at 50 % of each side and scaled up by MetalFX (spatial), the HUD at full size. Average and 1% low, forwards and backwards, December 25 | C Medium 60 and 61 FPS, 50 and 56; Low 88 and 88, 75 and 76 | C 67 %: Medium 89 and 91, 77 and 82; Low 134 and 134, 124 and 120. 50 %: Medium 110 and 113, 80 and 58; Low 171 and 171, 117 and 139 | open: at 50 % leaves and vines are visibly softer. MetalFX makes leaves harsh and gives letters halos: at 67 % Pure Metal's smooth scaler with light sharpening is closer to full size and took 0.8 ms less (Medium 93 against 100 FPS, one run each). Of a Medium frame about 6.4 ms do not shrink with the size, of a Low one 4.0 |
 | 26.4.1 with Complementary Reimagined, Medium, 2560x1440: the ground's shadow kept and renewed in slices (`KeptShadow`). The chip's own time for a frame, off, on, on, off, December 25 | A 4.38, 4.40 ms, of it shadows 0.66; 228, 227 FPS | A 4.26, 4.27 ms, shadows 0.53; 235, 234 FPS | no: 3 % is too little for a new way to go wrong. The code is on the branch `kept-shadow`. Other games may have run beside it, so the 1% lows (126 to 197) say nothing |
@@ -66,10 +208,13 @@ word one to two seconds earlier.
 | 1.8.9: round shadows in one draw (`Shadows`). In the lobby on A the difference is lost in the noise | B, 64 animals, all entities 2.31 and 2.31 ms | 1.95 and 2.00 ms | yes |
 | 1.8.9: sides of blocks that look away from the camera are not sent (`GroundSides`), on top of the next row. Same pictures at nine places | B over terrain, 12 chunks, turning: 297 and 307 FPS, 1% low 159 and 172, graphics chip 3.3 ms | 388 and 385 FPS, 202 and 199, 2.6 ms. A in the lobby: 0.02 ms more on the game's thread, the frame the same. C in the lobby: 0.35 instead of 0.25 ms for the ground, the frame no better | yes, not on the Mac |
 | 1.8.9: one draw for each Render Region and layer instead of one whenever the next piece lies in another region (`Ground`) | A in the lobby, drawing the ground 0.35 ms; B 0.66 ms; C 0.57 ms | A 0.07 ms; B 0.25 ms; C 0.30 ms | yes |
-| The same as triangles from a list the graphics card reads by itself, without the geometry shader Zink uses for quads | A in the lobby 0.074 ms | 0.072 ms | no: nothing beyond the noise |
-| 1.8.9: the search for the ground in view without the camera's direction, so that turning needs no new one. It misses nothing OptiFine finds | A in the lobby, all that belongs to it: 0.20 ms; B 0.73 ms | A 0.16 ms, surely less but the frame the same; B 0.71 ms, within the noise | not yet: little for what it risks. What else takes that time is open |
+| The same as triangles from a list the graphics card reads by itself, without the geometry shader Zink uses for quads; signs and chests too. December 25, the [lobby](LOBBY.md), turns of half a second over 8 rounds | A about 640 FPS | A 0.5 % less (+- 0.6), frames with a tick 0.2 % less (+- 1.3) | no: nothing beyond the noise, taken out again |
+| 1.8.9: the search for the ground in view without the camera's direction, so that turning needs no new one (`GroundSearch`). It misses nothing OptiFine finds, in the lobby as over terrain; 250 changes of world, 50 in each order, all whole. December 25, the [lobby](LOBBY.md), turns of half a second over 8 rounds | A about 590 FPS | A 7.2 % more (+- 1.1), frames with a tick 3.6 % (+- 1.3), the slowest twentieth 6.9 % (+- 2.3). Where it comes from: that part of a frame takes 0.065 instead of 0.176 ms while walking and turning. An earlier form brought B 0.02 ms, within the noise | yes |
 | 1.8.9: behind walls a flat shape in the team's color in place of the whole player, who is only that when wholly hidden (`Bodies.walls`). 100 players behind a solid wall, turns of half a second, two series | A 0.43 ms for all living things, 808 and 858 FPS | A 0.38 ms, 862 and 901 FPS; only the edge 0.37 ms | yes, mostly for the look: a whole player costs little by now |
 | 1.8.9 on the Mac: names, then bodies in one buffer. 40 players and 30 named armor stands, turns of one second | C 177 FPS, living things 3.4 ms | C 233 FPS with names (2.4 ms), 290 with bodies too (0.53 ms) | yes. Same pictures; the old way had stripes between legs in armor |
+| 1.8.9: Lunar's motion blur in one pass with two outputs, December 25, 2026. Switched at random every eight frames, 2400×1560, 40 players | C chip 3.62 and 3.63 ms, thread 2.18 and 2.29 | C chip 0.14 and 0.13 ms less, thread 0.13 and 0.10 less (the second not certain). No gain in FPS shown | yes. 0 of 3,744,000 pixels differ after four pictures in a row |
+| 1.8.9 on the Mac: no clearing of the window, sky left out, no empty picture for glowing players. One recorded frame, each left out on its own | C 2.62 to 2.72 ms | C at most 0.05 ms less, within the noise | no. Every pass over the whole screen costs 0.3 ms there, the last copy 0.27 |
+| 1.8.9 on the Mac: what the slowest hundredth of frames is, 8 to 14 ms. Window, full screen, a fence behind each frame, a limit of 200 | C 1% low 74 to 107 in a window, 93 to 100 full screen, at 190 to 250 FPS | C fence 99 to 104, limit of 240 FPS 120, of 200 FPS 112 | Two causes: a tick, 2.4 to 3.6 ms more in its frame, and a full queue while the chip is 93 to 99 % busy. A fence only moves the wait, a limit gives room |
 | 1.8.9: players and armor stands with armor, shine, things in hands and outlines from one buffer of boxes (`crowd.Bodies`), names already in one buffer. December 25, the [lobby](LOBBY.md), turns of half a second over 8 rounds | A about 240 FPS | A about 410 FPS, 71 % (+- 6) more; frames with a tick 50 % (+- 4), the slowest twentieth 58 % (+- 5) | yes. The same pictures but for single pixels at edges; in a crowd outlines behind others now always show |
 | 1.8.9: all names above heads, with levels, from one buffer (`crowd.Names`); each name is asked anew about once in 50 ms at a moment of its own, not all in the frame of a tick. December 25, the [lobby](LOBBY.md), A B B A in one start | A 174 and 159 FPS, 1% low 62 and 51, 0.1% low 25 and 37, 1.25 MB of garbage a frame | A 193 and 228 FPS, 1% low 74 and 98, 0.1% low 59 and 76, 0.62 MB | yes. Equal rounds differ by up to 18 %, but both new ones beat both old ones |
 | 1.8.9 on the Mac, sharp picture with 40 players and outlines, 12 chunks; two to four rounds each, in turns. The ground from vertex buffers instead of display lists, which OptiFine takes while Render Regions are on and cannot work | C 70 FPS, 1% low 49 | 117, 56 | yes |

@@ -118,6 +118,7 @@ public final class Sampler {
     // ---- The graphics chip. Called by SectionHook on the game's thread ----
 
     public static void section(String name) {
+        StateCheck.section(name);
         Chip.section(name);
         if (!stamping || Thread.currentThread() != game || used >= MOST - 1) return;
         at[used] = name;

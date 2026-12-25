@@ -201,12 +201,15 @@ public final class SettingsPage {
                 part(rows, "Names", List.of(com.atw.modern.feature.NameMarks.row()));
                 part(rows, "New in this version", lost());
             }
-            case SettingsSide.PERFORMANCE -> SodiumOptions.all().forEach((mod, settings) -> {
-                int at = rows.size();
-                part(rows, mod, settings);
-                // "BBE" is short enough for the bar, but nobody knows what it is.
-                if (!settings.isEmpty()) rows.get(at).name = SodiumOptions.title(mod);
-            });
+            case SettingsSide.PERFORMANCE -> {
+                part(rows, "Shaders", com.atw.modern.link.ShaderSize.rows());
+                SodiumOptions.all().forEach((mod, settings) -> {
+                    int at = rows.size();
+                    part(rows, mod, settings);
+                    // "BBE" is short enough for the bar, but nobody knows what it is.
+                    if (!settings.isEmpty()) rows.get(at).name = SodiumOptions.title(mod);
+                });
+            }
             case SettingsSide.LANGUAGE -> part(rows, "Language", Languages.all());
             case SettingsSide.WORLD -> {
                 part(rows, "Host World", HostWorld.host());

@@ -23,6 +23,9 @@ interface ShaderEngine {
     /** Uses a pack, or none if empty, with its settings as they are on disk. Blocks while it is built. */
     void use(String pack) throws Exception;
 
+    /** True when a pack, or none, is only written down and counts from the next start on. */
+    default boolean later(String pack) throws Exception { return false; }
+
     /** Whether the pack really draws. Only meaningful in a world. */
     boolean works();
 

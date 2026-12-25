@@ -1,0 +1,74 @@
+# Our OpenGL on Metal, for 1.8.9 on the Mac
+
+`libatwgl.dylib` answers the OpenGL 2.1 that Minecraft 1.8.9, OptiFine, Lunar and our mods use, and draws with Metal. No class of the game changes. **No package brings it yet**; it is tried in test packages only.
+The numbers are in the [speed log](../../../docs/SPEED_LOG.md#our-own-opengl-on-metal), how it came to this in the [research](../../../docs/research/metal-1.8.9.md).
+
+Why it is faster: the Mac waits for its graphics chip. Apple's OpenGL gives it the calls one by one. This library keeps a whole frame, then leaves out what nobody sees.
+
+## The parts
+
+| File | What it does |
+| --- | --- |
+| `Gl.java` | Java agent before Weave. LWJGL 2 gets its functions from the library (`GLContext.getFunctionAddress`) and ends its frames there (`swapBuffers`). Decides whether this start may use it |
+| `gl.mm` | The functions and all they remember. Turns each draw into one record |
+| `glsl.cpp` | GLSL 1.10 and 1.20 into Metal's language. A shader becomes a struct whose members are its globals, so its functions stay as they are |
+| `frame.mm` | The frame: passes, draws, copies. Knows nothing of OpenGL. Leaves out needless clears and the last copy, lets go of depth nobody reads again |
+| `window.mm` | A Metal layer over LWJGL's view. The game never waits for the display: a thread shows the newest finished picture |
+
+## Rules and traps
+
+- **Nothing is guessed.** What the library does not know goes through `doubt`: it is written into the file `apple` beside the library, and the next start takes Apple's OpenGL. Never answer such a call with silence.
+- `build.py` gives every function of OpenGL without an answer a stand-in that calls `doubt`. LWJGL needs an address for all of them.
+- Numbers of textures, buffers and lists are given again, the lowest free one first, as other drivers do. Lunar keeps text past the end of its texture and counts on it.
+- Rows count from below in all pictures. Only the way to the screen turns them round.
+- A texture without alpha reads 1 there, whatever a copy from the framebuffer left in it. Lines are at most 16 pixels wide, as with Apple's OpenGL.
+- Textures and buffers change through copies in the order of the draws, never directly: frames on their way still read the old bytes.
+- **World, motion blur and HUD are one pass** (`Frame::join`). The blur reads the world only at its own pixel, so the world need never leave the chip's tiles. `glsl::link` proves that from the text of the shader, `screenWide` from its
+  corners. A picture that stayed in the tiles and is asked for after all goes through `gone`, which ends the joining and is a doubt.
+- A pass that begins because of a copy in the middle, as for the outlines' depth, costs a store and a load of everything. Without outlines a frame takes 1.10 instead of 1.59 ms.
+- The game's own picture goes straight to the window. Who reads it between two frames, as a screenshot does, goes through `back`.
+- **A texture gets its place on the chip when somebody first draws or reads it** (`real`), depth when a draw first uses it. Until then the pixels wait packed. So ask `w`, not `t`, whether a texture exists: the game ends itself when
+  a framebuffer that is there is called incomplete, and only the replay's check of that answer shows it before a game does.
+- **Compiling a shader takes up to 0.4 s.** `looks` and `shaders/` beside the library list every pipeline a game needed. They are built on other threads while the next game loads. `shaders/` holds texts made from the game's and Lunar's
+  shaders: they belong into a package, never into this repository.
+
+## The way back
+
+`Gl.trust` decides at each start. Apple's OpenGL draws when `apple` is newer than the library, when the last game did not reach 600 frames, or when two games in a row did not end by themselves. The reason stands in the
+game's log, `This start takes Apple's OpenGL`. A newer library gets a new chance.
+
+## Build and test
+
+`python3 build.py ENTRIES OUT` on a Mac with the command line tools and a JDK 17. ENTRIES is `entries.inc` from [generate.py](../metal189/generate.py). In a test package OUT's `atwgl.jar` becomes an agent before Weave, with `-Datw.gl=metal`.
+
+[The replay](../metal189/replay.mm) draws a recorded frame without a window: `replay OUT/libatwgl.dylib RECORDING FRAME WIDTH HEIGHT PICTURE`, and the same with `apple`. Compare both after each change, frames of the menu and of the world.
+
+| Variable | For |
+| --- | --- |
+| `ATW_GL_TRIAL=1` | does not write `apple` |
+| `ATW_GL_PASSES=N` | lists the passes of frame N |
+| `ATW_GL_WINDOW=1`, `ATW_REPLAY_AFTER=1` | treats the last picture of a replay as the window, and looks at it after the end of the frame |
+| `ATW_GL_JOIN=0`, `ATW_GL_COMPARE=1` | without the one pass; both ways at random in a running game, with the chip's time |
+| `ATW_GL_WATCH=1` | every 30 seconds: numbers of textures, buffers, lists, and Metal's memory |
+| `ATW_GL_FOLDER=DIR` | another place for `apple`, `looks` and `shaders` |
+
+## Not there yet
+
+A run of 30 minutes with today's memory: with ours the game's graphics hold about 0.3 GB more than with Apple's OpenGL ([numbers](../../../docs/SPEED_LOG.md#our-own-opengl-on-metal)), and whether that stays flat is not known.
+
+Shader packs of OptiFine, multisampling, textures of one and three dimensions, a picture on two graphics chips. Not tried: the launcher's flight into the first menu frame, and another screen while the game runs.
+
+## The switch
+
+Off by default. It shows only in 1.8.9 on a Mac whose package brings the library.
+
+| Where | What |
+| --- | --- |
+| Setting | `metal` in `config/theme.json`, the file launcher and game share (`AccentSetting::metal`, `Theme.metal`). Not in `settings.json`: the launcher writes that whole file from memory and would undo a choice made in the game |
+| Launcher | "Metal for 1.8.9 (new)" on the Game page |
+| Game | Settings, Performance: "Metal (new)", with "Next start" beside it while the choice does not count yet |
+| Start | `offlinelauncher.cpp`, before Weave: the agent and `-Datw.gl=metal`. `-Datw.metal.offered=true` tells the game that there is a switch, `atw.gl.on` that the library really draws |
+| Shader packs | A chosen pack wins: that start takes Apple's OpenGL. A pack picked while Metal draws is only written down and counts from the next start (`GameShaders.later`) |
+| Package | `create_mac_package.py --metal FOLDER` puts `atwgl.jar`, `libatwgl.dylib`, `looks` and `shaders/` into `runtime/metal189`. FOLDER is OUT of `build.py` after a test game ran with it, or the list is missing. The folder has to be writable, or the way back has no memory |
+
+No package has been made with it, and no game was started through the launcher's switch yet.

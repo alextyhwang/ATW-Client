@@ -57,6 +57,7 @@ public final class Shaders {
     static void load(String pack) {
         forget();
         try {
+            if (ENGINE.later(pack)) { ATWRebrand.log("Shaders from the next start on: " + (pack.isEmpty() ? "off" : pack)); return; }
             if (!pack.isEmpty() && ENGINE.inWorld()) mark(pack);
             ENGINE.use(pack);
             if (pack.isEmpty()) unmark();

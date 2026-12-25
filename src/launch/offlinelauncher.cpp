@@ -817,6 +817,22 @@ bool OfflineLauncher::launch() {
         if(agent.enabled)
             args << "-javaagent:" + agent.path + '=' + agent.option;
 
+#ifdef Q_OS_MACOS
+    // Our own OpenGL on Metal, before Weave. Its agent goes back to Apple's OpenGL by itself when it does not trust the library (src/mac/atwgl/README.md).
+    // Shader packs need Apple's OpenGL, so a chosen one wins.
+    const QString metalJar = FS::combinePaths(FS::getPackageRoot(), QStringLiteral("runtime/metal189"), QStringLiteral("atwgl.jar"));
+    if (preparing.isEmpty() && QFileInfo::exists(metalJar)) {
+        args << QStringLiteral("-Datw.metal.offered=true");
+        if (AccentSetting::metal()) {
+            const QString game = config.useCustomMinecraftDir ? config.customMinecraftDir : FS::getMinecraftDirectory();
+            const bool pack = !ShaderFiles(config.gameVersion, game).active().isEmpty();
+            if (!pack)
+                args << "-javaagent:" + metalJar << QStringLiteral("-Datw.gl=metal");
+            appendLauncherLog(pack ? QStringLiteral("[Metal] A shader pack is on, so this start draws with Apple's OpenGL.") : QStringLiteral("[Metal] This start draws with our Metal."));
+        }
+    }
+#endif
+
     QStringList modChanges;
     if(config.useWeave) {
         modChanges = Atw::Core::WeaveMods::prepareForLaunch();

@@ -43,7 +43,8 @@ public final class Chip {
 
     /** Before each call that gives the chip work. Called by DrawHook. */
     public static void draw(String call, int corners) {
-        if (!noting || few) return;
+        if (!noting) return;
+        if (few) { if (used == 0) stamp("few"); return; }
         StackTraceElement[] stack = new Throwable().getStackTrace();
         StringBuilder who = new StringBuilder(call).append(" in ").append(section);
         int shown = 0;
@@ -74,7 +75,7 @@ public final class Chip {
         if (!on) return;
         if (IDS[0] == 0) for (int i = 0; i < MOST; i++) IDS[i] = GL15.glGenQueries();
         frame++;
-        if (noting) { stamp("end"); noting = false; asked = true; noted = System.nanoTime(); return; }
+        if (noting && used > 0) { stamp("end"); noting = false; asked = true; noted = System.nanoTime(); return; }
         if (asked) {
             if (GL15.glGetQueryObjecti(IDS[used - 1], GL15.GL_QUERY_RESULT_AVAILABLE) == 0) return;
             asked = false;
@@ -93,6 +94,6 @@ public final class Chip {
             FRAMES.add(line.toString());
             return;
         }
-        if (frame % 16 == 0) { used = 0; few = !few; section = ""; stamp("before the first draw"); noting = true; }
+        if (frame % 16 == 0) { used = 0; few = !few; section = ""; noting = true; }
     }
 }

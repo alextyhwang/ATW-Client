@@ -111,7 +111,7 @@ public final class RenderRuntime {
                 + ", " + NameParseRuntime.status() + ", " + NamePrepRuntime.status() + ", " + NameEncodingRuntime.status() + ", " + ForwardHoverRuntime.status() + ", benchmark=" + (session == null ? "idle" : "running");
     }
     /** Reload hooks may run off-thread: queue deletion, never issue GL calls there. */
-    public static void invalidate() { dirty = true; Animations.forget(); com.atw.renderboost.terrain.TerrainRuntime.invalidate(); NameParseRuntime.clear(); NameEncodingRuntime.clear(); ForwardHoverRuntime.clear(); NamePrepRuntime.clear(); }
+    public static void invalidate() { dirty = true; com.atw.renderboost.terrain.TerrainRuntime.invalidate(); NameParseRuntime.clear(); NameEncodingRuntime.clear(); ForwardHoverRuntime.clear(); NamePrepRuntime.clear(); }
 
     public static boolean beginGlyph(Object font, int u, int v, int shear, float width, float x, float y) {
         if (Thread.currentThread() != renderThread) return false;

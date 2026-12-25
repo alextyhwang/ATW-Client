@@ -16,10 +16,14 @@ new Lunar or OptiFine must cost speed at worst, never a picture.
 | `TextureReadHook` | Reads the pixels of standard pictures directly for uploads, with every graphics driver | custom image classes, premultiplied alpha, parts of a picture: `getRGB` as before | `ATW_FAST_TEXTURE_READ=0` |
 | `GroundHook`, regions | One draw for each of OptiFine's Render Regions and layer, see [below](#the-ground) | a shader pack, Render Regions off, a field or a place in the code it needs is missing | `-Datw.ground.regions=false` |
 | `GroundHook`, sides | Leaves out the sides of blocks that look away from the camera | the same, and water. Off on a Mac, where it was slower | `-Datw.ground.sides=false`, on a Mac `=true` |
+| `GroundSearchHook` | Finds the ground in view without searching again whenever the camera turns, see [below](#the-ground-in-view) | a field or a place in the code it needs is missing; the camera above or below the world, a spectator, F3's switch for seeing through everything, the shadow of a shader pack | `-Datw.ground.search=false` |
 | `LoadHook` | All of the map appears after a change of world, and sooner, see [below](#how-the-ground-appears) | a field or a place in the code it needs is missing: that part only, and the log says how many were found | `-Datw.ground.load=` with the parts that stay on: `place,again,search,air,pace` |
 | `StillHook`, wood | The wood of item frames is kept on the graphics card, one mesh for each model (`FrameWood`). Minecraft sends each of its sides as a draw of its own | a shader pack, a wood whose picture moves, a texture for each sprite (antialiasing, anisotropic filter) | `-Datw.ground.frames=false` |
 | `StillHook`, maps | The maps in item frames in one draw, from one texture for up to 64 of them (`FrameMaps`), and no throwaway entity for each. Behind the see-through part of a map the neighbor's wood now always shows; before, it depended on which frame came first | a shader pack, a map with marks on it, more maps in view than places | `-Datw.ground.maps=false` |
 | `StillHook`, shadows | The round shadows below entities in one draw after the last entity (`Shadows`). The lowest 1/64 block of a foot in somebody else's shadow is now always dark; that too depended on the order | a shader pack; entities in menus | `-Datw.ground.shadows=false` |
+| `MotionBlurHook` | Lunar's motion blur in one pass instead of three (`MotionBlur`). The game mixes this picture with the last into a spare one, copies that for the next frame, and copies it back. Here its own shader writes both pictures at once and the textures change places | a shader pack, another chain of effects, a shader that takes no second output | `-Datw.frame.blur=false`, `MotionBlur.on` |
+| `AnimationHook` | Water, fire and other moving block pictures of a tick go to the graphics card over the frames of the next 25 ms, in the same order, in place of all in one frame. What still waits is dropped only when the block texture is made anew | red-and-blue 3D, pictures for shaders, another OptiFine: as before | `-Datw.renderboost.spreadAnimations=false` |
+| `TileHook` | Signs, banners and closed chests from one buffer, a draw for each picture, see [below](#signs-banners-and-chests) | a shader pack; OptiFine's own models, random or shining textures; a sign somebody writes on, text that moves or is underlined, an open chest: those are drawn as before | `-Datw.ground.tiles=false` |
 
 On a Mac also these, and the three of the next section ([why, and the numbers](../../docs/PERFORMANCE.md#189-on-the-mac)). `-Datw.mac.fast=false` switches them off (`MacOptions`):
 
@@ -29,7 +33,14 @@ On a Mac also these, and the three of the next section ([why, and the numbers](.
 | `RegionCopyHook` | OptiFine's Render Regions without `ARB_copy_buffer`: the few bytes that move are read back and written again. Where there are no regions, the option counts as off, so that OptiFine keeps its vertex buffers | OptiFine's class has another number of copies |
 | `MacFrameHook` | LWJGL tells OpenGL about the window for three seconds after it was made, when its size changed, and once a second | LWJGL's `update` begins otherwise |
 
+Because of the motion blur the number of the main framebuffer's texture changes from frame to frame. Ask `framebufferTexture` each time and never keep it.
+
 `gradlew driverJar` builds the measurement for `scripts/mac/classic_measure.py`, a mod of its own that never belongs into a package somebody plays with.
+Its step `flip NAME SECONDS CLASS FIELD` throws a switch at random every eight frames and compares what the graphics chip needs, on Apple's OpenGL too. `blur NAME` takes four frames in a row, sends them through the game's three passes and through ours from the same beginning, compares every bit and saves both results.
+
+**After a pass of ours OpenGL has to be as `GlStateManager` believes it is**, or the fault shows somewhere else or in no picture at all. `check on`, some seconds of the scene, `check off` compares the two at each of
+Minecraft's sections (switches, texture unit and its texture, blending, depth, color mask), and once a frame the matrix stacks and OpenGL's errors. Each fault is told with the section in which it began. The matrix stack
+of textures belongs to the active unit: a skipped call that would have changed the unit makes it grow until it overflows.
 
 `FrameHook` and `HudHook` only tell the benchmark and the tests below where a frame and the HUD begin and end.
 
@@ -61,6 +72,18 @@ in one of the six directions is always drawn, and sides of one direction keep th
 - Where the picture is taken from comes from `ActiveRenderInfo`, not from the player: third person and view bobbing move it.
 - Both switches are static fields, so [the lobby](../../docs/LOBBY.md) can compare them within one start.
 
+## The ground in view
+
+OptiFine walks from piece to piece of the ground through openings, anew for each direction of the camera. `GroundSearch` ignores the direction, so its walk holds until the camera enters another piece of
+16 blocks or an opening changes. Each frame only asks which of the found pieces are in the picture.
+
+- OptiFine's `SetVisibility.getBit` shifts by more than 31, so four pairs of faces also say yes when others do, and it draws ground nobody can see. Finished ground takes the true answer. Entities, and
+  pieces that wait to be built, keep the wider one: outlines show players behind walls.
+- The grid follows the player in steps and can lie one piece to a side of the camera, so the walk goes one piece further than the view distance.
+- `GroundSearch.check` lets OptiFine search too and counts in `missed` what the wider answer lacks. After a new OptiFine or Lunar it has to stay 0 while turning and flying.
+- Minecraft learns the ways through ground while the walk is under way. The walk therefore asks `Loading.reached` for each piece it comes to, and tells `Loading.met` how many are still to be built, as
+  OptiFine's own search does. Without the first, ground stays missing after [a change of world](#how-the-ground-appears): test all five orders of `many` there after a change here.
+
 ## How the ground appears
 
 After a change of world the server sends the chunks and says where the player is, in any order. Minecraft and OptiFine lose ground in some of these orders, and it stays lost until the player
@@ -83,6 +106,17 @@ us. It names no server, player or place.
 `go`, `many`, `price` and `air` of the test driver of [`atw-feel`](../atw-feel/README.md) measure this: one change of world, how many of N stay incomplete, what playing costs with and without it, and
 whether `air` leaves out anything in view.
 
+## Signs, banners and chests
+
+For each sign Minecraft sets two lamps with eight calls, several matrices and a texture, then draws the board and each line by itself. `StillTiles` keeps the corners of all of them in one buffer. They never turn, so what
+the lamps make of each side is worked out once and is part of its color; colored words are darkened as before. The words are laid out by the same `Letters` as names. Only the cloth of a banner sways and is written for each frame.
+
+- A few times a second, spread over the frames, each one still goes Minecraft's way up to the point where it would be drawn. There Lunar may hide it, and light, neighbors and pictures are looked at again. Words and a
+  chest that opens are looked at in every frame.
+- Cracks in a chest somebody breaks lie on top, so the buffer is drawn before them.
+- Heads stay as they were: Lunar draws the second layer of players' heads by itself.
+- Places count from a point near the camera that moves only after 1,024 blocks, or single numbers would get too coarse.
+
 ## The name parse cache
 
 Lunar turns each player's hover text into Minecraft's data format and parses it back, for every name in every frame. The cache keeps the strings of a parse that worked and builds fresh objects from
@@ -103,7 +137,6 @@ fingerprints, and never loosen the comparison: Weave renames conflicting methods
 | Hook | What it does | Steps aside when | Switch it on |
 | --- | --- | --- | --- |
 | `TextColorHook` | Lunar asks OpenGL for the color before each line of text it has kept: every name, score and chat line, and once more for its shadow. The font has just set that color, so it is taken from there | the font has other fields, or the question is missing or there twice | `-Datw.renderboost.textColor=true` |
-| `AnimationHook` | Water, fire and other moving block pictures of a tick go to the graphics card over the frames of the next 25 ms, in the same order, in place of all in one frame | red-and-blue 3D, pictures for shaders, another OptiFine: as before | `-Datw.renderboost.spreadAnimations=true` |
 
 ## Off, and why they are still here
 

@@ -40,6 +40,10 @@ python scripts/versions/shaderlooks.py seen 26.4.1 vulkan mellow makeup reimagin
 | Mac, whose memory says little | Complementary | Low | Medium |
 | Mac, 1.8.9 | MakeUp | Low | Low |
 
+  On Windows a fast or large main screen lowers that, so that its rate holds, or 144 FPS on a faster one. What counts is the pixels a second (2560x1440 at 144 Hz: 531 million). By the time its chip takes for the slowest frames in a hundred, an RTX 4070 does about 600 million on High, 720 on Medium and
+  1000 on Low with the heavy looks, and 720 on High with MakeUp; above 1000 MakeUp is "Best here". Only that card was measured. Others are reckoned from their memory: 0.35 of it below 6 GB, 0.55 below 10 GB, 1.5 from
+  20 GB (`ShaderDesk::demand`). On Linux the screen is not asked. On a Mac the size of the world follows the screen's rate instead ([Metal](METAL.md#iris-on-pure-metal)).
+
 - Below 50 FPS the page and one line in the chat offer something lighter: a lower step, then a lighter look, then Off. With less than 3 GB of graphics memory the
   page says "Too heavy here" for the heavy ones.
 
@@ -67,12 +71,37 @@ The packs stay as their makers give them out. What we change lies under them, on
 | Ground, players, water, sky | 1.6 | 6.1 |
 | Shadows | 0.66 | 2.6 |
 
-So on a Mac about four fifths grow with the number of pixels, and shadows alone cannot bring 144 FPS.
+So on a Mac about four fifths grow with the number of pixels. There the world is drawn smaller when it has to be ([Metal](METAL.md#iris-on-pure-metal)). M3 Pro, average / 1% low, at 67 % the mean of two rounds:
+
+| Complementary Reimagined | Full size | 67 % |
+| --- | --- | --- |
+| Low, 2560x1440 | 96 / 91 | 145 / 120 |
+| Medium, 2560x1440 | 66 / 62 | 102 / 88 |
+| Low, 3024x1842 | 71 / 65 | 110 / 93 |
+| Medium, 3024x1842 | 50 / 43 | 79 / 70 |
+
+At 67 % the picture was compared with full size by day, at night, over water and in the Nether: the same light and shapes, with the ripples on water a little stronger.
+
+RTX 4070, Vulkan, 2560x1440, full size, High, with nothing else running:
+
+| | Average / 1% low | Chip's time for a frame |
+| --- | --- | --- |
+| Mellow | 628 / 239 | 1.6 ms |
+| MakeUp | 230 / 193 | 4.4 ms |
+| BSL | 227 / 145 | 4.4 ms |
+| Complementary Reimagined | 203 / 175 | 4.9 ms |
+| Complementary Unbound | 189 / 142 | 5.3 ms |
+
+So a screen with 144 Hz gets its frames there on High, and nothing has to be drawn smaller; Unbound had 142 and 157 in two rounds. On Medium: MakeUp 534 / 299, BSL 285 / 184, Reimagined 229 / 171, Unbound 217 / 185. On
+Low: BSL 353 / 120, Reimagined 302 / 187, Unbound 293 / 223.
 
 **Names, signs, floating words and outlines are drawn at the screen's own size**, after the pack has finished (`FullSize` in `modern/`, 26.4.1). So they stay sharp when the world is drawn smaller, and names are no longer
 faint. Words take the depth of the pack's solid world and of the hand, so they stand behind walls, players and the hand, and can be read in water. Lunar puts its names into Minecraft's list itself, so they are caught at the
-list. `-Datw.words.full=false` leaves words to the pack, an error does too, and so does OpenGL, where nobody has looked yet (`=true` tries it). Outlines get a target of the screen's size and are laid on after the world was scaled up; Lunar draws them against the world's depth, which is
+list. `-Datw.words.full=false` leaves words to the pack, and an error does too. Outlines get a target of the screen's size and are laid on after the world was scaled up; Lunar draws them against the world's depth, which is
 brought to that size first.
+
+The outline effect and the words' depth are worked out only in the part of the screen where outlined players and words are (`Spot`, `-Datw.spots=false` for the whole screen), with and without a pack. 1.21.11 has the names and signs (`FullWords`),
+but no scaling, so outlines there are as always.
 
 **The shadow map gets no sides of solid blocks that look away from the sun** (`SunSides`): behind them the map is dark already. Leaves and plants keep all sides. `-Datw.shadow.sides=false` sends them all.
 

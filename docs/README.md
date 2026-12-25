@@ -50,7 +50,7 @@ Find your task, open that guide. Each stands on its own.
 | Choose or update mods for speed in newer versions | [Speed mods](SPEED_MODS.md) |
 | 1.8.9 on Vulkan under Windows | [Vulkan](VULKAN.md) |
 | Newer versions on Metal | [Metal](METAL.md) |
-| Bring 1.8.9 to real Metal | [the plan](research/metal-1.8.9.md) |
+| 1.8.9 on real Metal, not in a package yet | [Our OpenGL on Metal](../src/mac/atwgl/README.md), its [research](research/metal-1.8.9.md) |
 | Reach 1,000 FPS in a lobby, 144 with shaders | [the budget and the order](research/thousand-frames.md) |
 
 ## Versions and packages

@@ -36,7 +36,7 @@ public final class Theme {
     private static final long CHECK_NANOS = 500_000_000L;
     private static Path file = defaultFile();
     private static Accent accent = Accent.BLUE;
-    private static boolean sounds = true, marks = true;
+    private static boolean sounds = true, marks = true, metal;
     private static long nextCheck;
     private static long stamp = Long.MIN_VALUE;
 
@@ -51,7 +51,7 @@ public final class Theme {
 
     static Path folder() { return file.getParent(); }
 
-    static void useFile(Path path) { file = path; accent = Accent.BLUE; sounds = marks = true; stamp = Long.MIN_VALUE; nextCheck = 0; }
+    static void useFile(Path path) { file = path; accent = Accent.BLUE; sounds = marks = true; metal = false; stamp = Long.MIN_VALUE; nextCheck = 0; }
 
     /** Called only while a menu is drawn; looks at the file at most twice a second. */
     public static Accent accent() {
@@ -71,6 +71,12 @@ public final class Theme {
         return marks;
     }
 
+    /** 1.8.9 on a Mac draws with our own Metal from the next start on. The launcher reads it. */
+    public static boolean metal() {
+        check();
+        return metal;
+    }
+
     private static void check() {
         long now = System.nanoTime();
         if (nextCheck == 0 || now - nextCheck >= 0) {
@@ -86,6 +92,7 @@ public final class Theme {
             JsonObject theme = read();
             sounds = !theme.has("sounds") || theme.get("sounds").getAsBoolean();
             marks = !theme.has("marks") || theme.get("marks").getAsBoolean();
+            metal = theme.has("metal") && theme.get("metal").getAsBoolean();
             if (theme.has("accent")) accent = Accent.of(theme.get("accent").getAsString());
             stamp = modified;
         } catch (NoSuchFileException missing) {
@@ -114,6 +121,12 @@ public final class Theme {
     public static boolean marks(boolean on) {
         if (!save("marks", new JsonPrimitive(on))) return false;
         marks = on;
+        return true;
+    }
+
+    public static boolean metal(boolean on) {
+        if (!save("metal", new JsonPrimitive(on))) return false;
+        metal = on;
         return true;
     }
 

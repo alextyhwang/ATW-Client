@@ -200,8 +200,9 @@ def build(version, options):
                 if path.name not in ABSENT:
                     jar.write(path, path.relative_to(work / "classes").as_posix())
             jar.writestr(*map_shader(mc))
-            if mc == 260401:
-                jar.write(HERE / "shaders/words_depth.fsh", "assets/atw/shaders/core/words_depth.fsh")
+            if mc in (12111, 260401):
+                text = preprocess((HERE / "shaders/words_depth.fsh").read_text("utf-8"), mc, "words_depth.fsh")
+                jar.writestr("assets/atw/shaders/core/words_depth.fsh", "\n".join(line for line in text.splitlines() if line.strip()) + "\n")
             jar.writestr("fabric.mod.json", json.dumps({
                 "schemaVersion": 1, "id": "atw", "version": "0.1.0", "name": "ATW Client", "environment": "client",
                 "mixins": ["atw.mixins.json"], "depends": {"minecraft": version, "atw-look": "*"}}, indent=1))

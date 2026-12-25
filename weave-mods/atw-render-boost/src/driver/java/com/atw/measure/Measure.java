@@ -88,9 +88,9 @@ public final class Measure implements Runnable {
         Lobby.tick(game);
         Frames.tick();
         if (mixing) mix(game);
-        if (picture != null || Frames.busy()) return;
+        if (picture != null || Frames.busy() || Flip.busy()) return;
         if (wait > 0) { wait--; return; }
-        while (!steps.isEmpty() && wait == 0 && picture == null && !Frames.busy()) {
+        while (!steps.isEmpty() && wait == 0 && picture == null && !Frames.busy() && !Flip.busy()) {
             String step = steps.poll().trim();
             if (step.isEmpty()) continue;
             String[] words = step.split(" ");
@@ -155,6 +155,13 @@ public final class Measure implements Runnable {
             case "library": System.load(rest); break;
             case "bench": Frames.begin(w[1], Double.parseDouble(w[2]), w.length > 3); break;
             case "picture": picture = rest; still = 0; break;
+            // Does OpenGL have the state the game believes it has? "check on", some seconds, "check off" tells.
+            case "check": if (w[1].equals("on")) StateCheck.begin(); else if (w[1].equals("spoil")) StateCheck.spoil = true; else StateCheck.end(); break;
+            // flip NAME SECONDS CLASS FIELD: a switch thrown at random, and what the chip needs with and without it.
+            case "flip": Flip.begin(w[1], Double.parseDouble(w[2]), w[3], w[4]); break;
+            case "blur": blurred(game, w.length > 1 ? w[1] : null); break;
+            // What OpenGL complains about at the end of a frame. "errors" looks at another moment, when the game may have asked already.
+            case "complaint": GL11.glGetError(); Frames.window = () -> say("COMPLAINT " + rest + " " + GL11.glGetError() + ", texture stack " + GL11.glGetInteger(GL11.GL_TEXTURE_STACK_DEPTH) + " of " + GL11.glGetInteger(GL11.GL_MAX_TEXTURE_STACK_DEPTH)); break;
             case "surface": Frames.window = () -> surface(game); break;
             case "info": info(game); break;
             case "fps": game.gameSettings.limitFramerate = Integer.parseInt(w[1]); break;
@@ -190,6 +197,36 @@ public final class Measure implements Runnable {
             case "resize": size(Integer.parseInt(w[1]), Integer.parseInt(w[2])); break;
             case "inventory": game.displayGuiScreen(new net.minecraft.client.gui.inventory.GuiInventory(me)); break;
             case "close": game.displayGuiScreen(null); break;
+            // screen CLASS: any page of the game or of ours, by its class. With the page before it, or nothing.
+            case "screen": {
+                Object page = null;
+                for (java.lang.reflect.Constructor<?> make : Class.forName(w[1]).getDeclaredConstructors()) {
+                    Class<?>[] takes = make.getParameterTypes();
+                    Object[] with = new Object[takes.length];
+                    boolean fits = page == null;
+                    for (int i = 0; i < takes.length && fits; i++) if (takes[i].isInstance(game.currentScreen)) with[i] = game.currentScreen; else if (takes[i].isInstance(game.gameSettings)) with[i] = game.gameSettings; else if (takes[i].isPrimitive()) fits = false;
+                    if (!fits) continue;
+                    make.setAccessible(true);
+                    try { page = make.newInstance(with); } catch (java.lang.reflect.InvocationTargetException other) { /* The next one. */ }
+                }
+                if (page == null) say("ERROR no way to open " + w[1]); else game.displayGuiScreen((net.minecraft.client.gui.GuiScreen) page);
+                break;
+            }
+            // Text in the first field of the open page, all of it selected.
+            case "select": for (Class<?> type = game.currentScreen.getClass(); type != null; type = type.getSuperclass()) for (Field field : type.getDeclaredFields()) if (net.minecraft.client.gui.GuiTextField.class.isAssignableFrom(field.getType())) {
+                field.setAccessible(true);
+                net.minecraft.client.gui.GuiTextField text = (net.minecraft.client.gui.GuiTextField) field.get(game.currentScreen);
+                text.setText(rest);
+                text.setCursorPositionEnd();
+                text.setSelectionPos(0);
+            }
+                break;
+            case "debug": game.gameSettings.showDebugInfo = w[1].equals("on"); break;
+            case "reload": { long from = System.nanoTime(); game.refreshResources(); say("RELOADED in " + (System.nanoTime() - from) / 1_000_000 + " ms"); break; }
+            case "leave": game.theWorld.sendQuittingDisconnectingPacket(); game.loadWorld(null); game.displayGuiScreen(new net.minecraft.client.gui.GuiMainMenu()); CROWD.clear(); break;
+            case "shoot": say("SHOT " + net.minecraft.util.ScreenShotHelper.saveScreenshot(game.mcDataDir, w[1] + ".png", game.displayWidth, game.displayHeight, game.getFramebuffer()).getUnformattedText()); break;
+            case "vsync": Display.setVSyncEnabled(w[1].equals("on")); break;
+            case "memory": { System.gc(); Runtime all = Runtime.getRuntime(); say("MEMORY java " + (all.totalMemory() - all.freeMemory() >> 20) + " MB"); break; }
             case "watch": watching = System.nanoTime() + Long.parseLong(w[1]) * 1_000_000_000L; wait = 20 * Integer.parseInt(w[1]); say("WATCHING from " + Display.getX() + "," + Display.getY()); break;
             case "errors": { int errors = 0; while (GL11.glGetError() != 0) errors++; say("ERRORS " + errors); break; }
             case "quit": say("DONE"); game.shutdown(); break;
@@ -458,6 +495,77 @@ public final class Measure implements Runnable {
     }
 
     /** Whether the window itself has all the pixels: its last ones have to be those of the game's own picture. */
+    /** Four frames in a row as the window shows them, then blur with them. NAME: both results are saved. */
+    private static void blurred(Minecraft game, String name) {
+        List<int[]> seen = new ArrayList<int[]>();
+        Frames.window = new Runnable() {
+            @Override public void run() {
+                try {
+                    Framebuffer screen = game.getFramebuffer();
+                    seen.add(pixels(screen, screen.framebufferTextureWidth, screen.framebufferTextureHeight));
+                    if (seen.size() < 4) Frames.window = this; else blur(game, seen, name);
+                } catch (Exception wrong) { say("ERROR blur " + wrong); }
+            }
+        };
+    }
+
+    /** The same pictures through the game's motion blur and through ours, from the same beginning: both results have to be equal in every bit. */
+    private static void blur(Minecraft game, List<int[]> seen, String name) throws Exception {
+        Class<?> ours = Class.forName("com.atw.renderboost.frame.MotionBlur");
+        Field on = ours.getField("on"), kept = ours.getDeclaredField("last");
+        kept.setAccessible(true);
+        net.minecraft.client.shader.ShaderGroup group = (net.minecraft.client.shader.ShaderGroup) ours.getMethod("group").invoke(null);
+        if (group == null) { say("BLUR not drawn by us"); return; }
+        Framebuffer screen = game.getFramebuffer(), last = (Framebuffer) kept.get(null);
+        int old = GL11.glGetError();
+        int wide = screen.framebufferTextureWidth, high = screen.framebufferTextureHeight;
+        int[] now = seen.get(3), was = pixels(last, wide, high);
+        int[][] made = new int[4][];
+        for (int way = 0; way < 2; way++) {
+            on.setBoolean(null, way == 1);
+            fill(last, was, wide, high);
+            for (int[] moved : seen) {
+                fill(screen, moved, wide, high);
+                GL11.glMatrixMode(GL11.GL_TEXTURE);
+                GL11.glPushMatrix();
+                GL11.glLoadIdentity();
+                group.loadShaderGroup(1);
+                GL11.glPopMatrix();
+                GL11.glMatrixMode(GL11.GL_MODELVIEW);
+            }
+            made[way] = pixels(screen, wide, high);
+            made[way + 2] = pixels(last, wide, high);
+        }
+        int wrong = 0, blurred = 0;
+        for (int i = 0; i < now.length; i++) { if (made[0][i] != made[1][i] || made[2][i] != made[3][i]) wrong++; if (made[0][i] != now[i]) blurred++; }
+        if (name != null) { write(made[0], wide, high, name + "-three"); write(made[1], wide, high, name + "-one"); fill(screen, now, wide, high); }
+        say("BLUR " + wide + "x" + high + " different=" + wrong + " blurred=" + blurred + " of " + now.length + ", frames ours " + ours.getField("frames").get(null) + ", error before " + old + ", after " + GL11.glGetError());
+        screen.bindFramebuffer(true);
+    }
+
+    private static int[] pixels(Framebuffer from, int wide, int high) {
+        IntBuffer all = BufferUtils.createIntBuffer(wide * high);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, from.framebufferTexture);
+        GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 1);
+        GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0, GL12.GL_BGRA, GL12.GL_UNSIGNED_INT_8_8_8_8_REV, all);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
+        int[] out = new int[wide * high];
+        all.get(out);
+        return out;
+    }
+
+    private static void fill(Framebuffer to, int[] with, int wide, int high) {
+        IntBuffer all = BufferUtils.createIntBuffer(with.length);
+        all.put(with).flip();
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, to.framebufferTexture);
+        GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 1);
+        GL11.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, 0);
+        GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, 0);
+        GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, 0);
+        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, wide, high, GL12.GL_BGRA, GL12.GL_UNSIGNED_INT_8_8_8_8_REV, all);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
+    }
+
     private static void surface(Minecraft game) {
         Framebuffer from = game.getFramebuffer();
         int width = from.framebufferWidth, height = from.framebufferHeight;

@@ -52,6 +52,7 @@ private:
     QCheckBox* showGpuReminder;
 #endif
     QCheckBox* closeOnLaunch;
+    class QHBoxLayout* metalLayout;     // null where the package has no Metal for 1.8.9
     QCheckBox* masterPassword;
     QLabel* protection;             // how the sign-in is protected, in a few words
     QPushButton* changePassword;

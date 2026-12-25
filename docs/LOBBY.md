@@ -57,33 +57,47 @@ put in by the test mod (`Lobby.java`).
 
 ## Where a frame goes
 
-Blackbox (7800X3D, RTX 4070), 2296 x 1292, 12 chunks, build v6, December 25, 2026: **183 and 162 FPS in two starts, 1% low 66 and 60, 0.1% low 42 and 46**, 1.2 MB of garbage a frame, two or three collections in 19 s of 5 to 8 ms each.
-Milliseconds of the game's thread in a frame of 5.46 ms; the goal for all of it is 1.0. The milliseconds are measured, the three columns after them are read from the code's names and stacks: check before you build on one.
+Blackbox (7800X3D, RTX 4070), 2296 x 1292, 12 chunks, `nightly` of December 25, 2026, 06:00. Three rounds: **534 to 573 FPS, 1% low 197 to 237, 0.1% low 126 to 170**, 330 KB of garbage a frame. Build v6 had
+162 to 183 FPS, 1% low 60 to 66 and 1.2 MB in the same lobby.
 
-| Part | ms | Every frame | Once a tick, or when it changes | Never |
-| --- | --- | --- | --- | --- |
-| Names above 250 heads, with levels | 1.40, half of it in OpenGL | place and turn of a finished text, and drawing all of them at once | the text itself: `getDisplayName`, its change into Lunar's own form (0.16), its width (0.06), the level's line | the form for hovering with a mouse (0.10), one draw for each line and its background, asking OpenGL for a color (0.06) |
-| Armor and items in hands | 1.14, two thirds in OpenGL | limbs' angles, one draw for each picture used | which pieces somebody wears; an item's finished model | a display list for each limb and piece (0.37), an item's corners written anew (0.13), the light looked up for each layer (0.04) |
-| Outlines through walls | 0.41 | mask, color | | asking OpenGL what is switched on (0.03); a second pass for everybody's limbs if the first one's can be used |
-| Players' bodies | 0.33 | limbs' angles, a few draws | | |
-| Item frames | 0.30 | seeing whether they are in view | their place in one buffer | 40 wooden frames written corner by corner (0.21) |
-| Ground: drawing | 0.30 | the draws | | setting up pointers again for each region (0.05) |
-| Ticks, without entities | 0.28 | | our map's look at the ground (0.05) | moving pictures of water and fire sent for sizes nobody sees (0.11 for all) |
-| Other entities, finding them, shadows | 0.24 | what is in view | | a draw for each round shadow (0.09) |
-| Ground: what is in view | 0.22 | | when the camera moves into another place or turns far | the same search with an unmoved camera |
-| Armor stands' bodies | 0.14 | the turning ones | figures that stand still, in one buffer | |
-| Our map | 0.14 | one draw | heads and ground | a draw for each head |
-| The rest: HUD 0.09, signs and banners 0.08, the rest of the frame 0.07, sky and light 0.07, chat 0.05, entities' ticks 0.05, particles 0.05, player list 0.03, own hand 0.03, packets 0.02 | 0.56 | | most of the HUD, all signs | |
+### The game's thread: 1.81 ms a frame, 1.77 without a tick, 2.87 with one
 
-- **About three fifths of the frame is spent inside OpenGL calls**, so fewer calls count for more than faster Java.
-- **A frame with a tick in it takes 8.7 ms, one without 5.1.** The 1% low is made of those: at 20 ticks a second and more than 160 FPS, every eighth or ninth frame has one.
-- **The graphics chip is not the limit**: 1280 x 720 instead of 2296 x 1292, a third of the pixels, gave no more frames (144 FPS in one start). At what rate the chip would become the limit is not known.
-- Turning at the edge of the crowd is the lightest part (307 FPS), standing, the fight and the list are the heaviest (125 to 136).
-- Garbage comes almost only from the game's thread. The largest single reason, at least an eighth of all of it, is `Entity.getHoverEvent`: the text for hovering over a name, made for names again in every frame.
-- The parts add up to more in some rounds than in others, by about a tenth between starts. Shares are steadier than milliseconds.
+| Part | ms | in OpenGL |
+| --- | --- | --- |
+| Bodies, armor, things in hands, outlines | 0.44 | 0.22 |
+| Names above 250 heads | 0.41 | 0.28 |
+| Our map (`MapBatch` was still off) | 0.21 | 0.21 |
+| Ground: what is in view | 0.16 | 0 |
+| Signs, banners, chests, heads | 0.09 | 0.06 |
+| Ground: drawing | 0.08 | 0.03 |
+| Particles | 0.07 | 0.01 |
+| Sky, fog, light, camera | 0.05 | 0.03 |
+| Ticks, spread over all frames; in a frame with a tick 1.4 | 0.05 | 0.02 |
+| Other entities, and finding them | 0.05 | 0.01 |
+| HUD 0.04, chat 0.04, shadows 0.03, own hand 0.02, player list 0.01, the rest 0.06 | 0.20 | 0.12 |
 
-### Why the table can be believed
+### The graphics chip: about 1.27 ms a frame
 
-Another thread notes the whole stack of the game's thread, in Java and in native code. That slows the game: 146 FPS when it looks every 12 ms, 108 at 4 ms, 95 at 2 ms, against 162 to 183. The order did not change with it: names 24.6, 25.6 and
-25.6 %, armor and items 23.8, 21.6 and 20.8 %, outlines 7.3, 6.8 and 7.5 %, item frames 6.3, 4.9 and 5.6 %. Plain clocks at Minecraft's own sections, with nobody looking, put the entities first as well (3.7 ms, the next section 0.9).
-Inside a part, trust sizes, not single methods: a stack of Java code is only seen at the next safe place. Java's own recorder is of no use for this, because Lunar's stacks are deeper than it reads (95 looks of 1,700); for garbage it works.
+It is 69 to 72 % busy at 550 FPS. The parts are measured with time stamps, which cost time themselves, most in groups of many small draws. So read the shares.
+
+| Group | Share | At a quarter of the pixels |
+| --- | --- | --- |
+| Names that are still drawn one by one, 400 display lists | 40 %, at most | the same |
+| Items one by one | 11 % | the same |
+| Ground, all three layers | 10 % | the same |
+| Bodies and armor | 9 % | three quarters |
+| Signs, banners, chests, heads | 7 % | the same |
+| Copy of the depth for the outlines | 5 % | two thirds |
+| Motion blur | 4 % | a third |
+| Sky | 4 % | half |
+| HUD, map, two copies of the whole picture, outlines, all names in the batch, the rest | 10 % | |
+
+- **Many small draws cost the chip most, not pixels.** A quarter of the pixels saves 11 %. On the Mac it is the other way round.
+- **The 1% low is made of ticks.** 60 to 90 % of the slowest hundredth are frames with a tick. Two things in it can wait: the moving pictures of water and fire (`Animations.spread`) and the map's look at the ground
+  (`PlayerMinimapRenderer.groundLater`), see the [speed log](SPEED_LOG.md).
+- **Frames over 8 ms are rare**: 7 of 52,148 on a quiet computer. In four Java stood still for its collector, in two the thread was pushed aside or waited, in one it worked. With other programs beside it they came nine times as often.
+
+### Why the tables can be believed
+
+Another thread notes the whole stack of the game's thread every 12 ms, in Java and in native code. Looking more often slows the game but did not change the order. Inside a part trust sizes, not single methods: a stack of Java code is only
+seen at the next safe place. Java's own recorder is of no use for this, because Lunar's stacks are deeper than it reads; for garbage it works.

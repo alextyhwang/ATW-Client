@@ -13,7 +13,7 @@ import org.lwjgl.opengl.GL11;
  */
 public final class Animations {
     /** Can change while the game runs. */
-    public static boolean spread = Boolean.parseBoolean(System.getProperty("atw.renderboost.spreadAnimations", "false"));
+    public static boolean spread = Boolean.parseBoolean(System.getProperty("atw.renderboost.spreadAnimations", "true"));
     static final long TIME = 25_000_000L;
 
     private static final class Picture {
@@ -68,7 +68,7 @@ public final class Animations {
         return after >= TIME ? count : (int) Math.min(count, 1 + count * Math.max(0, after) / TIME);
     }
 
-    /** Other resources: these are of a texture that no longer is. */
+    /** The block texture is made anew: these are of the old one. Not for anything less, or a picture would be missing until its next one. */
     public static void forget() {
         for (Picture picture : waiting) if (picture != null) picture.sizes = null;
         count = sent = 0;

@@ -149,7 +149,7 @@ final class GameRows {
         switch (group) {
             case SettingsSide.GENERAL: general(rows); break;
             case SettingsSide.VIDEO: video(rows); break;
-            case SettingsSide.PERFORMANCE: rows.addAll(rest(lunar, "Performance", "Client")); break;
+            case SettingsSide.PERFORMANCE: metal(rows); rows.addAll(rest(lunar, "Performance", "Client")); break;
             case SettingsSide.LANGUAGE: language(rows); break;
             case SettingsSide.ONLINE: online(rows); break;
             default: break;
@@ -199,6 +199,22 @@ final class GameRows {
         rows.add(GameRow.heading("More pages", null));
         rows.add(button("Waypoints", "", "Open", () -> SettingsPage.lunarPage(WINDOW_WAYPOINTS, 2)));
         if (SettingsPage.staff()) rows.add(button("Staff tools", "", "Open", () -> SettingsPage.lunarPage(WINDOW_STAFF, 3)));
+    }
+
+    /** Where the launcher has our own Metal: 1.8.9 on a Mac. */
+    private static void metal(List<GameRow> rows) {
+        if (!Boolean.getBoolean("atw.metal.offered")) return;
+        rows.add(new GameRow(GameRow.Kind.SWITCH, "Metal (new)") {
+            @Override boolean on() { return Theme.metal(); }
+
+            @Override void flip() { Theme.metal(!Theme.metal()); }
+
+            @Override String note() { return Theme.metal() != Boolean.getBoolean("atw.gl.on") ? "Next start" : ""; }
+
+            @Override boolean plain() { return !Theme.metal(); }
+
+            @Override void reset() { Theme.metal(false); }
+        }.called("atw.metal").says("Draws faster. Without shaders."));
     }
 
     private static void video(List<GameRow> rows) {

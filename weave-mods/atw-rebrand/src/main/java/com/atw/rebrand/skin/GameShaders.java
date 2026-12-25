@@ -82,6 +82,16 @@ final class GameShaders implements ShaderEngine {
         if (!pack.isEmpty() && !Boolean.TRUE.equals(field("shaderPackLoaded"))) throw new IllegalStateException("OptiFine did not load it");
     }
 
+    /** Our own Metal draws no packs. The launcher sees the choice and takes Apple's OpenGL for the next start. */
+    @Override public boolean later(String pack) throws Exception {
+        if (!Boolean.getBoolean("atw.gl.on")) return false;
+        settle(!pack.isEmpty(), pack().isEmpty());
+        ((Properties) field("shadersConfig")).setProperty("shaderPack", pack.isEmpty() ? "OFF" : pack);
+        call("storeConfig");
+        if (!pack.isEmpty()) say("Shaders are on from the next start.");
+        return true;
+    }
+
     /** Fast render and the like go off for shaders and come back with Off (ShaderFiles::use does the same in the launcher). */
     private void settle(boolean on, boolean wasOff) throws Exception {
         Object settings = Minecraft.getMinecraft().gameSettings;

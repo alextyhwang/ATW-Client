@@ -73,7 +73,7 @@ def archive(package):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("out", type=Path)
-    for name in ("base", "programs", "java", "natives", "mods"):
+    for name in ("base", "programs", "java", "natives", "mods", "metal"):
         parser.add_argument("--" + name, type=Path)
     parser.add_argument("--archive", action="store_true", help="without the others: only pack OUT again")
     options = parser.parse_args()
@@ -114,6 +114,10 @@ def main():
                 before[0].unlink()
                 copy(jar, mods / jar.name)
         copy(options.programs / SCROLL, out / "runtime" / SCROLL)
+        if options.metal:       # src/mac/atwgl: what its build.py made, and the list of a game that ran with it
+            for name in ("atwgl.jar", "libatwgl.dylib", "looks"):
+                copy(options.metal / name, out / "runtime/metal189" / name)
+            tree(options.metal / "shaders", out / "runtime/metal189/shaders")
         host(out, out / "runtime/java")
         copy(HERE.parent / "docs/MAC.md", out / "README.md")
         clean_package.clean(out)       # the base may be older than the script that made it
