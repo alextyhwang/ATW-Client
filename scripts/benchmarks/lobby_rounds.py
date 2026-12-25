@@ -26,6 +26,8 @@ class Watch(threading.Thread):
         except OSError: self.asked = None
         if WINDOWS:
             # Before other programs, for both variants alike. It changes nothing on a quiet computer.
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r'HARDWARE\DESCRIPTION\System\CentralProcessor\0') as chip: self.speed = winreg.QueryValueEx(chip, '~MHz')[0] * 1e6
             self.game = ctypes.windll.kernel32.OpenProcess(0x1000 | 0x200, False, pid); ctypes.windll.kernel32.SetPriorityClass(ctypes.c_void_p(self.game), 0x80)
 
     def listen(self):
@@ -42,10 +44,11 @@ class Watch(threading.Thread):
     def used(self):
         """Seconds of all cores together, and of the game."""
         if WINDOWS:
-            idle, kernel, user, _, k, u = (ctypes.c_ulonglong() for _ in range(6)); at = ctypes.byref
+            idle, kernel, user, ran = (ctypes.c_ulonglong() for _ in range(4)); at = ctypes.byref
             ctypes.windll.kernel32.GetSystemTimes(at(idle), at(kernel), at(user))
-            ctypes.windll.kernel32.GetProcessTimes(ctypes.c_void_p(self.game), at(_), at(_), at(k), at(u))
-            return (kernel.value + user.value - idle.value) / 1e7, (k.value + u.value) / 1e7
+            # Cycles, because Windows' times count in steps of a clock tick, and a sampler that keeps time with it hides the game's work.
+            ctypes.windll.kernel32.QueryProcessCycleTime(ctypes.c_void_p(self.game), at(ran))
+            return (kernel.value + user.value - idle.value) / 1e7, ran.value / self.speed
         tick = os.sysconf('SC_CLK_TCK')
         whole = list(map(int, Path('/proc/stat').read_text().split('\n', 1)[0].split()[1:9])); own = Path(f'/proc/{self.pid}/stat').read_text().rsplit(')', 1)[1].split()
         return (sum(whole) - whole[3] - whole[4]) / tick, (int(own[11]) + int(own[12])) / tick
@@ -84,9 +87,10 @@ def free(file):
     """Whether at a moment of the game's clock the game's thread ran without waiting: then nobody else had the graphics chip. A note covers the third of a second before it."""
     notes = [(int(at), float(own)) for at, own in (line.split() for line in Path(file).read_text().splitlines())] if Path(file).exists() else []
     times = [at for at, _ in notes]
-    def answer(moment):
+    # Stamps make the game itself wait now and then, so for the chip only a clear standstill counts.
+    def answer(moment, least=.85):
         i = bisect.bisect_left(times, moment)
-        return not notes or i < len(notes) and all(notes[k][1] > .85 for k in range(max(0, i - 1), min(len(notes), i + 2)))
+        return not notes or i < len(notes) and all(notes[k][1] > least for k in range(max(0, i - 1), min(len(notes), i + 2)))
     return answer
 
 
@@ -228,6 +232,9 @@ MEASURES = (('average', mean), ('frames without a tick', lambda own: mean([o for
 def compare_turns(folder, names):
     data = [frames(Path(folder) / f'steps.txt.{name}.frames') for name in names]
     print(f'\nB against A, in turns of half a second over {len(data)} rounds:')
+    for side, letter in ((False, 'A'), (True, 'B')):
+        own = sorted(took for some in data for place, took, _, s in some if s == side and 1 <= place < 19.5 and place % HALF >= FRESH)
+        if own: print(f'  {letter}: {1000 / statistics.mean(own):.0f} FPS, 1% low {1000 / statistics.mean(own[-max(1, len(own) // 100):]):.0f}')
     for words, measure in MEASURES:
         each = [turns(some, measure) for some in data]; units = [u for i in range(0, len(each) - 1, 2) for u in crossed(each[i], each[i + 1])]
         if len(units) < 10: print(f'  {words:22} too little to compare'); continue
