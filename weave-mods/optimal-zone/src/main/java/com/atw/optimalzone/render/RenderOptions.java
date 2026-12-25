@@ -29,6 +29,8 @@ public final class RenderOptions {
     public static final boolean CROWD_HEADS = CROWD_BODIES && enabled("ATW_CROWD_HEADS", true);
     /** Shapes behind walls before the bodies: no copy of the world's depth. */
     public static final boolean CROWD_EARLY = CROWD_BODIES && enabled("ATW_CROWD_EARLY", true);
+    /** One call for all of it where our Metal library draws. */
+    public static final boolean CROWD_DIRECT = CROWD && enabled("ATW_CROWD_DIRECT", true);
     public static final boolean CROWD_OUTLINES = CROWD_BODIES && enabled("ATW_CROWD_OUTLINES", true);
     public static final boolean FAST_TERRAIN = enabled("ATW_FAST_TERRAIN", false);
 

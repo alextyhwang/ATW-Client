@@ -7,23 +7,14 @@ Use only Java types here. Weave and Fabric adapters read game objects on the ren
 **Two mods of 1.8.9 carry these classes**, Render Boost and Overlay, and the game takes them from whichever it loads first. So build and install both from the same source. Whoever adds a method catches
 `LinkageError` where it is first used, and goes the old way.
 
-## Contract
+## Straight to Metal
 
-1. Prepare a reusable [Batch](src/main/java/com/atw/fast/Batch.java) in pass order. Reset between uses. Choose a versioned layout with a documented stride.
-   Supply a direct native-order buffer. Offset and length are bytes from index zero, count is vertices or instances as the layout specifies.
-   The producer owns storage through the return of the call. Matrices are column-major, camera-relative, with GL clip conventions.
-2. Call `batch.submit(backend, enabled, shaderPack)` immediately before the original draw. Each part owns its switch.
-   On false, issue the original draw unchanged. On true, skip exactly that draw. Packs use the existing path.
-3. [RenderBackend](src/main/java/com/atw/fast/RenderBackend.java) owns the current draw framebuffer (including Lunar's offscreen HUD), shared depth, viewport and scissor.
-   Reject unrecognized state before any side effect. Restore state before returning. Never keep a pointer into a batch or queue an extra frame.
-   A partial draw followed by failure must fail the trial. Replaying it would blend twice.
-4. ID zero is transient. For a cached mesh or glyph assign a unique nonzero id per device. Change its revision when content changes.
-   Call `release(id)` when the resource dies. Texture names may be reused, so track generations independently for the atlas and lightmap.
-   Release everything on device loss. Never pass GL names directly to Metal or Vulkan without a resource mapping.
+On the Mac our own library can draw 1.8.9 instead of Apple's OpenGL ([atwgl](../src/mac/atwgl/README.md)). [Handed](src/main/java/com/atw/fast/Handed.java) gives it a whole batch in one call beside
+OpenGL: a list of draws and the records they read.
 
-`HUD_QUADS_V1` uses four 20-byte corners per quad. Each has float x,y in interface pixels, float u,v, then four RGBA bytes.
-The atlas is RGBA8 with nearest filtering. No fog, lighting, culling or depth. Alpha must exceed 0.1. Default separate blend factors are
-770/771/1/0. Crosshair blending requires explicit driver support for 775/769. The map ground keeps its two-texture shader.
+1. `make` once for each way of drawing: two functions of a Metal text and their state, with OpenGL's own numbers. The library builds them beside the game. Without it the number is 0.
+2. Each frame `begin`, then the records (`put`, `room`, `parameters`) and the draws in their order. Buffers and textures go by their names in OpenGL.
+3. `send`. On false nothing was drawn, so draw with OpenGL in the same frame. On true skip exactly that. Target, viewport, matrices, fog and lamps are what OpenGL has at that moment, and stay as they are.
 
-The interface is inert until an adapter supplies a backend. Check the contract with Java assertions enabled in
-[BatchTest](src/test/java/com/atw/fast/BatchTest.java).
+The bytes of the list are a contract with `gl.mm`: [HandedTest](src/test/java/com/atw/fast/HandedTest.java) holds them. The library takes a list it cannot read for a fault, and the next start draws with Apple's OpenGL.
+The crowd's functions are in [CrowdMetal](src/main/java/com/atw/fast/crowd/CrowdMetal.java). Whoever changes a shader of `BoxShader`, `ThingShader` or `LabelShader` changes them there too.

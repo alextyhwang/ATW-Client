@@ -97,7 +97,8 @@ Traps:
   looks wrong, because `GL_LIGHTING` itself is right. Ask OpenGL, not the memory, when it matters.
 - Parts that touch lie in one plane. `turn` in the record keeps the game's order there; without it armor has stripes between the legs.
 - `-Datw.crowd.clock=log` writes every ten seconds where the time of a crowd goes, and what went the old way and why. Look there first: a level line drawn alone cost more than all names together, and nothing said so.
-- `Crowds.backend` gives the same records to another renderer (Metal). When it says no, OpenGL or the game draws in the same frame.
+- Where our Metal library draws, `Direct` gives it the same records in one call for bodies, things and shapes and one for names ([how](../../../fast/README.md#straight-to-metal)). When it says no, and for whole bodies behind walls and
+  everything in front, OpenGL draws in the same frame. `ATW_CROWD_DIRECT=0`, or `Direct.on` while the game runs, for comparisons.
 
 ## Name tags
 

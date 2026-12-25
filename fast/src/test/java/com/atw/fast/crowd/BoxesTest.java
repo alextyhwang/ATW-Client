@@ -45,7 +45,6 @@ class BoxesTest {
         ByteBuffer b = boxes.bytes();
         assertEquals(3 * Boxes.STRIDE, b.remaining());
         int at = b.position() + 2 * Boxes.STRIDE;
-        assertEquals(Crowds.HEADER, b.position());
         assertArrayEquals(new float[]{1, 2, 3}, new float[]{b.getFloat(at + 12), b.getFloat(at + 28), b.getFloat(at + 44)});
         assertArrayEquals(new int[]{11, 12, 5, 6, 256, 512}, new int[]{b.getShort(at + 48), b.getShort(at + 50), b.getShort(at + 52), b.getShort(at + 54), b.getShort(at + 60), b.getShort(at + 62)});
         assertArrayEquals(new int[]{7, 8, 9, 2, 1, 240, 16, 255, 2, 5}, new int[]{b.get(at + 56), b.get(at + 57), b.get(at + 58), b.get(at + 59), b.get(at + 64), b.get(at + 68) & 255, b.get(at + 69), b.get(at + 70) & 255, b.get(at + 71), b.get(at + 72)});

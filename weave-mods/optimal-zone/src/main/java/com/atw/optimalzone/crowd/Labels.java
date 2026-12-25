@@ -40,14 +40,9 @@ final class Labels {
         return able && !Game.shaders() && GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM) == 0;
     }
 
-    static int texture(int page) {
-        Minecraft.getMinecraft().getTextureManager().bindTexture(Game.letters(page));
-        return GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-    }
-
     static void draw(float[] at, int labels) {
         turn();
-        if (HandOver.labels(at, labels, side, low)) return;
+        if (Direct.names(at, labels, side, low)) return;
         if (program == 0) compile();
         GL20.glUseProgram(program);
         int mode = GL11.glIsEnabled(GL11.GL_FOG) ? GL11.glGetInteger(GL11.GL_FOG_MODE) : 0;
@@ -114,6 +109,9 @@ final class Labels {
             GL11.glDrawArrays(GL11.GL_QUADS, 0, quads * 4);
         }
     }
+
+    /** OpenGL's buffer with everything that stands on this page. */
+    static int buffer(int page) { send(page); return COPIES.get(page).buffer; }
 
     private static void send(int page) {
         LabelBank bank = Names.bank(page);
