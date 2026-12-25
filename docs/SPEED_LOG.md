@@ -110,6 +110,7 @@ The crowd's share, [the lobby](LOBBY.md), full screen, 2716×1698, v13, December
 | the same without bodies and armor; without names | 674 to 782; 679 to 734 | +16.1 %, +- 3.6; +8.1 %, +- 0.9 |
 | Boxes without a hole: not mixed, and only the three sides toward the eye | 681 to 707 | +4.2 %, +- 0.5. Same picture |
 | Names: faint letters only where something hides them, and each letter's square as tight as its picture. One round of six disturbed | 614 to 658, three quiet rounds at 736 on average | +3.4 %, +- 1.0. The first changes no pixel; the second 278 at edges of letters, where rounding tips the other way |
+| v14: one record for each person, the chip works out how they stand (`People`) | 796 to 811 | +1.2 %, +- 1.1. The thread spares more than that, but in the calm parts it waits for the chip in up to half of the frames |
 
 ### One Metal pass
 
@@ -284,6 +285,7 @@ The changes overlap and can alter occlusion, synchronization and clock speed. A 
 | 1.8.9: shapes behind walls before the bodies, without a copy of the world's depth (`Bodies.early`). A the lobby, B and C 40 to 60 players, turns | A; B 181 FPS; C 257 FPS | A +0.6 % (+- 0.6); B 205 FPS, the chip 0.72 instead of 1.48 ms for living things; C 337 FPS | yes, for where the graphics chip is the limit |
 | 1.8.9 on Windows without Zink, NVIDIA's own OpenGL: the crowd's buffers. December 25, lobby, a start each | A 158 FPS, 1% low 67 | A 963 FPS, 1% low 371 | yes, the same switch as on Linux. Same pictures |
 | 1.8.9 on Linux: the crowd's buffers with Mesa's own driver, not only Zink. December 25, lobby, 1280x720, a start each | B 84 FPS, 1% low 48 | B 210 FPS, 1% low 92 | yes. The other Zink tricks together: +2.9 % (+- 13.7), left off there |
+| 1.8.9: one record for each person instead of one for each box, and the graphics chip works out how they stand (`People`, `Direct.people`). December 25, lobby, turns of half a second over 5 rounds, same picture but for single pixels at edges | A: Zink, NVIDIA 596.49, 1,243 FPS; B: Mesa, 241 FPS | A 1,298 FPS, +3.5 % (+- 1.7); B 249 FPS, +2.5 % (+- 0.8) | yes, with OpenGL 3.3. Slowest twentieth not decided on either |
 | 1.8.9: behind walls a flat shape in the team's color in place of the whole player, who is only that when wholly hidden (`Bodies.walls`). 100 players behind a solid wall, turns of half a second, two series | A 0.43 ms for all living things, 808 and 858 FPS | A 0.38 ms, 862 and 901 FPS; only the edge 0.37 ms | yes, mostly for the look: a whole player costs little by now |
 | 1.8.9 on the Mac: names, then bodies in one buffer. 40 players and 30 named armor stands, turns of one second | C 177 FPS, living things 3.4 ms | C 233 FPS with names (2.4 ms), 290 with bodies too (0.53 ms) | yes. Same pictures; the old way had stripes between legs in armor |
 | 1.8.9: Lunar's motion blur in one pass with two outputs, December 25, 2026. Switched at random every eight frames, 2400×1560, 40 players | C chip 3.62 and 3.63 ms, thread 2.18 and 2.29 | C chip 0.14 and 0.13 ms less, thread 0.13 and 0.10 less (the second not certain). No gain in FPS shown | yes. 0 of 3,744,000 pixels differ after four pictures in a row |
