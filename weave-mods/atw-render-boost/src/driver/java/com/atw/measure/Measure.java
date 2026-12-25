@@ -138,7 +138,7 @@ public final class Measure implements Runnable {
             case "show": Frames.hidden = w[1].equals("off"); break;
             case "side": mix.get(w[1].equals("a") ? 0 : 1).add(rest.substring(2)); break;
             case "mix": mixing = !w[1].equals("off"); turned = w[1].equals("even") ? 0 : 1; mixed = -1; break;
-            case "burn": Frames.burn = Integer.parseInt(w[1]); break;
+            case "burn": Frames.burn = Double.parseDouble(w[1]); break;
             case "set": set(w[1], w[2], w[3]); break;
             case "limit": Frames.limit = Frames.Limit.valueOf(w[1].toUpperCase(Locale.ROOT)); break;
             case "front": try { front(); } catch (UnsatisfiedLinkError none) { say("front: no library"); } break;

@@ -7,6 +7,9 @@ downs fall out. A pair's difference is the mean over its seconds without the two
 import collections, ctypes, math, os, re, statistics, subprocess, sys, threading, time
 from pathlib import Path
 
+try: import psutil
+except ImportError: psutil = None      # only for the names of the others
+
 WINDOWS, MAC = os.name == 'nt', sys.platform == 'darwin'
 SECONDS = range(1, 20)
 # Student's t for 95 %, by pairs less one.
@@ -65,6 +68,14 @@ class Watch(threading.Thread):
     def end(self):
         self.over = True
         if self.asked: self.asked.kill()
+
+
+def programs():
+    """Processor seconds of every program so far, by name."""
+    out = collections.Counter()
+    for one in psutil.process_iter(['name', 'cpu_times']) if psutil else ():
+        if one.info['cpu_times']: out[one.info['name']] += one.info['cpu_times'].user + one.info['cpu_times'].system
+    return out
 
 
 # More than this beside the game and a round is called disturbed: a core that belongs to somebody else for the whole round, or three for a moment.

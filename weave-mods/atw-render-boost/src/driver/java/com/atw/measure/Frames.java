@@ -16,8 +16,10 @@ public final class Frames {
     static volatile Limit limit = Limit.NONE;
     static volatile boolean hidden;
     static java.nio.file.Path profile;
-    /** Which of two variants draws now, and work nobody needs, in microseconds a frame, to see whether a comparison notices it. */
-    static int side, burn;
+    /** Which of two variants draws now, and work nobody needs, in percent of each frame, to see whether a comparison notices it. */
+    static int side;
+    static double burn;
+    private static long worked;
     /** Asked for once: what stands in the window itself, just before it is shown. */
     static Runnable window;
     private static final long[] AT = new long[400_000];
@@ -103,7 +105,8 @@ public final class Frames {
     static boolean busy() { return name != null; }
 
     static void frame() {
-        if (burn > 0) for (long until = System.nanoTime() + burn * 1000L; System.nanoTime() < until; ) { }
+        if (burn > 0 && worked != 0) for (long now = System.nanoTime(), until = now + (long) ((now - worked) * burn / 100); System.nanoTime() < until; ) { }
+        worked = System.nanoTime();
         if (name == null) return;
         long now = System.nanoTime();
         if (count < AT.length) { PLACE[count] = (int) (Lobby.at() * 1e6); KIND[count] = (byte) (Math.max(0, Lobby.part()) | (ticked ? 8 : 0) | side << 4); AT[count++] = now; }

@@ -15,8 +15,15 @@ python scripts/benchmarks/lobby.py PACKAGE --allocations
 
 - PACKAGE is a throwaway copy without an account. Its own mods are kept in `lobby-own-mods` in it; each start puts them back, so a variant's jars never stay.
 - Build the test mod first: `scripts/build_mods.ps1 -Modules atw-render-boost -Tasks driverJar`.
-- A variant is a list with `;`: `jar:FILE`, `jvm:-Dx=y`, `env:NAME=VALUE`, or steps of the test mod. When only steps differ, A B B A is played within one start, which is quicker and quieter. A switch that a mod reads in
-  every frame is therefore worth having: `set CLASS FIELD VALUE` changes any static field that is not final.
+- A variant is a list with `;`: `jar:FILE`, `jvm:-Dx=y`, `env:NAME=VALUE`, or steps of the test mod such as `set CLASS FIELD VALUE`, which changes any static field that is not final.
+- **Give a new thing a switch that is read in every frame.** Then both variants run in one start and take turns every half second; the next round has them the other way round. The scene and other programs hit both alike.
+  Eight rounds take under four minutes. With files or Java arguments each round is a start of its own, and only large differences can be seen: equal rounds lie up to 20 % apart on a computer in use.
+- The answer is a difference with its reach, 19 times of 20: "B is faster", "B is slower", or "not decided", with the smallest difference that would have shown. The first tenth of a second after a change does not count.
+  A cache that needs longer to fill looks slower than it is.
+- `--a "burn 0" --b "burn 3"` makes B's frames 3 % longer on purpose: the test of the comparison itself.
+- `--rounds 4` without variants plays four rounds and gives their typical value: in each second of the scene the middle one of the four.
+- Each round says how many cores other programs used, which ones, and what the graphics chip ran at. More than one core is called DISTURBED. Averages of such rounds are too low; comparisons in turns stay sound.
+- On Windows the game gets a higher priority while it is measured.
 - `--picture` saves one picture of each part. Look at them when something was changed that draws.
 - On Windows `ATW_DESKTOP` names a program that keeps the game on a hidden desktop. Windows holds frames back there, so they are drawn but not shown, and at most two wait for the graphics chip. `--visible` shows them.
 

@@ -119,13 +119,14 @@ def run(package, out, a, before, rounds, extra):
     file, found = out / 'steps.txt', out / 'steps.txt.out'
     file.write_text('\n'.join([*steps, 'errors', 'quit']) + '\n'); found.unlink(missing_ok=True)
     stop(package); prepare(package, out, a, before)
-    began, lines, recording, end, watch, times = time.time(), [], False, start(package, out, a, before), None, {}
+    began, lines, recording, end, watch, times, busy = time.time(), [], False, start(package, out, a, before), None, {}, {}
     try:
         while time.time() - began < 110 + 21 * (len(rounds) + 8):
             time.sleep(1)
             lines = found.read_text('utf8').splitlines() if found.exists() else []
             for line in lines:
-                if line.startswith(('ROUND ', 'BENCH ')): times.setdefault(tuple(line.split(' ')[:2]), time.time())
+                key = tuple(line.split(' ')[:2])
+                if key[0] in ('ROUND', 'BENCH') and key not in times: times[key] = time.time(); busy[key] = lobby_rounds.programs()
             if watch is None and 'READY' in lines and games(package): watch = lobby_rounds.Watch(games(package)[0]); watch.start()
             if lines and lines[-1] == 'DONE': break
             if a.allocations and not recording and 'ROUND recorded' in lines: recorder(package, out); recording = True
@@ -142,6 +143,9 @@ def run(package, out, a, before, rounds, extra):
     results = {}
     for name in [name for name, _ in rounds] + ['profile'] * a.profile + ['recorded'] * a.allocations:
         results[name] = {kind: line for line in lines for kind in ('BENCH', 'PARTS') if line.startswith(f'{kind} {name} ')}
+        if ('ROUND', name) in busy and ('BENCH', name) in busy:
+            took = {who: used - busy['ROUND', name][who] for who, used in busy['BENCH', name].items() if who not in ('System Idle Process', 'ATW Client.exe')}
+            results[name]['who'] = ', '.join(f'{who} {used / 19:.1f}' for who, used in sorted(took.items(), key=lambda one: -one[1])[:4] if used > 3)
         if watch and ('ROUND', name) in times: results[name]['seen'] = watch.between(times['ROUND', name], times.get(('BENCH', name), time.time()))
     return results
 
@@ -156,7 +160,7 @@ def show(name, found):
     print(f'{name:>8}  {n["fps"]:7.1f} FPS   1% low {n["low1"]:6.1f}   0.1% low {n["low01"]:6.1f}   longest {n["longest"]:6.2f} ms   {n["frames"]:.0f} frames   {n["made"]:.0f} KB a frame   collector {gc}   processor {n["cpu"]:.3f} ms')
     print('          ' + found['PARTS'].split(' ', 2)[2])
     seen = found.get('seen')
-    if seen: print(f'          others used {seen["others"]:.1f} cores, at most {seen["peak"]:.1f}; the game {seen["game"]:.1f}; chip {seen["busy"]:.0f} % busy, never below {seen["clock"]} MHz; Java compiled {n["compiler"] / 1000:.1f} s' + ('   DISTURBED' if lobby_rounds.disturbed(seen) else ''))
+    if seen: print(f'          others used {seen["others"]:.1f} cores, at most {seen["peak"]:.1f}; the game {seen["game"]:.1f}; chip {seen["busy"]:.0f} % busy, never below {seen["clock"]} MHz; Java compiled {n["compiler"] / 1000:.1f} s' + ('   DISTURBED' if lobby_rounds.disturbed(seen) else '') + (f' by {found["who"]}' if found.get('who') else ''))
 
 
 def main():
