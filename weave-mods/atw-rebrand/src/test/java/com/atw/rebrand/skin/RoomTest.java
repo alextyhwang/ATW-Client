@@ -117,6 +117,7 @@ class RoomTest {
         pages.put("frame", () -> Room.frame(new String[] {"Mods", "Settings", "Packs", "Shaders", "Skin", "Profiles"}, 1, none, none));
         for (boolean own : new boolean[] {true, false}) pages.put("Esc menu " + own, () -> HudMenu.draw(true, own, "Advancements", true, none));
         pages.put("quit", () -> QuitBox.draw(() -> { }, () -> { }));
+        pages.put("ask", () -> AskBox.draw("play.a-server-with-a-very-long-name-of-many-letters.example.net", List.of("Another server wants you to join"), "Stay", "Join", () -> { }, () -> { }));
         pages.put("loading", Loading::track);
         pages.put("groups", () -> SettingsSide.draw(SettingsSide.ALL, 2, null, none));
         for (GameRow.Kind kind : GameRow.Kind.values()) if (kind != GameRow.Kind.LUNAR) for (String value : new String[] {"56", "Far, 32 chunks"}) pages.put("row " + kind + value, () -> SettingsPage.row(row(kind, value), Room.list + 64));
