@@ -22,6 +22,24 @@ word one to two seconds earlier.
 
 ## Native Metal
 
+### Our own OpenGL on Metal
+
+C, 2026-12-25. [Our library](../src/mac/atwgl/README.md) in the running game against Apple's OpenGL: 40 players, 30 named stands, motion blur, map and outlines on, 12 chunks. Average FPS / 1% low, two seconds a round. One start each, so the
+order was Apple, ours, ours, Apple at the first size and ours, Apple at the next two.
+
+| Picture | Apple's OpenGL | Ours |
+|---|---|---|
+| 2400×1560 | 262/86, 262/119, 264/123, 257/109, 268/89, 257/124 | 458/250, 477/213, 424/31, 476/263, 455/184, 473/259. The 31 was one shader compiled in play, built beforehand since |
+| 2560×1440 | 267/122, 262/124 | 463/252, 476/263 |
+| 3024×1964, full screen | 199/100, 194/99 | 349/209, 360/140 |
+| 2716×1698, [the lobby](LOBBY.md), one round of 19 s each | 193/104 | 368/197 |
+
+| Step, one frame of the older recording, replayed back to back | Per frame, ms | Pixels |
+|---|---|---|
+| Apple's OpenGL | 2.54 | |
+| Ours, every pass as the game asks | 1.88, later the same day 1.62 | 142 of 3,744,000 differ by more than 32 in the world, in the menu none by more than 1 |
+| The HUD straight into the window's picture | 1.50 against 1.62 in turns | the same as without |
+
 ### One Metal pass
 
 C, 2026-12-25, 2400×1560, 40 players and 30 named stands, motion blur, map and outlines on. In the game with nightly and Apple's OpenGL: 244 to 250 FPS, 1% low 118 to 124, the game's thread 2.1 to 2.4 ms, the chip 92 to 97 % busy.
@@ -42,7 +60,7 @@ last copy 0.34, HUD 0.25, all living things with names 0.11, sky 0.10.
 | and solid quads without a discard | 2.56 | 0 |
 | and the sky last, one pass from sky to HUD, no copies | 1.69 | 0 |
 
-No game has run with this yet. Window and display took about 1 ms on top of Apple's replay.
+Window and display took about 1 ms on top of Apple's replay.
 
 C, 2026-12-25. [Native terrain in the driver](research/metal-1.8.9.md#native-terrain-inside-the-driver).
 Same game setup as [the driver](#legacy-metal-driver), including the fixed uniform cache. Two turns, Apple then

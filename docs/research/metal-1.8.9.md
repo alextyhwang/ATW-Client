@@ -1,5 +1,7 @@
 # Real Metal for 1.8.9
 
+**What came of it: way B, our own library, draws the whole game since December 25, 2026.** How it works is in [its guide](../../src/mac/atwgl/README.md). The rest of this page is how it was found and which ways were left.
+
 A plan. 1.8.9 on the Mac draws with Apple's OpenGL 2.1, which macOS itself turns into Metal ("2.1 Metal" in F3). That is no Metal renderer: the game still speaks the OpenGL of 2006,
 call by call, on one thread. The newer versions show what is possible: 26.4.1 reached 847 FPS with Metal and 438 with Apple's OpenGL ([Metal](../METAL.md#measure)).
 
