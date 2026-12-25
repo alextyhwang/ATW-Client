@@ -26,6 +26,7 @@ newer versions run on [speed mods](SPEED_MODS.md). Starting quickly has [its own
 | The ground in view, not searched again when the camera turns | [Render Boost](../weave-mods/atw-render-boost/README.md#the-ground-in-view) | 7 % more frames in the lobby on the RTX 4070 |
 | Signs, banners and chests from one buffer | [Render Boost](../weave-mods/atw-render-boost/README.md#signs-banners-and-chests) | 3.7 % more frames in the lobby on the RTX 4070, with 80 of them |
 | All of the map appears after a change of world, and sooner | [Render Boost](../weave-mods/atw-render-boost/README.md#how-the-ground-appears) | Up to 50 of 50 maps stayed incomplete, now none. On the weak laptop at 67 FPS a lobby is whole 2.9 instead of 5.5 s after its first chunk, and the server took 3.1 s to send all of it, also what is out of view |
+| Your own blocks built beside the tick, shown in the same frame | [Render Boost](../weave-mods/atw-render-boost/README.md#the-players-own-blocks) | A frame with such a block takes 1.0 instead of 2.0 ms on the RTX 4070, 4.4 instead of 7.8 ms on the weak laptop |
 | Small chunk buffers at first | Render Boost | 977 to 256 MB beside a 3 GB heap. Speed not measured |
 | No repeated chunk lists for players close together | Render Boost | With 80 players spread out that loop took 70 instead of 235 µs |
 | Fast reading of pictures | Render Boost | The weak laptop starts 4 s sooner |

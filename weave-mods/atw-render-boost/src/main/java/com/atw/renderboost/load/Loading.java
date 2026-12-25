@@ -42,10 +42,10 @@ public final class Loading {
 
     private Loading() {}
 
-    public static boolean on(String part) { return ("," + System.getProperty("atw.ground.load", "place,again,search,air,pace") + ",").contains("," + part + ","); }
+    public static boolean on(String part) { return ("," + System.getProperty("atw.ground.load", "place,again,search,air,pace,own") + ",").contains("," + part + ","); }
 
     /** True until the first view after a change of world is whole. Then a few long frames are fine. */
-    private static boolean first() {
+    static boolean first() {
         WorldClient now = Minecraft.getMinecraft().theWorld;
         if (now != world) { world = now; since = System.nanoTime(); whole = false; }
         if (!whole && (System.nanoTime() - since > MOST || drawn > 0 && waiting == 0 && Arrival.quiet())) whole = true;
@@ -69,18 +69,23 @@ public final class Loading {
 
     static int playing(int chosen, int before, long took) { return before == 0 ? (int) (chosen * Math.max(1, Math.min(4, took / FRAME))) : chosen; }
 
-    private static Field queue(String name) {
+    static Field queue(String name) {
         try {
             Field field = ChunkRenderDispatcher.class.getDeclaredField(name);
             field.setAccessible(true);
             return field;
         } catch (ReflectiveOperationException | RuntimeException other) {
-            System.out.println("[ATW Render Boost] Loading of the ground: no " + name + ", the pace stays OptiFine's");
+            System.out.println("[ATW Render Boost] Loading of the ground: no " + name + ", what needs it stays OptiFine's");
             return null;
         }
     }
 
-    private static int size(Field queue, Object builders) {
+    static boolean take(Field queue, Object builders, Object one) {
+        try { return queue != null && ((Collection<?>) queue.get(builders)).remove(one); }
+        catch (IllegalAccessException | RuntimeException other) { return false; }
+    }
+
+    static int size(Field queue, Object builders) {
         try { return queue == null ? -1 : ((Collection<?>) queue.get(builders)).size(); }
         catch (IllegalAccessException | RuntimeException other) { return -1; }
     }

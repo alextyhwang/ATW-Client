@@ -24,11 +24,11 @@ class LoadHookTest implements Opcodes {
 
     @Test void aPlaceThatMovesIsToBeBuilt() {
         ClassNode node = type(LoadHook.PIECE);
-        fields(node, "setTileEntities", "Ljava/util/Set;", "needsUpdate", "Z");
+        fields(node, "setTileEntities", "Ljava/util/Set;", "needsUpdate", "Z", "playerUpdate", "Z", "compileTask", "L" + LoadHook.TASK + ";");
         MethodNode moved = method(node, "setPosition", "(Lnet/minecraft/util/BlockPos;)V", new InsnNode(NOP), new InsnNode(RETURN)), marked = method(node, "setNeedsUpdate", "(Z)V", new InsnNode(RETURN));
-        assertEquals(2, LoadHook.change(node));
+        assertEquals(3, LoadHook.change(node));
         assertEquals("[moved, .needsUpdate]", names(moved).toString());
-        assertEquals("[marked]", names(marked).toString());
+        assertEquals("[marked, .playerUpdate, marked]", names(marked).toString());
         assertTrue(node.interfaces.contains("com/atw/renderboost/load/LoadPiece"));
     }
 
@@ -47,10 +47,13 @@ class LoadHookTest implements Opcodes {
         MethodNode update = method(node, "$weave_potentialConflict$updateChunks", "(J)V", new VarInsnNode(LLOAD, 1), new MethodInsnNode(INVOKEVIRTUAL, "D", "runChunkUploads", "(J)Z", false), new InsnNode(POP),
                 new MethodInsnNode(INVOKESTATIC, "net/optifine/Config", "getUpdatesPerFrame", "()I", false), new InsnNode(POP), new InsnNode(RETURN));
         MethodNode setup = method(node, "setupTerrain", "()V", new VarInsnNode(ALOAD, 1), new FieldInsnNode(GETFIELD, LoadHook.PIECE, "compiledChunk", "L" + LoadHook.BUILT + ";"), new InsnNode(POP),
-                new MethodInsnNode(INVOKEVIRTUAL, LoadHook.ALL, "clearRenderInfos", "()V", false), new VarInsnNode(ALOAD, 1), new FieldInsnNode(GETFIELD, LoadHook.PIECE, "compiledChunk", "L" + LoadHook.BUILT + ";"), new VarInsnNode(ASTORE, 2), new InsnNode(RETURN));
-        assertEquals(3, LoadHook.change(node));
+                new MethodInsnNode(INVOKEVIRTUAL, LoadHook.ALL, "clearRenderInfos", "()V", false), new VarInsnNode(ALOAD, 1), new FieldInsnNode(GETFIELD, LoadHook.PIECE, "compiledChunk", "L" + LoadHook.BUILT + ";"), new VarInsnNode(ASTORE, 2),
+                new VarInsnNode(ALOAD, 3), new VarInsnNode(ALOAD, 2), new MethodInsnNode(INVOKEVIRTUAL, LoadHook.BUILDERS, "updateChunkNow", "(L" + LoadHook.PIECE + ";)Z", false), new InsnNode(POP), new InsnNode(RETURN));
+        MethodNode clouds = method(node, "updateClouds", "()V", new InsnNode(RETURN));
+        assertEquals(5, LoadHook.change(node));
         assertEquals("[until, runChunkUploads, getUpdatesPerFrame, .chunksToUpdate, .renderDispatcher, pace]", names(update).toString());
-        assertEquals("[owed, .displayListEntitiesDirty, .compiledChunk, clearRenderInfos, search, reached]", names(setup).toString());
+        assertEquals("[owed, .displayListEntitiesDirty, .compiledChunk, clearRenderInfos, search, reached, build]", names(setup).toString());
+        assertEquals("[.renderDispatcher, hand]", names(clouds).toString());
     }
 
     private static void fields(ClassNode node, String... namesAndTypes) {
