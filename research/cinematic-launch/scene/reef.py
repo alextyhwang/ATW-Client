@@ -6,8 +6,8 @@ import numpy as np
 sys.path.insert(0,str(Path(__file__).resolve().parents[3]/'scripts/scenes'))
 from build import Scene
 from flight import Flight,U
-ROOMS,LAST=2,-76; START=LAST-U*ROOMS-22; GAP=(-1,27); FINAL=(11.5,17.6,47,-90,-7,75)
-F=Flight((-2520,29,1650),LAST,ROOMS,FINAL,48,16,-46,reach=(24,24)); ph,zc,yc,cut=F.ph,F.zc,F.yc,F.cut
+ROOMS,LAST=2,-76; START=LAST-U*ROOMS-22; GAP=(-1,27); FINAL=(11.5,17.6,47,-90,-6,62)
+F=Flight((-2520,29,1650),LAST,ROOMS,FINAL,48,16,-52,reach=(14,18),end_seconds=13); ph,zc,yc,cut=F.ph,F.zc,F.yc,F.cut
 BUBBLES=[(-128+34,4.2),(-128+41,-3.6),(-128+47,3.4),(-128+53,-3.2),(-64+31,-3.4),(-64+47,4.6),(-64+59,2.8),(29,-4.2),(34,5.5),(41,-7),(46,4),(52,9)]
 KINDS=['tube','brain','bubble','fire','horn']
 def build():

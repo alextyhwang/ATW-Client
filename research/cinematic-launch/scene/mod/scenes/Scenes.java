@@ -214,6 +214,7 @@ public final class Scenes implements ClientModInitializer {
                 break;
             case "find": find(mc.level, mc.player.blockPosition(), w[0], Integer.parseInt(w[1])); break;
             case "stamp": stamp(Path.of(w[0]), Integer.parseInt(w[1]), Integer.parseInt(w[2]), Integer.parseInt(w[3])); break;
+            case "save": save(Path.of(w[0]), Integer.parseInt(w[1]), Integer.parseInt(w[2]), Integer.parseInt(w[3]), Integer.parseInt(w[4]), Integer.parseInt(w[5]), Integer.parseInt(w[6])); break;
             case "peaks": peaks(Integer.parseInt(w[0]), Integer.parseInt(w[1]), Integer.parseInt(w[2]), Integer.parseInt(w[3])); break;
             case "quit": mc.stop(); break;
             default: server(what + (with.isEmpty() ? "" : " " + with));
@@ -229,7 +230,7 @@ public final class Scenes implements ClientModInitializer {
     private static final java.util.Random RANDOM = new java.util.Random(5);
     private static double breath;
 
-    /** Under water: the player comes along, because the game makes bubbles and specks around them; animals swim; now and then a breath. */
+    /** The player comes along with the camera. On land animals turn their heads. Under water they swim, and there are bubbles, specks and now and then a breath. */
     private static void live() {
         Minecraft mc = Minecraft.getInstance();
         double[] c = camera;
@@ -241,7 +242,17 @@ public final class Scenes implements ClientModInitializer {
         for (var e : mc.level.entitiesForRendering()) {
             String kind = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath();
             boolean fish = kind.contains("fish"), slow = kind.contains("nautilus") || kind.contains("squid") || kind.contains("turtle");
-            if (!fish && !slow) continue;
+            if (!fish && !slow) {
+                // On land they stay where they are and look around, each in its own time.
+                if (e instanceof net.minecraft.world.entity.Mob m && e != me) {
+                    double pace = round > 0 ? once * (1 + e.getId() % 2) : 0.55 + 0.25 * Math.sin(own(e));
+                    float turn = (float) (26 * Math.sin(pace * now + own(e)) + 8 * Math.sin((round > 0 ? 3 * once : 1.9) * now + 2 * own(e))), nod = (float) (7 * Math.sin((round > 0 ? 2 * once : 1.1) * now + 3 * own(e)));
+                    m.yHeadRot = m.yHeadRotO = m.getYRot() + turn;
+                    m.setXRot(nod);
+                    m.xRotO = nod;
+                }
+                continue;
+            }
             // Where it was put, and when the camera comes closest: then it is there.
             double[] at = SWIMMERS.computeIfAbsent(e.getId(), id -> {
                 int best = 0;
@@ -288,7 +299,7 @@ public final class Scenes implements ClientModInitializer {
                 l.setYRot((float) turn); l.yRotO = (float) turn; l.yBodyRot = l.yBodyRotO = l.yHeadRot = l.yHeadRotO = (float) turn;
             }
         }
-        if (round > 0) return;      // the game's menu draws its own specks
+        if (round > 0 || !me.isUnderWater()) return;      // the game's menu draws its own specks
         // Fine specks in the water, more than the game makes by itself.
         if (filmed % Math.max(1, (int) (filmRate / 20)) == 0) for (int i = 0; i < 14; i++) {
             double far = 1.5 + RANDOM.nextDouble() * 9, turn = Math.toRadians(c[3] + (RANDOM.nextDouble() - 0.5) * 110), up = (RANDOM.nextDouble() - 0.5) * far;
@@ -305,6 +316,10 @@ public final class Scenes implements ClientModInitializer {
             }
         }
     }
+    private static double own(net.minecraft.world.entity.Entity e) {
+        return e.getId() * 1.7;
+    }
+
     private static double filmRate = 240;
     private static boolean alive;
     /** Seconds after which a loop begins again, or 0. */
@@ -384,6 +399,33 @@ public final class Scenes implements ClientModInitializer {
                 say("stamp " + file.getFileName() + " " + set);
             } catch (Throwable t) {
                 say("ERROR stamp " + t);
+            } finally {
+                busy = false;
+            }
+        });
+    }
+
+    /** save FILE X Y Z SX SY SZ: the land there, for planning a way through it: like a stamp's file, with two bytes per block. */
+    private static void save(Path file, int x0, int y0, int z0, int sx, int sy, int sz) {
+        var server = Minecraft.getInstance().getSingleplayerServer();
+        busy = true;
+        server.execute(() -> {
+            try {
+                var level = server.getPlayerList().getPlayers().get(0).level();
+                var ids = new java.util.LinkedHashMap<net.minecraft.world.level.block.state.BlockState, Integer>();
+                var cells = java.nio.ByteBuffer.allocate(sx * sy * sz * 2);
+                var at = new BlockPos.MutableBlockPos();
+                for (int y = 0; y < sy; y++) for (int z = 0; z < sz; z++) for (int x = 0; x < sx; x++)
+                    cells.putShort((short) (int) ids.computeIfAbsent(level.getBlockState(at.set(x0 + x, y0 + y, z0 + z)), key -> ids.size()));
+                try (var out = new java.io.DataOutputStream(new java.util.zip.GZIPOutputStream(Files.newOutputStream(file)))) {
+                    out.writeInt(ids.size());
+                    for (var state : ids.keySet()) out.writeUTF(net.minecraft.commands.arguments.blocks.BlockStateParser.serialize(state));
+                    for (int n : new int[] {x0, y0, z0, sx, sy, sz}) out.writeInt(n);
+                    out.write(cells.array());
+                }
+                say("save " + file.getFileName() + " kinds " + ids.size());
+            } catch (Throwable t) {
+                say("ERROR save " + t);
             } finally {
                 busy = false;
             }
