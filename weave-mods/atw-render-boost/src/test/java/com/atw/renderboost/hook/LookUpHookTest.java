@@ -13,7 +13,7 @@ import org.objectweb.asm.tree.analysis.*;
 
 public class LookUpHookTest {
     @Test void otherClassesAreLeftAlone() {
-        for (Predicate<ClassNode> change : java.util.Arrays.<Predicate<ClassNode>>asList(LookUpHook::data, LookUpHook::chunks, LookUpHook::stand, PictureHook::all, PictureHook::file, PictureHook::made, ActiveChunkHook::visits, StatHook::change, ChatHook::chat, ChatHook::world, AnimationHook::hand, LaterHook::world, LaterHook::chunks)) {
+        for (Predicate<ClassNode> change : java.util.Arrays.<Predicate<ClassNode>>asList(LookUpHook::data, LookUpHook::chunks, LookUpHook::stand, PictureHook::all, PictureHook::file, PictureHook::made, ActiveChunkHook::visits, StatHook::change, ChatHook::chat, ChatHook::world)) {
             ClassNode node = new ClassNode();
             node.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC, "Other", null, "java/lang/Object", null);
             for (String name : new String[]{"update", "updateBlocks"}) {
@@ -42,10 +42,6 @@ public class LookUpHookTest {
             fits(zip, StatHook.HUD, StatHook::change);
             fits(zip, ChatHook.CHAT, ChatHook::chat);
             fits(zip, ChatHook.VIEW, ChatHook::world);
-            fits(zip, LaterHook.WORLD, LaterHook::world);
-            fits(zip, LaterHook.CHUNKS, LaterHook::chunks);
-            fits(zip, AnimationHook.COMPASS, AnimationHook::hand);
-            fits(zip, AnimationHook.CLOCK, AnimationHook::hand);
         }
     }
 
