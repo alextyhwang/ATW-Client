@@ -70,7 +70,7 @@ public final class Copies {
     public static boolean bodies = "1".equals(System.getenv("ATW_COPIES_BODIES"));
 
     /** The outlines of bodies as copies, while the bodies stay with the game. By itself only where it was measured; ATW_COPIES_BODY_OUTLINES=1 or 0 says otherwise. */
-    //#if MC >= 260400
+    //#if MC >= 260300
     public static boolean bodyOutlines = com.atw.modern.Atw.MAC ? "1".equals(System.getenv("ATW_COPIES_BODY_OUTLINES")) : !"0".equals(System.getenv("ATW_COPIES_BODY_OUTLINES"));
     //#else
     public static boolean bodyOutlines = "1".equals(System.getenv("ATW_COPIES_BODY_OUTLINES"));

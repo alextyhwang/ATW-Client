@@ -97,7 +97,7 @@ What somebody holds, wears as a block, dropped or put into a frame, the bodies o
 - **What a thing is** says its list of faces. In 26.4.1 that list never changes. In 1.21.11 whoever holds something refills a list of their own, so there the faces are compared one by one.
 - Lunar measures from the corners how much of the picture the outlines need. For each outlined copy it gets the corners of its box, as lines without area.
 - On by itself on 1.21.11 and from 26.2 on, on a Mac from 26.3 on, where they draw with Metal. 26.4 was only tried on the laptop: nothing we use of the game differs from 26.4.1.
-- The outlines of players and armor stands ride along while the bodies themselves stay with the game: every head, arm, leg and piece of armor that is seen, in the same color. On by itself on 26.4 and 26.4.1, not on a Mac, where it was not measured.
+- The outlines of players and armor stands ride along while the bodies themselves stay with the game: every head, arm, leg and piece of armor that is seen, in the same color. On by itself from 26.3 on, not on a Mac, where it was not measured.
 - 26.2 draws the shine of enchanted things as a second pass at the same depth, so those stay with the game there. Its shaders find attributes by name, so ours have no numbers (`PLACED`).
 - `-Datw.copies.log=true` writes every 300 frames what rides along and what does not, with the reason.
 
