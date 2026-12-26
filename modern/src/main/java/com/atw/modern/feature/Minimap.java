@@ -78,6 +78,7 @@ public final class Minimap {
     /** Collects shapes until something else is drawn. The game leaves out shapes that run the wrong way round. */
     private final class Pen implements MapPen {
         private Canvas canvas;
+        private final java.util.Map<Long, Batch.Part> stamps = new java.util.HashMap<>();
 
         @Override
         public void quad(float x1, float y1, float x2, float y2, float x3, float y3, float x4, float y4, int argb) {
@@ -86,6 +87,20 @@ public final class Minimap {
             shape.corner(turned ? x4 : x2, turned ? y4 : y2, 0, 0, argb);
             shape.corner(x3, y3, 0, 0, argb);
             shape.corner(turned ? x2 : x4, turned ? y2 : y4, 0, 0, argb);
+        }
+
+        /** What never changes is worked out once and only moved. */
+        @Override
+        public void stamp(long key, float x, float y, Stamp shapes) {
+            Batch.Part kept = stamps.get(key);
+            if (kept == null) {
+                // Each color a player tries out leaves one behind.
+                if (stamps.size() >= 256) stamps.clear();
+                int from = shape.size();
+                shapes.draw(this, 0, 0);
+                stamps.put(key, kept = shape.cut(from));
+            }
+            shape.add(kept, x, y);
         }
 
         private void flush() {
