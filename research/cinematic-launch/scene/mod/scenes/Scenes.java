@@ -247,8 +247,10 @@ public final class Scenes implements ClientModInitializer {
                 if (e instanceof net.minecraft.world.entity.Mob m && e != me) {
                     double pace = round > 0 ? once : 2 * Math.PI / 24, at = round > 0 ? now : now - (film.size() - 1) / filmRate, mine = own(e), twice = 1 + (e.getBlockX() & 1);
                     float turn = (float) (26 * Math.sin(twice * pace * at + mine) + 8 * Math.sin(3 * pace * at + 2 * mine)), nod = (float) (7 * Math.sin(2 * pace * at + 3 * mine));
-                    m.yHeadRot = m.yHeadRotO = m.getYRot() + turn;
-                    m.yBodyRot = m.yBodyRotO = m.getYRot();      // or the game turns the body after the head: a sniffer spun on the spot
+                    float stands = STANDS.computeIfAbsent(e.getUUID(), id -> m.getYRot());
+                    m.setYRot(stands);
+                    m.yRotO = m.yBodyRot = m.yBodyRotO = stands;
+                    m.yHeadRot = m.yHeadRotO = stands + turn;
                     m.setXRot(nod);
                     m.xRotO = nod;
                 }
@@ -322,7 +324,9 @@ public final class Scenes implements ClientModInitializer {
     }
 
     private static double filmRate = 240;
+    private static final java.util.Map<java.util.UUID, Float> STANDS = new java.util.HashMap<>();
     private static boolean alive;
+    public static boolean alive() { return alive; }
     /** Seconds after which a loop begins again, or 0. */
     private static double round, lead;
 
