@@ -142,7 +142,30 @@ def finish(s, t, gate, land, radius=2.6):
     solid = np.zeros(s.n, bool)
     solid[a[0]:b[0], a[1]:b[1], a[2]:b[2]] = land.solid[j + a[0]:j + b[0], k + a[1]:k + b[1], i + a[2]:i + b[2]]
     between = (how > t.out - 1) & (how < (t.into + 1 if t.last else 1e9))
-    s.put((far < radius) & between & (solid | (s.a > 0)) & ~s.is_('air', 'light['), 'air')
+    clear = (far < radius) & between & (solid | (s.a > 0)) & ~s.is_('air', 'light[')
+    # A tree in the way goes as a whole, and what grew on freed ground too: loose ends in the air would be seen.
+
+    def here(cells):
+        m = np.zeros(s.n, bool)
+        m[a[0]:b[0], a[1]:b[1], a[2]:b[2]] = cells[j + a[0]:j + b[0], k + a[1]:k + b[1], i + a[2]:i + b[2]]
+        return m
+
+    logs, leaves = here(land.are('log', 'wood')), here(land.are('leaves'))
+    from scipy.ndimage import label
+    from scipy.spatial import cKDTree
+    parts, _ = label(logs, np.ones((3, 3, 3)))
+    felled = np.unique(parts[logs & clear])
+    if len(felled) and logs.any():
+        gone = logs & np.isin(parts, felled[felled > 0])
+        at = np.argwhere(logs)
+        near = parts[tuple(at[cKDTree(at).query(np.argwhere(leaves))[1]].T)]
+        crown = np.zeros(s.n, bool)
+        crown[leaves] = np.isin(near, felled[felled > 0])
+        clear |= (gone | crown) & (s.a == 0)
+    s.put(clear, 'air')
+    small = here(~land.solid & ~land.are('air', 'cave_air', 'water'))
+    for _ in range(2):
+        s.put(small & (np.roll(s.is_('air'), 1, 0) | ((far < radius) & between)) & (s.a == 0), 'air')
     back = Room(s.corner, (x, y, z), 1)
     old = np.zeros(s.n, int)
     old[a[0]:b[0], a[1]:b[1], a[2]:b[2]] = land.a[j + a[0]:j + b[0], k + a[1]:k + b[1], i + a[2]:i + b[2]]

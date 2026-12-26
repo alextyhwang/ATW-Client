@@ -28,4 +28,4 @@ The film goes to `branding/film` in the package, the menu's picture to `branding
   `ending.sh` (`NIGHT=1`, `Q=30`), which also know its second ending at the server's spawn.
 - `build.sh LAB`, `lab.py start | run STEPS | stop`: the picture game (see `scripts/scenes/README.md`). Its `film` step sends every picture to ffmpeg.
 
-Traps: reload the shader pack (`pack`) before every `film`: a second one after another comes out black; the shaders' clock must never jump back; after a jump of the camera wait until all land is drawn (`settle`); an encode is only done when ffmpeg has ended.
+Traps: `LIGHTSHAFT_BEHAVIOUR=2` in the pack's options, or Complementary turns its light beams up within half a second whenever it finds the view fit for it; reload the shader pack (`pack`) before every `film`: a second one after another comes out black; the shaders' clock must never jump back; after a jump of the camera wait until all land is drawn (`settle`); an encode is only done when ffmpeg has ended.

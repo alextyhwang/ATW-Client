@@ -57,10 +57,10 @@ def trees(s, up):
 
 def build(name, t):
     s = around(t)
-    return finish(s, t, hill(LOOK, 120, plants=PLANTS, deep=18, trees=trees), Land('pink'))
+    return finish(s, t, hill(LOOK, 120, plants=PLANTS, deep=18, trees=trees, bushes=('cherry_leaves', 'flowering_azalea_leaves', 'cherry_leaves')), Land('pink'))
 
 
-AT = (-690, 125, 1602)
+AT = (-690, 128, 1599)
 FILM = Film('1.20', 3, LENS, [
     Take('a', (-642, 90, 1656), 13, [(32, -3, 8), (44, -8, 14), (56, -11, 18)], last=(80, -13, 16), looks=[(.25, 8, 8), (.55, -14, 5), (.8, -4, 3)]),
     Take('b', (-664, 127, 1524), 13, [(32, 0, 5.5), (43, 1, 8), (54, 1, 7.5)], last=(78, 0, -2), looks=[(.25, 14, 7), (.55, -20, 6), (.8, -4, 4)]),

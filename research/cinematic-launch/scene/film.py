@@ -20,7 +20,7 @@ p.add_argument('--starts', required=True)
 p.add_argument('--lut')
 p.add_argument('--night', action='store_true', help="the menu's picture gets darker in the middle, as night.py makes it")
 p.add_argument('--quality', type=int, default=28)
-p.add_argument('--only', help='make only the part with this number (0 is the first) and stop: also on another computer that has ffmpeg, with only that take and the first one')
+p.add_argument('--only', help='make only the parts with these numbers (0,1,2) and stop: also on another computer, which needs nothing but ffmpeg')
 p.add_argument('--join', action='store_true', help='the parts are there already: make the film of them')
 o = p.parse_args()
 F, OUT = o.folder.resolve(), o.folder.resolve() / 'film'
@@ -104,7 +104,7 @@ def picture(png, to, quality, sampling):
 
 t0 = time.time()
 with ThreadPoolExecutor(3) as pool:
-    for i in pool.map(one, [] if o.join else [i for i in range(len(parts)) if not o.only or str(i) == o.only]):
+    for i in pool.map(one, [] if o.join else [i for i in range(len(parts)) if not o.only or str(i) in o.only.split(',')]):
         print(f'part {i}: {(F / f"part{i}.hevc").stat().st_size / 1e6:.1f} MB after {time.time() - t0:.0f} s', flush=True)
 if o.only:
     sys.exit()
