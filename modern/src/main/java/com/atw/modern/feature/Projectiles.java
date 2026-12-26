@@ -1,6 +1,7 @@
 package com.atw.modern.feature;
 
 import com.atw.modern.Config;
+import com.atw.modern.game.Batch;
 import com.atw.modern.game.Canvas;
 import com.atw.modern.game.Mc;
 import com.atw.modern.game.View;
@@ -18,6 +19,9 @@ import net.minecraft.world.phys.Vec3;
 /** Where a drawn bow or a held ender pearl would land. */
 public final class Projectiles {
     private static final int STEPS = 200;
+
+    /** All lines of a frame, so that they are one draw. */
+    private static final Batch LINES = new Batch();
 
     private Projectiles() {}
 
@@ -82,6 +86,7 @@ public final class Projectiles {
         if (!Config.get().projectiles) return;
         Path path = path(partial);
         if (path == null || path.points.size() < 2) return;
+        LINES.clear();
         double[] last = null;
         int n = path.points.size();
         for (int i = 0; i < n; i++) {
@@ -89,15 +94,19 @@ public final class Projectiles {
             // The first step starts beside the eye, where it would cross the whole screen.
             if (p != null && last != null && i > 1) {
                 double far = Math.min(1, p[2] / 60);
-                canvas.line(last[0], last[1], p[0], p[1], 1.3, 0xE0000000 | gradient(far));
+                LINES.line(last[0], last[1], p[0], p[1], 1.3, 0xE0000000 | gradient(far));
             }
             last = p;
         }
-        if (last == null || !path.block && path.player == null) return;
+        if (last == null || !path.block && path.player == null) {
+            canvas.draw(LINES, null);
+            return;
+        }
         int color = path.player != null ? 0xFFFF4040 : 0xFFFFFFFF;
         double r = Math.max(2, Math.min(9, view.size(last[2]) * 0.25));
-        canvas.line(last[0] - r, last[1], last[0] + r, last[1], 1.4, color);
-        canvas.line(last[0], last[1] - r, last[0], last[1] + r, 1.4, color);
+        LINES.line(last[0] - r, last[1], last[0] + r, last[1], 1.4, color);
+        LINES.line(last[0], last[1] - r, last[0], last[1] + r, 1.4, color);
+        canvas.draw(LINES, null);
     }
 
     /** Cool near the player, through yellow, to warm far away. */

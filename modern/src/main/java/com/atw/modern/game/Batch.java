@@ -75,6 +75,17 @@ public final class Batch {
         bottom = Math.max(bottom, part.bottom + y);
     }
 
+    /** A straight line, as one turned rectangle. */
+    public void line(double x1, double y1, double x2, double y2, double thick, int argb) {
+        double dx = x2 - x1, dy = y2 - y1, length = Math.sqrt(dx * dx + dy * dy);
+        if (length < 0.01 || length > 20000) return;
+        float sideX = (float) (-dy / length * thick / 2), sideY = (float) (dx / length * thick / 2);
+        corner((float) x1 - sideX, (float) y1 - sideY, 0, 0, argb);
+        corner((float) x1 + sideX, (float) y1 + sideY, 0, 0, argb);
+        corner((float) x2 + sideX, (float) y2 + sideY, 0, 0, argb);
+        corner((float) x2 - sideX, (float) y2 - sideY, 0, 0, argb);
+    }
+
     /** Colors go left top, right top, right bottom, left bottom. */
     public void quad(float x1, float y1, float x2, float y2, int a, int b, int c, int d) {
         corner(x1, y1, 0, 0, a);

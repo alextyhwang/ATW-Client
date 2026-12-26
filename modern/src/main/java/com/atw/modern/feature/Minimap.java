@@ -78,15 +78,19 @@ public final class Minimap {
     /** Collects shapes until something else is drawn. The game leaves out shapes that run the wrong way round. */
     private final class Pen implements MapPen {
         private Canvas canvas;
+        /** The texture with all heads, or null: then plain shapes have none and each head is a draw of its own. */
+        private Object heads;
+        /** A white place in it. */
+        private float u, v;
         private final java.util.Map<Long, Batch.Part> stamps = new java.util.HashMap<>();
 
         @Override
         public void quad(float x1, float y1, float x2, float y2, float x3, float y3, float x4, float y4, int argb) {
             boolean turned = (x3 - x1) * (y4 - y2) - (y3 - y1) * (x4 - x2) > 0;
-            shape.corner(x1, y1, 0, 0, argb);
-            shape.corner(turned ? x4 : x2, turned ? y4 : y2, 0, 0, argb);
-            shape.corner(x3, y3, 0, 0, argb);
-            shape.corner(turned ? x2 : x4, turned ? y2 : y4, 0, 0, argb);
+            shape.corner(x1, y1, u, v, argb);
+            shape.corner(turned ? x4 : x2, turned ? y4 : y2, u, v, argb);
+            shape.corner(x3, y3, u, v, argb);
+            shape.corner(turned ? x2 : x4, turned ? y2 : y4, u, v, argb);
         }
 
         /** What never changes is worked out once and only moved. */
@@ -103,8 +107,19 @@ public final class Minimap {
             shape.add(kept, x, y);
         }
 
+        private void begin(Canvas on) {
+            canvas = on;
+            //#if MC < 12105
+            Object now = com.atw.modern.game.Heads.begin();
+            if (now != heads) stamps.clear();
+            heads = now;
+            u = heads == null ? 0 : com.atw.modern.game.Heads.WHITE_U;
+            v = heads == null ? 0 : com.atw.modern.game.Heads.WHITE_V;
+            //#endif
+        }
+
         private void flush() {
-            canvas.draw(shape, null);
+            canvas.draw(shape, heads);
             shape.clear();
         }
     }
@@ -366,7 +381,7 @@ public final class Minimap {
         // North up looks south to north, as someone who faces north would.
         double yaw = Math.toRadians(turns ? Mc.yaw() : 180), sin = Math.sin(yaw), cos = Math.cos(yaw);
 
-        pen.canvas = canvas;
+        pen.begin(canvas);
         shape.clear();
         canvas.push();
         // Over the crosshair, which sits where the big map has the player's arrow.
@@ -440,7 +455,9 @@ public final class Minimap {
         } else MapArt.self(pen, x, y, turn);
         if (arranging && !linked) outline(x - size / 2, y - size / 2, size, dragging || over(Mc.pointerX(), Mc.pointerY()));
         pen.flush();
-        if (!big && linked) for (int i = 0; i < lines.size(); i++) words(canvas, lines.get(i), x, y + size / 2 + MapArt.below(compass) + LINE * i, size);
+        if (!big && linked) canvas.together(() -> {
+            for (int i = 0; i < lines.size(); i++) words(canvas, lines.get(i), x0, y0 + size / 2 + MapArt.below(compass) + LINE * i, size);
+        });
         canvas.pop();
     }
 
@@ -537,8 +554,17 @@ public final class Minimap {
     private void head(Canvas canvas, Mark mark, float x, float y, double above, boolean falling) {
         int color = falling ? GONE : mark.color;
         MapArt.headFrame(pen, x, y, color, mark.invisible);
-        pen.flush();
         float half = MapArt.HEAD / 2;
+        //#if MC < 12105
+        int place = pen.heads == null ? -1 : com.atw.modern.game.Heads.place(Mc.skin(mark.player));
+        if (place >= 0) {
+            float top = com.atw.modern.game.Heads.v(place, false), bottom = com.atw.modern.game.Heads.v(place, true);
+            for (int i = 0; i < 2; i++) shape.picture(x - half, y - half, x + half, y + half, com.atw.modern.game.Heads.u(place, i == 1, false), top, com.atw.modern.game.Heads.u(place, i == 1, true), bottom, -1);
+            MapArt.heightArrow(pen, x, y, above, color);
+            return;
+        }
+        //#endif
+        pen.flush();
         for (int u = 8; u <= 40; u += 32) shape.picture(x - half, y - half, x + half, y + half, u / 64F, 8 / 64F, (u + 8) / 64F, 16 / 64F, -1);
         canvas.draw(shape, Mc.skin(mark.player));
         shape.clear();
