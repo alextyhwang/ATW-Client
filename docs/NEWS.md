@@ -6,7 +6,7 @@ The launcher shows the lines of a build once, right after it updated itself to i
 
 ## v15
 
-- [windows linux] New ground keeps up better after a turn
+- New ground keeps up better after a turn
 - [windows linux] Fewer long frames in shader flights
 - [windows linux] No light slab under players' feet
 
