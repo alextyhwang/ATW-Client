@@ -626,7 +626,7 @@ public final class Bodies {
         Clock.in(Clock.BODY_DRAW);
         java.util.List<PackPiece> pieces = Packed.end();
         // Shapes come over the finished picture, but over no person: the depth before and after people says where they are.
-        boolean shapes = !shadow && fills.count() + frontFills.count() > 0, around = !shadow && !pieces.isEmpty() && (shapes || mod.shouldRenderChams());
+        boolean shapes = !shadow && fills.count() + frontFills.count() > 0, around = (PackCrowd.skip & 4) == 0 && !shadow && !pieces.isEmpty() && (shapes || mod.shouldRenderChams());
         if (around) AfterShaders.people(false);
         if (!pieces.isEmpty()) PackCrowd.draw(Packed.buffer(), pieces, shadow);
         Clock.out(Clock.BODY_DRAW);

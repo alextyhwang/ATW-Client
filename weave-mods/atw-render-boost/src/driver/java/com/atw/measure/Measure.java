@@ -250,6 +250,7 @@ public final class Measure implements Runnable {
             case "reload": { long from = System.nanoTime(); game.refreshResources(); say("RELOADED in " + (System.nanoTime() - from) / 1_000_000 + " ms"); break; }
             case "leave": game.theWorld.sendQuittingDisconnectingPacket(); game.loadWorld(null); game.displayGuiScreen(new net.minecraft.client.gui.GuiMainMenu()); CROWD.clear(); break;
             case "shoot": say("SHOT " + net.minecraft.util.ScreenShotHelper.saveScreenshot(game.mcDataDir, w[1] + ".png", game.displayWidth, game.displayHeight, game.getFramebuffer()).getUnformattedText()); break;
+            case "alive": Alive.say(rest); break;
             case "vsync": Display.setVSyncEnabled(w[1].equals("on")); break;
             case "memory": { System.gc(); Runtime all = Runtime.getRuntime(); say("MEMORY java " + (all.totalMemory() - all.freeMemory() >> 20) + " MB"); break; }
             case "watch": watching = System.nanoTime() + Long.parseLong(w[1]) * 1_000_000_000L; wait = 20 * Integer.parseInt(w[1]); say("WATCHING from " + Display.getX() + "," + Display.getY()); break;

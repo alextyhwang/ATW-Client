@@ -31,6 +31,9 @@ public final class RegionGaps {
     public static BiConsumer<VboRange, ByteBuffer> watcher;
     public static long inGaps, atEnd, grown, longest;
 
+    /** Further regions made for a full region, and the ones whose GL storage was released. */
+    public static long furtherGenerated, furtherDeleted;
+
     /** Not final, so that a test can compare within one game: further regions, or a larger one. */
     public static boolean further = !"false".equals(System.getProperty("atw.ground.further"));
     private static volatile boolean pieces, chains;
@@ -63,7 +66,10 @@ public final class RegionGaps {
         if (gaps.first != gaps) return;
         RegionGaps one = gaps.next;
         gaps.next = null;
-        for (; one != null; one = one.next) one.region.deleteGlBuffers();
+        for (; one != null; one = one.next) {
+            one.region.deleteGlBuffers();
+            furtherDeleted++;
+        }
     }
 
     /** The hook found its places in OptiFine's class. */
@@ -169,6 +175,7 @@ public final class RegionGaps {
         linking = more;
         try { more.region.compactRanges(0); } finally { linking = null; }
         more.region.checkVboSize(Math.max(size, Math.max(RegionGrowth.LEAST, region.capacity * 2)));
+        furtherGenerated++;
         links++;
         return next = more;
     }

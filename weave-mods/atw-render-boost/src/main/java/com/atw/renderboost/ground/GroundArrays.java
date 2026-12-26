@@ -18,6 +18,6 @@ final class GroundArrays {
         count.clear();
         first.put(group.first, 0, group.n).flip();
         count.put(group.count, 0, group.n).flip();
-        OptiFine.draw(Ground.QUADS, first, count);
+        if (!OptiFine.shaders() || !Triangles.draw(first, count)) OptiFine.draw(Ground.QUADS, first, count);
     }
 }
