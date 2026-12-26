@@ -180,6 +180,7 @@ public final class Frames {
         Flip.swap();
         Factors.swap();
         Events.swap();
+        ListClock.swap();
         Slow.wait(true);
         GroundBytes.swap(net.minecraft.client.Minecraft.getMinecraft());
         Sampler.swap();
