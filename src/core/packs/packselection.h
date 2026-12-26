@@ -38,6 +38,8 @@ void setHelper(qint64 pid);
 // It is hard-linked: instant, no extra space, and removing the link leaves the original
 // alone. On another drive, where links are impossible, it is copied.
 QString install(const PackInfo& pack, const QString& gameDir, QString* error = nullptr);
+// The same for a file or folder the player chose or dropped, which may be anything. pack gets what was read.
+QString installFile(const QString& path, const QString& gameDir, int iconPixels, PackInfo& pack, QString* error = nullptr);
 
 // A client that has never saved a list starts with ATW's Pack, if the package has it.
 void applyDefault(const QString& gameDir);

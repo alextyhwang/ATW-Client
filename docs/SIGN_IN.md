@@ -24,6 +24,11 @@ release checks and `.gitignore` look for it.
 | 2 | a master password (PBKDF2 and HMAC-SHA256, built from Qt alone, so that all systems read it) |
 
 - An account keeps its protection when its session is renewed. Only `AccountStore::changePassword` changes it.
+- **Nobody who did not choose a master password is asked to make one up or, when signing in, to type one.** `"chosen": true` in a version 2 file says that the player wanted it (`choseMasterPassword`). Files
+  without it come from builds before December 23, 2026, which demanded a password of everybody, from players who chose one before v16, or from `--headless-sign-in`. "Sign in" asks for the password of a file only when
+  it was chosen. One that is known, typed or remembered, goes on to the new sign-in; otherwise the system seals the new one.
+- To open such an old file its password is still needed. "Sign in instead" beside that question, or the switch in the Game tab once it is open, ends it for good.
+- When the system cannot seal a new sign-in, the page says so, and "Try again" saves it without another trip to Microsoft.
 - `config/unlock.dat` has the remembered master password, sealed by the system, one for all accounts. Where it cannot be kept, the player is told once and types it at each start; it is no error.
 - `AccountStore::renew` saves a renewed session where the account is now. It never brings back an account or a password that was changed or removed meanwhile.
 - `config/account.lock` exists while one of the two programs replaces a file.
@@ -56,7 +61,11 @@ Lunar's service for cosmetics answers `403 Forbidden` to this launcher. That cha
 
 ## The Mac's Keychain
 
-- Only the program that made an entry reads it without a question, and a program that was built again is another one. That is why all of it goes through `atw-launch`.
+- Only the program that made an entry reads it without a question, and a program that was built again is another one
+  ([MAC_BUILD.md](MAC_BUILD.md#the-signature)). That is why all of it goes through `atw-launch`.
+- **We never let macOS ask** (`Keyring::Quiet`): its window wants the Mac's own password and looks like a master password of ours. An entry of another build counts as sealed elsewhere (`Unreadable`), and the player
+  signs in once more. The game starts without that while Minecraft's token of the day is good. A Keychain that is locked is `Unavailable`: nothing is lost, and trying again helps.
+- An entry of another build cannot be removed either, so it stays in the Keychain.
 - Over SSH the login Keychain is locked: the same `atw-launch` that works on the desktop reports error -25308. Test the sign-in in the desktop session; [MAC_BUILD.md](MAC_BUILD.md#tests) shows how to
   start something there from SSH.
 - Entries of the first Mac app (`keychain-v1`) are read but never deleted, because several packages shared one.

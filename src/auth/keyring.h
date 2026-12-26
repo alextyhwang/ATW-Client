@@ -20,6 +20,19 @@ namespace Keyring {
 QByteArray key(bool make, QString* error = nullptr);
 #ifdef Q_OS_MACOS
 void forget();
+// While one of these is there, a request that needs the player's consent fails instead of showing a window of macOS.
+class Quiet {
+public:
+    Quiet();
+    ~Quiet();
+    Quiet(const Quiet&) = delete;
+    Quiet& operator=(const Quiet&) = delete;
+
+private:
+    unsigned char before = true;
+};
+// The login Keychain is open. False also when it cannot be asked.
+bool unlocked();
 #else
 enum class Place { Nowhere, Desktop, File };
 // Where the key is, or would be put.

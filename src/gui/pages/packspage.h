@@ -16,6 +16,7 @@
 
 class QLabel;
 class QLineEdit;
+class QPushButton;
 class QTimer;
 class SegmentSwitch;
 
@@ -34,6 +35,8 @@ public:
 protected:
     void showEvent(QShowEvent* event) override;
     void hideEvent(QHideEvent* event) override;
+    void dragEnterEvent(QDragEnterEvent* event) override;
+    void dropEvent(QDropEvent* event) override;
     bool event(QEvent* event) override;
 
 private:
@@ -42,6 +45,8 @@ private:
     void checkGame();
     void showRows();
     void use(const PackRow& row);
+    // Files and folders the player chose or dropped: into the game's folder and in use.
+    void addFiles(const QStringList& paths);
     // Changes the list as it is on disk now, so nothing the game saved is lost.
     void change(const std::function<void(PackSelection::Choice&)>& edit);
     void setProblem(const QString& problem);
@@ -52,6 +57,7 @@ private:
     PackList* list;
     QLineEdit* search;
     QLabel* status;
+    QPushButton* add;
     SegmentSwitch* kind;
     QTimer* gameTimer;
 

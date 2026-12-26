@@ -152,11 +152,12 @@ void saveCache(const QString& path, int iconPixels, const QVector<PackInfo>& pac
 
 class Places {
 public:
+    explicit Places(const PackPlaces::Home& at) : at(at) {}
     QVector<PackPlace> list;
 
-    void add(const QString& label, const QString& folder, bool nested = true) {
+    void add(const QString& label, const QString& folder, bool nested = true, bool ours = false) {
         const QFileInfo info(folder);
-        if (folder.isEmpty() || !info.isDir())
+        if (folder.isEmpty() || (!ours && PackPlaces::guarded(folder, at)) || !info.isDir())
             return;
         const QString key = pathKey(info.canonicalFilePath());
         if (seen.contains(key))
@@ -167,7 +168,7 @@ public:
 
     // <root>/<instance>/[inner/]resourcepacks
     void addInstances(const QString& label, const QString& root) {
-        if (root.isEmpty() || !QFileInfo(root).isDir())
+        if (root.isEmpty() || PackPlaces::guarded(root, at) || !QFileInfo(root).isDir())
             return;
         for (const QString& instance : subfolders(root))
             for (const char* inner : {"", "/.minecraft", "/minecraft", "/instance"})
@@ -175,6 +176,7 @@ public:
     }
 
 private:
+    const PackPlaces::Home& at;
     QSet<QString> seen;
 };
 }
@@ -212,12 +214,34 @@ PackPlaces::Home PackPlaces::home() {
     return at;
 }
 
+bool PackPlaces::guarded(const QString& path, const Home& at) {
+#ifdef Q_OS_MACOS
+    const bool mac = true;
+#elif defined(ATW_TESTING)
+    const bool mac = qEnvironmentVariableIsSet("ATW_TEST_GUARDED");
+#else
+    const bool mac = false;
+#endif
+    if (!mac || path.isEmpty())
+        return false;
+    const auto inside = [&at](const QString& where) {
+        for (const QString& folder : {at.downloads, at.documents, at.home + QStringLiteral("/Downloads"), at.home + QStringLiteral("/Documents"), at.home + QStringLiteral("/Desktop"),
+                                      at.home + QStringLiteral("/Library/Mobile Documents"), at.home + QStringLiteral("/Library/CloudStorage"),
+                                      at.home + QStringLiteral("/Library/Containers"), at.home + QStringLiteral("/Library/Group Containers"), QStringLiteral("/Volumes")})
+            if (where.compare(folder, Qt::CaseInsensitive) == 0 || where.startsWith(folder + QLatin1Char('/'), Qt::CaseInsensitive))
+                return true;
+        return false;
+    };
+    // Following a link opens nothing, so it asks nothing either.
+    return inside(QDir::cleanPath(path)) || inside(QFileInfo(path).canonicalFilePath());
+}
+
 QVector<PackPlace> PackPlaces::all(const QString& gameDir) {
     const Home at = PackPlaces::home();
     const QString home = at.home, roaming = at.roaming, local = at.local, minecraft = at.minecraft;
-    Places places;
+    Places places(at);
     if (!gameDir.isEmpty())
-        places.add(QStringLiteral("ATW Client"), gameFolder(gameDir));
+        places.add(QStringLiteral("ATW Client"), gameFolder(gameDir), true, true);
 
     // Badlion, Feather, LabyMod and OptiFine use .minecraft itself; some clients keep a
     // folder or an isolated version inside it.
@@ -255,6 +279,8 @@ QVector<PackPlace> PackPlaces::all(const QString& gameDir) {
                                     at.test ? QString() : "C:/" + name,
 #endif
                                     roaming + "/multimc"}) {
+            if (guarded(root, at))
+                continue;
             QString instances = QStringLiteral("instances");
             QFile settings(root + '/' + QLatin1String(launcher.settings));
             if (settings.open(QIODevice::ReadOnly)) {
@@ -360,9 +386,10 @@ struct PackScanner::Job : std::enable_shared_from_this<PackScanner::Job> {
         cached = cache.size();
         QSet<QString> seen;
         int rank = 0;
+        const PackPlaces::Home at = PackPlaces::home();
         auto consider = [&](const QString& path, const PackPlace& place) {
             const QString key = pathKey(path);
-            if (seen.contains(key) || seen.size() >= kMaxCandidates)
+            if (seen.contains(key) || seen.size() >= kMaxCandidates || (QFileInfo(path).isSymLink() && PackPlaces::guarded(path, at)))
                 return true;
             FoundPack pack;
             pack.info.path = path;

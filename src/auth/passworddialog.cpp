@@ -199,8 +199,8 @@ PasswordDialog::PasswordDialog(Mode mode, bool allowOffline, QWidget* parent)
     content->addWidget(middle);
 
     if (!create) {
-        forgot = button(QStringLiteral("Forgot it?"), false);
-        forgot->setToolTip(QStringLiteral("Sign in with Microsoft again"));
+        forgot = button(QStringLiteral("Sign in instead"), false);
+        forgot->setToolTip(QStringLiteral("With Microsoft, when you forgot it or never chose one"));
         connect(forgot, &QPushButton::clicked, this, [this]() { pick(Choice::SignInAgain); });
         leading->addWidget(forgot);
     }

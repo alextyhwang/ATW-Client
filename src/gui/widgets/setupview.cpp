@@ -30,6 +30,7 @@
 #include <algorithm>
 
 #include "auth/accountsession.h"
+#include "auth/accountstore.h"
 #include "auth/passworddialog.h"
 #include "auth/signinpanel.h"
 #include "config/config.h"
@@ -755,7 +756,7 @@ void SetupView::buildSignIn() {
     start->setProperty("tall", true);
     start->setMinimumWidth(320);
     content->addWidget(start, 0, Qt::AlignHCenter);
-    connect(start, &QPushButton::clicked, account, &AccountPlate::signIn);
+    connect(start, &QPushButton::clicked, account, [this]() { another ? account->signInAnew() : account->signIn(); });
     connect(account, &AccountPlate::accountChanged, this, [this]() {
         if (current == SignIn && account->isSignedIn() && !wantsSignIn())
             go(1);
@@ -838,7 +839,7 @@ void SetupView::fillSignIn() {
     const bool idle = !signIn || signIn->state() == SignInPanel::State::Idle;
     tell(expired || foreign ? QStringLiteral("Sign in once more") : QStringLiteral("Sign in to play online"),
          expired ? QStringLiteral("Your sign-in has run out.")
-         : foreign ? QStringLiteral("Your sign-in only opens on the computer it was made on.")
+         : foreign ? AccountStore::sealedElsewhere()
                    : QStringLiteral("Use the Microsoft account that owns Minecraft."), QStringLiteral("Later"), {});
     if (idle)
         buyRow->show();

@@ -64,10 +64,10 @@ void AccountGate::start() {
     case AccountStore::LoadStatus::WrongPassword:
         return askPassword();
     case AccountStore::LoadStatus::Unreadable:
-        AccountStore::log(QStringLiteral("Saved sign-in could not be read; preserved it."));
+        AccountStore::log(QStringLiteral("Saved sign-in could not be read; preserved it. ") + error);
         if (AccountStore::hasUsableLunarAccount())
             return emit ready(false);
-        return askSignIn(QStringLiteral("Your sign-in only opens on the computer it was made on. Sign in once more here."));
+        return askSignIn(AccountStore::sealedElsewhere() + QStringLiteral(" Sign in once more here."));
     case AccountStore::LoadStatus::Unavailable:
         AccountStore::log(QStringLiteral("Saved sign-in is temporarily unavailable: ") + error);
         if (AccountStore::hasUsableLunarAccount())

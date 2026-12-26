@@ -61,7 +61,6 @@ public:
     Found found;
 
     void run() {
-        const PackPlaces::Home at = PackPlaces::home();
         // The game itself. Its profiles may have folders of their own, and say which version was played last.
         QString played;
         QDateTime when;
@@ -140,6 +139,8 @@ private:
     }
 
     void add(Kind kind, const QString& name, const QString& folder, const QString& version = {}) {
+        if (PackPlaces::guarded(folder, at))
+            return;
         const QFileInfo options(folder + QStringLiteral("/options.txt"));
         const QString key = QFileInfo(folder).canonicalFilePath().toLower();
         if (key.isEmpty() || seen.contains(key) || !options.isFile())
@@ -165,7 +166,7 @@ private:
             addresses.insert(server.address);
         for (const QString& world : folders(folder + QStringLiteral("/saves"))) {
             const QFileInfo level(world + QStringLiteral("/level.dat"));
-            if (!level.isFile() || found.worlds.size() >= kMostWorlds)
+            if ((QFileInfo(world).isSymLink() && PackPlaces::guarded(world, at)) || !level.isFile() || found.worlds.size() >= kMostWorlds)
                 continue;
             const int data = Nbt::worldVersion(read(level.filePath(), 32 << 20));
             if (data >= 0)
@@ -201,6 +202,7 @@ private:
         }
     }
 
+    const PackPlaces::Home at = PackPlaces::home();
     QSet<QString> seen, addresses, packs;
 };
 }
