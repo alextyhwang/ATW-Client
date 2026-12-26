@@ -38,6 +38,10 @@ def build(name, t):
     if name == 'e':      # a tree would hide the clock tower
         glade(s, t, land, 407, 1291, 15, 11)
         lit(s, t, land, 394, 412)
+    if name == 'b':      # the way cuts two street lamps: they go as a whole
+        gx, gz = s.X + t.home[0], s.Z + t.home[2]
+        for x, z in ((439, 1286), (505, 1281)):
+            s.put((np.abs(gx - x) < 3.5) & (np.abs(gz - z) < 3.5) & (s.Y + t.home[1] > land.at(x + 2, z + 2)) & (s.a == 0), 'air')
     return finish(s, t, hill(LOOK, 129, plants=PLANTS, deep=18, bushes=('oak_leaves', 'azalea_leaves', 'oak_leaves'), cover=1, face=.9, front=.1), land)
 
 
