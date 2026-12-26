@@ -1,6 +1,7 @@
 package com.atw.renderboost.terrain;
 
 import com.atw.renderboost.MacOptions;
+import com.atw.renderboost.ground.Ground;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -16,6 +17,9 @@ import org.lwjgl.opengl.GL15;
  * OptiFine always takes the end and closes the gaps by moving one piece after each draw, inside the same buffer: each lands where the one before it just came
  * from, and where the graphics card may still be reading for a draw. With Mesa on Vulkan that order is not kept, and a piece ends up with corners of another:
  * holes in the ground and long streaks, until it is built again. Here no piece moves. A gap waits a moment before it is used, until nothing reads it any more.
+ *
+ * When a region is full, its area gets a further one, twice as large, and nothing is copied. A larger buffer in its place ({@link RegionGrowth}) would have to wait
+ * until the graphics card is done with everything. The price is one draw more for each.
  */
 public final class RegionGaps {
     /** Not final, so that a test can compare within one game. */
@@ -27,10 +31,40 @@ public final class RegionGaps {
     public static BiConsumer<VboRange, ByteBuffer> watcher;
     public static long inGaps, atEnd, grown, longest;
 
+    /** Not final, so that a test can compare within one game: further regions, or a larger one. */
+    public static boolean further = !"false".equals(System.getProperty("atw.ground.further"));
+    private static volatile boolean pieces, chains;
+    /** Whose corners are being sent, and what the next region that asks becomes. */
+    private static RegionPiece sent;
+    private static VboRange sentTo;
+    private static RegionGaps linking;
+    public static long links;
+
     /** Free places from front to back, none inside another. */
     private final List<long[]> gaps = new ArrayList<>();
+    private VboRegion region;
+    /** All regions of an area and a layer: the first belongs to OptiFine, the others to it. */
+    private RegionGaps first = this, next;
 
     private RegionGaps() {}
+
+    /** The hook found its places in Minecraft's VertexBuffer, and everything a further region needs in OptiFine's class. */
+    public static void pieces() { pieces = true; }
+
+    public static void chains() { chains = true; }
+
+    /** A piece is about to be sent to its region. */
+    public static void sends(RegionPiece piece, VboRange to) { sent = piece; sentTo = to; }
+
+    /** OptiFine throws a region away. */
+    public static void gone(Object known) {
+        if (!(known instanceof RegionGaps)) return;
+        RegionGaps gaps = (RegionGaps) known;
+        if (gaps.first != gaps) return;
+        RegionGaps one = gaps.next;
+        gaps.next = null;
+        for (; one != null; one = one.next) one.region.deleteGlBuffers();
+    }
 
     /** The hook found its places in OptiFine's class. */
     public static void placed() { placed = true; }
@@ -51,13 +85,15 @@ public final class RegionGaps {
 
     /** What a region keeps in its field: null as long as OptiFine manages it. */
     public static Object of(VboRegion region, Object known) {
-        boolean ours = on && !MacOptions.mac();
+        if (known == null && linking != null && linking.region == region) return linking;
+        boolean ours = on && !MacOptions.mac() || known instanceof RegionGaps && (((RegionGaps) known).next != null || ((RegionGaps) known).first != known);
         if (ours == (known != null)) return known;
         List<VboRange> pieces = new ArrayList<>();
         if (!region.rangeList.isEmpty()) for (VboRange range = (VboRange) region.rangeList.getFirst().getItem(); range != null; range = range.getNext()) pieces.add(range);
         pieces.sort(Comparator.comparingInt(VboRange::getPosition));
         if (ours) {
             RegionGaps fresh = new RegionGaps();
+            fresh.region = region;
             int end = 0;
             for (VboRange range : pieces) { fresh.free(end, range.getPosition() - end, System.nanoTime()); end = range.getPositionNext(); }
             fresh.free(end, region.positionTop - end, System.nanoTime());
@@ -74,15 +110,19 @@ public final class RegionGaps {
         if (size > had || size <= 0) {
             if (from >= 0) region.rangeList.remove(range.getNode());
             int to = size <= 0 ? -1 : take(size, now);
+            if (to < 0 && size > 0 && full(size) && elsewhere(region, data, range, size, now)) return;
             if (to >= 0) inGaps++;
             else if (size > 0) {
                 atEnd++;
                 RegionGrowth.before(region);
+                // The two layers every area has a lot of.
+                if (chains && further && region.positionTop == 0 && ((RegionMaker) (Object) region).atw$layer() < 2) region.checkVboSize(RegionGrowth.LEAST);
                 to = region.positionTop;
                 region.positionTop += size;
-                int room = region.capacity;
-                region.checkVboSize(region.positionTop);
-                if (region.capacity != room) grown++;
+                if (region.positionTop > region.capacity) {
+                    grown++;
+                    region.checkVboSize(region.positionTop);
+                }
             }
             if (from >= 0) free(from, had, now);
             range.setPosition(to);
@@ -91,12 +131,51 @@ public final class RegionGaps {
         size = Math.max(size, 0);
         range.setSize(size);
         region.sizeUsed += size - had;
-        if (size == 0) return;
+        // Also when nothing is left: many sides of a piece go when its neighbor appears.
         if (watcher != null) watcher.accept(range, data);
+        if (size == 0) return;
         region.bindBuffer();
         GL15.glBufferSubData(GL15.GL_ARRAY_BUFFER, (long) range.getPosition() * region.vertexBytes, data);
         GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
         longest = Math.max(longest, System.nanoTime() - now);
+    }
+
+    /** Not even the end has room. An empty region can grow, for there is nothing to copy. */
+    private boolean full(int size) { return region.positionTop > 0 && RegionGrowth.apart(region.positionTop) + size > region.capacity; }
+
+    /** Into another region of the area, or a new one. False: this one has to grow. */
+    private boolean elsewhere(VboRegion region, ByteBuffer data, VboRange range, int size, long now) {
+        if (!further || !pieces || !chains || sent == null || sentTo != range || !Ground.regions()) return false;
+        RegionPiece piece = sent;
+        RegionGaps to = first, last = first;
+        for (; to != null; last = to, to = to.next) if (to != this && (to.rested(size, now) || !to.full(size))) break;
+        if (to == null) to = last.link(size);
+        int from = range.getPosition(), had = range.getSize();
+        if (from >= 0) free(from, had, now);
+        range.setPosition(-1);
+        range.setSize(0);
+        region.sizeUsed -= had;
+        VboRange place = piece.atw$to(to.region);
+        sentTo = place;
+        to.write(to.region, data, place, now);
+        return true;
+    }
+
+    /** One more region behind this one. */
+    private RegionGaps link(int size) {
+        RegionGaps more = new RegionGaps();
+        more.region = ((RegionMaker) (Object) region).atw$more();
+        more.first = first;
+        linking = more;
+        try { more.region.compactRanges(0); } finally { linking = null; }
+        more.region.checkVboSize(Math.max(size, Math.max(RegionGrowth.LEAST, region.capacity * 2)));
+        links++;
+        return next = more;
+    }
+
+    private boolean rested(int size, long now) {
+        for (long[] gap : gaps) if (gap[1] >= size && now - gap[2] >= REST) return true;
+        return false;
     }
 
     void free(int from, int size, long now) {

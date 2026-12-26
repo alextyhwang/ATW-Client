@@ -47,6 +47,19 @@ public final class OptiFine {
         try { return (boolean) SHADERS.invokeExact(); } catch (Throwable error) { return true; }
     }
 
+    private static final MethodHandle SHADOW = shadow();
+
+    private static MethodHandle shadow() {
+        try { return MethodHandles.publicLookup().findStaticGetter(Class.forName("net.optifine.shaders.Shaders"), "isShadowPass", boolean.class); }
+        catch (ReflectiveOperationException | LinkageError other) { return null; }
+    }
+
+    /** Whether everything is being drawn into a pack's shadow map. */
+    static boolean shadowMap() {
+        if (SHADOW == null) return false;
+        try { return (boolean) SHADOW.invokeExact(); } catch (Throwable error) { return false; }
+    }
+
     /** OptiFine's own call: shader packs may want the ground drawn several times. */
     static void draw(int how, IntBuffer first, IntBuffer count) {
         if (DRAW != null) try { DRAW.invokeExact(how, first, count); return; }

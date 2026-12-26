@@ -21,7 +21,7 @@ new Lunar or OptiFine must cost speed at worst, never a picture.
 | `PackedGroundHook` | With our Metal library only: the ground from 20 bytes a corner in place of 28 and with functions of its own, see [below](#packed-ground) | no library that takes draws in one call; another `VboRegion`; red and blue glasses. While the library refuses, OpenGL draws | `-Datw.ground.packed=false` |
 | `GroundSearchHook` | Finds the ground in view without searching again whenever the camera turns, see [below](#the-ground-in-view) | a field or a place in the code it needs is missing; the camera above or below the world, a spectator, F3's switch for seeing through everything, the shadow of a shader pack | `-Datw.ground.search=false` |
 | `RegionGapsHook` | Pieces of ground go into gaps in OptiFine's Render Regions and are never moved, see [below](#pieces-that-never-move) | OptiFine's class looks different; on a Mac | `-Datw.ground.gaps=false` |
-| `RegionChoiceHook` | No Render Regions while a shader pack is on | OptiFine's option or the making of the pieces looks different; on a Mac | `-Datw.pack.regions=true`: with a pack too |
+| `RegionChoiceHook` | No Render Regions while a shader pack is on, where pieces would still be moved | OptiFine's option or the making of the pieces looks different; on a Mac | `-Datw.pack.regions=false`: never with a pack |
 | `SkyHook`, sky | Draws the sky after the solid ground, see [below](#the-sky-after-the-ground) | a shader pack, clouds, the Nether and the End, red and blue glasses, another order of drawing. Off on a Mac, where nobody measured it | `-Datw.sky.later=false`, on a Mac `=true` |
 | `SkyHook`, outlines | The picture into which glowing entities are drawn is not laid over the screen while it is empty (`OutlinePicture`) | Lunar does not note any more whether it is empty | `-Datw.outline.empty=false` |
 | `LoadHook` | All of the map appears after a change of world, and sooner, see [below](#how-the-ground-appears) | a field or a place in the code it needs is missing: that part only, and the log says how many were found | `-Datw.ground.load=` with the parts that stay on: `place,again,search,air,pace,own,spare` |
@@ -102,12 +102,23 @@ OptiFine closes the gaps in a region by moving one piece after each draw, inside
 OpenGL reports no error. A piece then has corners of another: holes in the ground and long streaks, until it is built again. Shader packs showed it most, because every change of pack fills all regions anew. Without a pack about one in seven new worlds had such a piece.
 
 So here nothing moves (`RegionGaps`). A piece that has grown goes into the smallest gap that is large enough, or to the end of the buffer. A gap rests for 0.2 s first, so that the graphics card has finished with it. That also
-makes one draw a region possible with a shader pack, for the shadow map and for the picture (`Ground`): with `-Datw.pack.regions=true`, until it was tried with packs on every driver.
+makes one draw a region possible with a shader pack, for the shadow map and for the picture (`Ground`).
 
 - On a Mac OptiFine still moves pieces: `RegionCopyHook` reads each back and writes it again, in order.
-- With `-Datw.ground.gaps=false` OptiFine places. Then, and without `-Datw.pack.regions=true`, each piece has a buffer of its own while a pack is on (`RegionChoice`): right as well, but a draw for each piece.
+- With `-Datw.ground.gaps=false` OptiFine places. Then, and with `-Datw.pack.regions=false`, each piece has a buffer of its own while a pack is on (`RegionChoice`): right as well, but a draw for each piece.
 - The threads that build pieces ask OptiFine about regions too. So the answer changes only where OptiFine makes all pieces anew (`ViewFrustum`), when none of them builds.
 - The test mod's `bytes` steps compare every piece on the graphics card with what was sent.
+
+### A full region gets another beside it
+
+When neither a gap nor the end of a region has room, its area gets a further buffer, twice as large as the last (`RegionGaps`). Nothing is copied, so nothing can get lost and nothing waits for the graphics card. A piece looks
+through all buffers of its area before one is added. Each is one draw more, and only an empty buffer still grows in place.
+
+- Only where `Ground` draws: it collects pieces by buffer, while OptiFine begins a draw at each change from one buffer to another.
+- Water and stained glass have to be drawn from far to near. So there `Ground` goes back to a buffer in a new draw as soon as a piece of another one lay between. Otherwise colors behind glass are wrong; OptiFine's own draw (`Ground.on` off)
+  shows how it has to look, on the same buffers.
+- `RegionGapsHook` lets a piece move to another region and throws the further ones away with the first.
+- Not on a Mac. `-Datw.ground.further=false`: one buffer for each area, which grows as below.
 
 ### How a region grows
 

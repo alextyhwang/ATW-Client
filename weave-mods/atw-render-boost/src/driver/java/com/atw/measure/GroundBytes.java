@@ -70,8 +70,12 @@ public final class GroundBytes {
 
     private static void check(Minecraft game) throws Exception {
         Object frustum = get(game.renderGlobal, "viewFrustum"), chunks = get(frustum, "renderChunks");
-        int pieces = 0, damaged = 0, unknown = 0, inRegions = 0;
+        int pieces = 0, damaged = 0, emptied = 0, unknown = 0, inRegions = 0;
         String example = "";
+        List<String> wrong = new ArrayList<>();
+        java.util.Set<Object> known = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+        for (Object[] layers : ((Map<?, Object[]>) get(frustum, "mapVboRegions")).values()) for (Object region : layers) if (region != null) known.add(region);
+        while (GL11.glGetError() != 0) { }
         for (int i = 0; i < Array.getLength(chunks); i++) for (int layer = 0; layer < 4; layer++) {
             RenderChunk piece = (RenderChunk) Array.get(chunks, i);
             Object part = piece.getVertexBufferByLayer(layer);
@@ -81,14 +85,27 @@ public final class GroundBytes {
             long[] then = WRITTEN.get(region != null ? range : part);
             if (then == null) { if (region != null ? range.getSize() > 0 : (Integer) get(part, "count") > 0) unknown++; continue; }
             if (then[1] == 0) continue;
+            // Taken out of its region: many sides of a piece go when its neighbor appears, and not every way of writing tells us.
+            if (region != null && range.getPosition() < 0 && range.getSize() == 0) { emptied++; continue; }
             pieces++;
             if (region != null) inRegions++;
             ByteBuffer now = region != null ? read(region.glBufferId, (long) range.getPosition() * region.vertexBytes, (int) then[1]) : read((Integer) get(part, "glBufferId"), 0, (int) then[1]);
-            if (sum(now) != then[0]) { damaged++; example = " | " + piece.getPosition() + " layer " + layer + ", " + then[1] + " bytes"; }
+            int error = GL11.glGetError();
+            if (error != 0 && wrong.size() < 6) wrong.add(piece.getPosition() + " layer " + layer + " error " + error + (region == null ? "" : " buffer " + region.glBufferId + " place " + range.getPosition() + "+" + range.getSize() + " noted " + then[1] / region.vertexBytes
+                    + " top " + region.positionTop + " capacity " + region.capacity + " bytes " + region.vertexBytes + " holds " + size(region.glBufferId) + (known.contains(region) ? "" : " NOT IN THE MAP")));
+            if (sum(now) != then[0]) { damaged++; if (error == 0 && wrong.size() < 12) wrong.add(piece.getPosition() + " layer " + layer + " differs, place " + (region == null ? "" : range.getPosition() + "+" + range.getSize() + " noted " + then[1] / region.vertexBytes)); example = " | " + piece.getPosition() + " layer " + layer + ", " + then[1] + " bytes"; }
         }
         int errors = 0;
         while (GL11.glGetError() != 0 && errors < 100) errors++;
-        Measure.say("BYTES check pieces=" + pieces + " damaged=" + damaged + " inRegions=" + inRegions + " unknown=" + unknown + " whole=" + whole + " corner=" + DefaultVertexFormats.BLOCK.getNextOffset() + " errors=" + errors + example);
+        Measure.say("BYTES check pieces=" + pieces + " damaged=" + damaged + " emptied=" + emptied + " inRegions=" + inRegions + " unknown=" + unknown + " whole=" + whole + " corner=" + DefaultVertexFormats.BLOCK.getNextOffset() + " errors=" + errors + example);
+        for (String one : wrong) Measure.say("BYTES   " + one);
+    }
+
+    private static int size(int buffer) {
+        GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, buffer);
+        int size = GL15.glGetBufferParameteri(GL15.GL_ARRAY_BUFFER, GL15.GL_BUFFER_SIZE);
+        GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
+        return size;
     }
 
     static void swap(Minecraft game) {
