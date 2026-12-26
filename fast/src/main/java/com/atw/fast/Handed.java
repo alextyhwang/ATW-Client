@@ -28,6 +28,8 @@ public final class Handed {
     @SuppressWarnings("unchecked")
     public static int make(String text, String vertex, String fragment, int[] state) {
         Object maker = System.getProperties().get("atw.gl.make");
+        // The library names what it leaves out by the first line of the text.
+        if (System.getenv("ATW_GL_OMIT") != null) text = "// " + vertex + "\n" + text;
         return maker instanceof BiFunction ? ((BiFunction<String[], int[], Integer>) maker).apply(new String[]{text, vertex, fragment}, state) : 0;
     }
 
