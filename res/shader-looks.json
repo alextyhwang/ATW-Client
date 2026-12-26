@@ -24,7 +24,7 @@
    "id": "makeup",
    "project": "makeup-ultra-fast-shaders",
    "name": "MakeUp Ultra Fast",
-   "line": "Clear water, moving plants",
+   "line": "Moving plants",
    "weight": "light",
    "profiles": [
     "shadowless_low",
@@ -255,7 +255,7 @@
    "id": "bsl",
    "project": "bsl-shaders",
    "name": "BSL",
-   "line": "Warm light, soft colors",
+   "line": "Warm colors",
    "weight": "heavy",
    "profiles": [
     "LOW",

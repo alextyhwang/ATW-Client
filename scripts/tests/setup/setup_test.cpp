@@ -412,6 +412,10 @@ static void looks(const QString& out) {
     rest(50);
     CHECK(!rowOf("Blocks").isValid() && !search->isVisible());
     picture("shaders");
+    // Selecting the recommended look exposes its quality choices in the same card.
+    press("Complementary", 30);
+    rest(300);
+    picture("shader-active");
 }
 
 // The arrows get a version at once, without picking it and one after the other, and end a download again. OUT gets pictures.

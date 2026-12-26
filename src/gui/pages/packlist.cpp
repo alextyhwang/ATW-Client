@@ -20,7 +20,7 @@ using Button = PackRow::Button;
 
 namespace {
 constexpr int kRow = 48;
-constexpr int kShaderRow = 104;
+constexpr int kShaderRow = 88;
 constexpr int kHeader = 27;
 constexpr int kPad = 8;
 constexpr int kButton = 24;     // height, and width of the square ones
@@ -151,18 +151,38 @@ public:
         if (row.active)
             painter.fillRect(QRect(r.left(), r.top(), 3, r.height()), tint(Color::Accent));
 
-        const int iconSize = row.shader ? 88 : PackList::kIcon;
-        const QRect icon(r.left() + kPad + 2, r.top() + (r.height() - iconSize) / 2, iconSize, iconSize);
+        const QRect icon = row.shader ? QRect(r.left() + kPad + 2, r.top() + 2, 150, 84)
+                                      : QRect(r.left() + kPad + 2, r.top() + (r.height() - PackList::kIcon) / 2, PackList::kIcon, PackList::kIcon);
         const bool pending = list->pending(row);
         if (!pending) {
             if (row.shader) drawShaderPicture(painter, icon, row);
-            else drawIcon(painter, icon, row.pack.info);
+            else if (row.text != QStringLiteral("Off")) drawIcon(painter, icon, row.pack.info);
         }
         const int left = icon.right() + 1 + 10;
         const int right = r.right() + 1 - kPad - kButtons - 10;
         const bool lone = !pending && row.version.isEmpty() && row.note.isEmpty() && row.description.isEmpty();
-        drawText(painter, QRectF(left, lone ? r.top() + (r.height() - 18) / 2 : r.top() + 5, right - left, 18), row.text,
+        const qreal nameTop = lone ? r.top() + (r.height() - 18) / 2 : r.top() + 5;
+        const QFontMetricsF badgeMetrics(font(kTextSize));
+        const qreal badgeWidth = row.shader && !row.version.isEmpty() ? badgeMetrics.horizontalAdvance(row.version) + 12 : 0;
+        drawText(painter, QRectF(left, nameTop, right - left, 18), row.text,
                  QColor(row.usable || row.active ? Color::ActiveText : Color::Label), true);
+
+        if (row.shader) {
+            const bool best = row.version == QStringLiteral("Best here");
+            if (best) {
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(tint(Color::Accent));
+                painter.drawRoundedRect(QRectF(icon.left() + 6, icon.bottom() - 20, badgeWidth, 14), 3, 3);
+                painter.setPen(QColor(Color::ActiveText));
+                painter.setFont(font(kTextSize));
+                painter.drawText(QPointF(icon.left() + 12, icon.bottom() - 9), row.version);
+            } else {
+                painter.setPen(QColor(Color::Label));
+                painter.setFont(font(kTextSize));
+                painter.drawText(QPointF(icon.right() - badgeWidth + 1, icon.bottom() - 9), row.version);
+            }
+            drawText(painter, QRectF(left, r.top() + 47, right - left, 18), row.note, QColor(Color::Value));
+        }
 
         const QFontMetricsF metrics(painter.font());
         qreal x = left;
@@ -173,14 +193,16 @@ public:
             drawText(painter, QRectF(x, top, right - x, 18), text, color);
             x += metrics.horizontalAdvance(PackText::plain(text)) + 10;
         };
-        part(row.version, row.warn ? QColor(Color::Warning) : tint(Color::Glow));
-        part(row.what, QColor(Color::Value));
-        part(row.note, QColor(Color::Label));
-        part(row.description, QColor(0x7C7C80));
+        if (!row.shader) {
+            part(row.version, row.warn ? QColor(Color::Warning) : tint(Color::Glow));
+            part(row.what, QColor(Color::Value));
+            part(row.note, QColor(Color::Label));
+            part(row.description, QColor(0x7C7C80));
+        }
         if (row.shader && row.active) {
             painter.setPen(tint(Color::Glow));
             painter.setFont(font(kTextSize));
-            painter.drawText(QPointF(left, r.bottom() - 12), QStringLiteral("Low   Medium   High"));
+            painter.drawText(QPointF(left, r.bottom() - 4), QStringLiteral("Low   Medium   High"));
         }
 
         if (row.active) {

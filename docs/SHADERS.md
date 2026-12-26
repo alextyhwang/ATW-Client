@@ -21,7 +21,7 @@ single settings are, opens only from our buttons: "Advanced" on the page and "Ir
 **Three looks, no more**: Complementary Reimagined, the most used by far, BSL, the classic that works everywhere, and MakeUp, the most used light one, for weak computers. A new one takes the place of another. Each has
 Low, Medium and High, the pack's own presets, and the page shows only these; every single setting is behind "Advanced". A pack that is no longer among them stays in use where somebody has it, under "Your own".
 
-The launcher's list uses each look's card picture when the package includes it, keeps the weight label quiet except for "Best here", and shows Low, Medium and High on the active card. Packages without pictures keep the compact fallback rows.
+The launcher's list uses each look's card picture when the package includes it. The recommendation chip sits beside the look name, weight labels stay quiet except for "Best here", and Low, Medium and High appear on the active card. Packages without pictures keep the compact fallback rows.
 
 **A look is offered only where it was seen**: in a world on that version and renderer, with outlines, minimap and world marks. After looking, write it down:
 
