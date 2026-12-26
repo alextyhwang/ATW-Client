@@ -338,7 +338,8 @@ void PacksPage::addFiles(const QStringList& paths) {
                     });
             }
             if (!errors.isEmpty())
-                page->setProblem(errors.join(QStringLiteral(" ")));
+                // Two by name fit under the list; of more, only how many.
+                page->setProblem(QStringList(errors.mid(0, 2)).join(QLatin1Char(' ')) + (errors.size() > 2 ? QStringLiteral(" And %1 more.").arg(errors.size() - 2) : QString()));
             page->updateStatus();
         }, Qt::QueuedConnection);
     });

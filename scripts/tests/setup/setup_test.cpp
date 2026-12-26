@@ -832,6 +832,28 @@ static void dropped(const QString& out) {
     CHECK(said);
     if (!out.isEmpty())
         window.grab().save(out + "/packs-added.png");
+    // Many wrong files at once: two by name, the rest as a number.
+    QList<QUrl> many;
+    for (const char* name : {"A.zip", "B.zip", "C.zip", "D.zip"}) {
+        Package::put(QStringLiteral("elsewhere/") + name, Package::jar("photo.txt", "x"));
+        many << QUrl::fromLocalFile(FS::getPackageRoot() + "/elsewhere/" + name);
+    }
+    data.setUrls(many);
+    window.resize(608, 785);
+    QDragEnterEvent again(QPoint(50, 50), Qt::CopyAction, &data, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(page, &again);
+    if (!out.isEmpty())
+        window.grab().save(out + "/packs-over.png");
+    QDropEvent wrong(QPointF(50, 50), Qt::CopyAction, &data, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(page, &wrong);
+    CHECK(until([&]() {
+        for (const QLabel* label : page->findChildren<QLabel*>())
+            if (label->text() == "A.zip is not a resource pack. B.zip is not a resource pack. And 2 more.")
+                return true;
+        return false;
+    }));
+    if (!out.isEmpty())
+        window.grab().save(out + "/packs-refused.png");
 }
 
 static void tiles() {

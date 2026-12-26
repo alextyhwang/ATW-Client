@@ -7,8 +7,7 @@ The launcher's Packs tab and the game's Packs page show the packs of the chosen 
 catalog). Newer games write `file/<name>` and accept a range of formats; `packselection.cpp` and `packbook.cpp` in `src/core/packs` follow both ways. A new Minecraft
 version needs its format in `packversion.cpp`, for the words in the list.
 
-While a ZIP or folder is dragged over the launcher list, a dashed accent frame marks the drop target. When several files are added, each refused file keeps its own
-short error sentence so its name remains visible.
+While a ZIP or folder is dragged over the launcher list, a dashed accent frame marks the drop target. When several files are refused at once, two are named and the rest are counted.
 
 ## The ATW pack for newer versions
 
