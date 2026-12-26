@@ -208,6 +208,12 @@ moves far enough or presses F3 + A. `Loading` holds the parts, `LoadHook` the pl
 
 Nothing of this sends or holds back a packet. A shader pack changes nothing about it.
 
+### The end of a frame
+
+Minecraft calls `Thread.yield` after each picture, and LWJGL waits the last bit of an FPS limit with it. That tells the system to let others run first. Where every core has work, Windows then runs another program for 10 to 50 ms, and the picture stands
+still. `Pace` leaves out the first and waits the last bit of a limit awake, as Minecraft's own limiter does in newer versions. The sleep before it is as long as it was, and ATW Feel still reads the mouse and the keys after it.
+Switch: `-Datw.frame.pace=false`. `scripts/benchmarks/stalls.py` says for each stall what it was, and how old the input is when the card has finished a picture.
+
 ### With a limit or VSync
 
 A limited frame is mostly waiting. So after a turn to new ground at 60 FPS it took 1.8 s until all was there, and without a limit 0.2 s on the same computer. `SpareTime` goes on with the ground while the game would wait: it sends
