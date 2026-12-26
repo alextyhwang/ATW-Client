@@ -227,6 +227,7 @@ static QVector<PackRow> shaderRows(const ShaderDesk& desk) {
         row.version = each.note;
         row.note = each.line;
         row.installedName = row.pack.info.path = each.key;
+        row.shader = each.kind == ShaderRow::Kind::Look;
         row.active = each.active;
         row.usable = row.first = row.last = row.alone = true;
         rows << row;

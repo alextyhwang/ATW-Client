@@ -7,16 +7,20 @@
 #include <QPolygonF>
 #include <QScrollBar>
 #include <QStyledItemDelegate>
+#include <QDir>
 
 #include "gui/style/accent.h"
 #include "gui/style/atwtheme.h"
 #include "gui/widgets/skeleton.h"
+#include "core/look/scenes.h"
+#include "util/fs.h"
 
 using namespace AtwTheme;
 using Button = PackRow::Button;
 
 namespace {
 constexpr int kRow = 48;
+constexpr int kShaderRow = 104;
 constexpr int kHeader = 27;
 constexpr int kPad = 8;
 constexpr int kButton = 24;     // height, and width of the square ones
@@ -92,6 +96,19 @@ void drawIcon(QPainter& painter, const QRect& rect, const PackInfo& pack) {
     painter.drawPixmap(rect, pixmap);
 }
 
+void drawShaderPicture(QPainter& painter, const QRect& rect, const PackRow& row) {
+    const QString file = QDir::cleanPath(Scenes::shaders() + QLatin1Char('/') + row.key() + QStringLiteral("-card.jpg"));
+    QPixmap picture;
+    if (!picture.load(file))
+        picture.load(QDir::current().filePath(QStringLiteral("res/menu/shaders/") + row.key() + QStringLiteral("-card.jpg")));
+    if (!picture.isNull()) {
+        painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+        painter.drawPixmap(rect, picture);
+    } else {
+        drawBlock(painter, rect);
+    }
+}
+
 void drawArrow(QPainter& painter, const QRectF& face, bool up, const QColor& color) {
     const qreal x = qRound(face.center().x()), y = qRound(face.center().y()) - 4;
     for (int i = 0; i < 4; ++i) {
@@ -106,7 +123,8 @@ public:
     explicit PackDelegate(PackList* list) : QStyledItemDelegate(list), list(list) {}
 
     QSize sizeHint(const QStyleOptionViewItem&, const QModelIndex& index) const override {
-        return {100, list->packs->row(index.row()).kind == PackRow::Kind::Header ? kHeader : kRow};
+        const PackRow& row = list->packs->row(index.row());
+        return {100, row.kind == PackRow::Kind::Header ? kHeader : row.shader ? kShaderRow : kRow};
     }
 
     void paint(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
@@ -133,10 +151,13 @@ public:
         if (row.active)
             painter.fillRect(QRect(r.left(), r.top(), 3, r.height()), tint(Color::Accent));
 
-        const QRect icon(r.left() + kPad + 2, r.top() + (r.height() - PackList::kIcon) / 2, PackList::kIcon, PackList::kIcon);
+        const int iconSize = row.shader ? 88 : PackList::kIcon;
+        const QRect icon(r.left() + kPad + 2, r.top() + (r.height() - iconSize) / 2, iconSize, iconSize);
         const bool pending = list->pending(row);
-        if (!pending)
-            drawIcon(painter, icon, row.pack.info);
+        if (!pending) {
+            if (row.shader) drawShaderPicture(painter, icon, row);
+            else drawIcon(painter, icon, row.pack.info);
+        }
         const int left = icon.right() + 1 + 10;
         const int right = r.right() + 1 - kPad - kButtons - 10;
         const bool lone = !pending && row.version.isEmpty() && row.note.isEmpty() && row.description.isEmpty();
@@ -145,7 +166,7 @@ public:
 
         const QFontMetricsF metrics(painter.font());
         qreal x = left;
-        const qreal top = r.top() + 25;
+        const qreal top = row.shader ? r.top() + 30 : r.top() + 25;
         auto part = [&](const QString& text, const QColor& color) {
             if (text.isEmpty() || x > right - 20)
                 return;
@@ -156,6 +177,11 @@ public:
         part(row.what, QColor(Color::Value));
         part(row.note, QColor(Color::Label));
         part(row.description, QColor(0x7C7C80));
+        if (row.shader && row.active) {
+            painter.setPen(tint(Color::Glow));
+            painter.setFont(font(kTextSize));
+            painter.drawText(QPointF(left, r.bottom() - 12), QStringLiteral("Low   Medium   High"));
+        }
 
         if (row.active) {
             if (!row.alone) {
