@@ -40,7 +40,8 @@ void watchOver() {
 void Frame::start() {
     dev=MTLCreateSystemDefaultDevice(); queue=[dev newCommandQueue];
     if (!dev || !queue) fail("no Metal device");
-    if (const char* o=getenv("ATW_GL_OFF")) better=~uint32_t(atoi(o)); writer=dispatch_queue_create("atw.metal.writer",dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL,QOS_CLASS_USER_INTERACTIVE,0)); for (auto& s:slots) { s.free=dispatch_semaphore_create(0); dispatch_semaphore_signal(s.free); } // from 0: one that is let go below its first value ends the program dispatch_semaphore_wait(slots[0].free,DISPATCH_TIME_FOREVER);
+    if (const char* o=getenv("ATW_GL_OFF")) better=~uint32_t(atoi(o)); writer=dispatch_queue_create("atw.metal.writer",dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL,QOS_CLASS_USER_INTERACTIVE,0)); for (auto& s:slots) { s.free=dispatch_semaphore_create(0); dispatch_semaphore_signal(s.free); } // from 0: one that is let go below its first value ends the program
+    dispatch_semaphore_wait(slots[0].free,DISPATCH_TIME_FOREVER); // the first frame's own place: without this, every third frame writes into memory the chip still reads
     atexit([] { dispatch_sync(frame.writer,^{}); frame.over=true; });
     uint16_t all[3*254]; for (int i=0;i<254;++i) { all[i*3]=0; all[i*3+1]=i+1; all[i*3+2]=i+2; }
     fans=[dev newBufferWithBytes:all length:sizeof all options:MTLResourceStorageModeShared];
