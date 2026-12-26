@@ -224,7 +224,8 @@ final class Lobby {
         GameProfile who = new GameProfile(UUID.fromString(p[3]), p[2]);
         PlayerInfo info = new PlayerInfo(who, false);
         PlayerSkin skin = SKINS.computeIfAbsent(number, Lobby::skin);
-        Field look = PlayerInfo.class.getDeclaredField("skinLookup");
+        // By its type: 1.21.11 has other names while it runs.
+        Field look = java.util.Arrays.stream(PlayerInfo.class.getDeclaredFields()).filter(field -> field.getType() == java.util.function.Supplier.class).findFirst().orElseThrow();
         look.setAccessible(true);
         look.set(info, (java.util.function.Supplier<PlayerSkin>) () -> skin);
         Driver.register(Mc.mc().getConnection(), who.id(), info);
