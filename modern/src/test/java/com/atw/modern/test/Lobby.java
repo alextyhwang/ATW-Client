@@ -1,4 +1,4 @@
-//#only MC >= 260200
+//#only MC >= 260200 || MC == 12111
 package com.atw.modern.test;
 
 import com.atw.modern.game.Mc;
@@ -26,7 +26,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
+//#if MC >= 260200
 import net.minecraft.world.entity.EntityTypes;
+//#else
+import net.minecraft.world.entity.EntityType;
+//#endif
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.decoration.ArmorStand;
@@ -44,7 +48,9 @@ import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.ScoreHolder;
 import net.minecraft.world.scores.Scoreboard;
+//#if MC >= 260200
 import net.minecraft.world.scores.TeamColor;
+//#endif
 import net.minecraft.world.scores.criteria.ObjectiveCriteria;
 
 /**
@@ -227,7 +233,11 @@ final class Lobby {
         team.setPlayerPrefix(words(p[4]));
         team.setPlayerSuffix(words(p[5]));
         // Since 1.13 a name has its team's color and not that of the prefix.
+        //#if MC >= 260200
         team.setColor(java.util.Optional.of(TeamColor.valueOf(p[6].toUpperCase(Locale.ROOT))));
+        //#else
+        team.setColor(net.minecraft.ChatFormatting.valueOf(p[6].toUpperCase(Locale.ROOT)));
+        //#endif
         level.getScoreboard().addPlayerToTeam(p[2], team);
         RemotePlayer made = new RemotePlayer(level, who);
         made.setId(PLAYER - number);
@@ -268,7 +278,11 @@ final class Lobby {
 
     private static void stand(ClientLevel level, String[] w) {
         boolean figure = w[7].equals("1");
+        //#if MC >= 260200
         ArmorStand made = new ArmorStand(EntityTypes.ARMOR_STAND, level);
+        //#else
+        ArmorStand made = new ArmorStand(EntityType.ARMOR_STAND, level);
+        //#endif
         made.setId(STAND - i(w[1]));
         put(made, w, 2);
         made.setCustomName(words(w[6]));
@@ -282,7 +296,11 @@ final class Lobby {
     }
 
     private static void frame(ClientLevel level, String[] w) {
+        //#if MC >= 260200
         ItemFrame made = new ItemFrame(EntityTypes.ITEM_FRAME, level, new BlockPos(i(w[2]), i(w[3]), i(w[4])), Direction.NORTH);
+        //#else
+        ItemFrame made = new ItemFrame(EntityType.ITEM_FRAME, level, new BlockPos(i(w[2]), i(w[3]), i(w[4])), Direction.NORTH);
+        //#endif
         made.setId(FRAME - i(w[1]));
         if (w[5].startsWith("map:")) {
             int number = i(w[5].substring(4));
@@ -321,7 +339,11 @@ final class Lobby {
     private static void happens(String[] w) throws Exception {
         ClientLevel level = Mc.mc().level;
         Scoreboard scores = level.getScoreboard();
+        //#if MC >= 260200
         var hud = Mc.mc().gui.hud;
+        //#else
+        var hud = Mc.mc().gui;
+        //#endif
         switch (w[0]) {
             case "move": case "place": {
                 RemotePlayer who = HERE.get(i(w[1]));
@@ -345,7 +367,11 @@ final class Lobby {
             case "title": scores.getObjective("SBoard").setDisplayName(words(w[1])); break;
             case "line": scores.getPlayerTeam("team_" + w[1]).setPlayerSuffix(words(w[2])); break;
             case "around": hud.getTabList().setHeader(words(w[1])); hud.getTabList().setFooter(words(w[2])); break;
+            //#if MC >= 260200
             case "chat": hud.getChat().addServerSystemMessage(words(w[1] + w[2])); break;
+            //#else
+            case "chat": hud.getChat().addMessage(words(w[1] + w[2])); break;
+            //#endif
             case "bar": hud.setOverlayMessage(words(w[1]), false); break;
             case "block": level.setBlock(new BlockPos(i(w[1]), i(w[2]), i(w[3])), BuiltInRegistries.BLOCK.getValue(Identifier.withDefaultNamespace(w[4])).defaultBlockState(), 19); break;
             case "ground": level.setSectionRangeDirty(i(w[1]), HEIGHT - 16 >> 4, i(w[2]), i(w[1]), HEIGHT + 32 >> 4, i(w[2])); break;

@@ -53,7 +53,7 @@ public final class Driver implements Runnable {
     @Override
     public void run() {
         com.atw.measure.TickFrames.tick();
-        //#if MC >= 260200
+        //#if MC >= 260200 || MC == 12111
         Lobby.tick();
         //#endif
         if (traffic != 0 || effects != 0) activity();
@@ -135,7 +135,7 @@ public final class Driver implements Runnable {
                 wait = 1;
                 break;
             case "bench": Bench.begin(with); wait = 1; break;
-            //#if MC >= 260200
+            //#if MC >= 260200 || MC == 12111
             case "lobby": if (!Lobby.step(with)) { steps.addFirst("lobby " + with); wait = 1; } break;
             //#endif
             case "crowd": crowd(Integer.parseInt(with)); break;
