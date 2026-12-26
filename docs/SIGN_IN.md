@@ -61,14 +61,16 @@ Lunar's service for cosmetics answers `403 Forbidden` to this launcher. That cha
 
 ## The Mac's Keychain
 
-- Only the program that made an entry reads it without a question, and a program that was built again is another one
-  ([MAC_BUILD.md](MAC_BUILD.md#the-signature)). That is why all of it goes through `atw-launch`.
-- **We never let macOS ask** (`Keyring::Quiet`): its window wants the Mac's own password and looks like a master password of ours. An entry of another build counts as sealed elsewhere (`Unreadable`), and the player
-  signs in once more. The game starts without that while Minecraft's token of the day is good. A Keychain that is locked is `Unavailable`: nothing is lost, and trying again helps.
-- An entry of another build cannot be removed either, so it stays in the Keychain.
-- Over SSH the login Keychain is locked: the same `atw-launch` that works on the desktop reports error -25308. Test the sign-in in the desktop session; [MAC_BUILD.md](MAC_BUILD.md#tests) shows how to
-  start something there from SSH.
-- Entries of the first Mac app (`keychain-v1`) are read but never deleted, because several packages shared one.
+- An entry is read without a question only by the program that made it. macOS knows a program without a certificate by its very bytes, so each build of ATW is another one, and so is another file at the same place.
+- **So the key belongs to `atw-keychain`**, a tiny program in `atw-launch.app/Contents/Helpers`, which is the same file in every build. `src/mac/keychain` has its text and the finished file; the build copies that and never
+  makes a new one, and `relocate_mac_qt.py` stops when a package has another. After an update, or in a copy of the folder on the same Mac, the sign-in opens as before.
+- The entry holds 32 random bytes, one for all packages of this user. `account.dat` and `unlock.dat` are sealed with them (`sealWithKey`), so without the Keychain a copy or a backup opens nothing.
+- **Any program of the same user can start the helper and gets the key.** That is as with DPAPI on Windows, and no more is promised: macOS cannot tell our builds from others without a certificate from Apple.
+- **It never lets macOS open a window**, which would want the Mac's own password and look like a master password of ours. A locked Keychain is `Unavailable`: nothing is lost, and trying again helps.
+- Do not build it again for a small reason: everybody on the Mac would have to sign in once more. The entry's name has the hash of the file in it, so a new one makes a new entry and is not stopped by the old.
+- Sign-ins from before v16 lay in entries of their own (`keychain-v1`, `keychain-v2`), which only the build that made them could read. They count as sealed elsewhere (`Unreadable`), so the player signs in once more, and
+  they stay in the Keychain because we cannot remove them.
+- Over SSH the login Keychain is locked. Test the sign-in in the desktop session; [MAC_BUILD.md](MAC_BUILD.md#tests) shows how to start something there from SSH.
 
 ## Options of atw-launch
 

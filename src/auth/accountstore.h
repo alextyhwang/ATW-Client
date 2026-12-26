@@ -2,8 +2,8 @@
 // Saved Microsoft sign-ins. The current one is in config/account.dat, every other one in
 // config/accounts/<localId>/account.dat; choosing an account swaps the files. That name is
 // what the release scripts and .gitignore look for, so all of them stay out of packages.
-// Each file stands alone. The system seals it for this computer and this user (version 1: Windows DPAPI, a Mac Keychain
-// entry, keyring.h on Linux), so nobody has to invent a password. Players who want one get version 2, encrypted with a key
+// Each file stands alone. The system seals it for this computer and this user (version 1: Windows DPAPI, with
+// a key from keyring.h on the Mac and Linux), so nobody has to invent a password. Players who want one get version 2, encrypted with a key
 // derived from their master password, which also opens on another computer.
 // Lunar's accounts.json receives only the short-lived Minecraft token. A package with more
 // versions has two Lunars and so two of these files; both always get the same.

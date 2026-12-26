@@ -9,6 +9,8 @@ import subprocess
 MAGICS = {bytes.fromhex(x) for x in ('cffaedfe', 'feedfacf', 'cefaedfe', 'feedface',
                                     'cafebabe', 'bebafeca', 'cafebabf', 'bfbafeca')}
 
+KEYCHAIN = Path(__file__).resolve().parents[1] / 'src/mac/keychain/atw-keychain'
+
 
 def run(*args):
     return subprocess.run(list(map(str, args)), check=True, capture_output=True, text=True).stdout
@@ -207,6 +209,9 @@ def main(root, audit_only=False):
     else:
         for path in binaries:
             run('/usr/bin/codesign', '--verify', '--strict', path)
+            # The Keychain knows it by its bytes: another file, and every player on the Mac has to sign in again.
+            if path.name == KEYCHAIN.name and path.read_bytes() != KEYCHAIN.read_bytes():
+                raise ValueError(f'Not the one from src/mac/keychain: {path}')
         print(f'Audit passed: {len(binaries)} Mach-O files; all dependencies package-local or Apple system')
     if not audit_only:
         print(f'Relocated and ad-hoc signed {len(changed)} Mach-O files')

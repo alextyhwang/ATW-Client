@@ -60,6 +60,7 @@ target_compile_definitions(startwords_test PRIVATE ATW_PACKAGE_MODE ATW_SOURCE="
 atw_test(accounts SOURCES ${CORE} ${ATW_AUTH_UI_SOURCES} src/auth/accountsession.cpp src/auth/accountsession.h src/auth/accountgate.cpp src/auth/accountgate.h
          res.qrc ${ATW_MENU_PICTURES} res/sounds.qrc PARTS old store session gate anew dialog pipe)
 if(APPLE)
+    target_compile_definitions(accounts_test PRIVATE ATW_KEYCHAIN="${ATW_KEYCHAIN}")
     add_test(NAME accountskeychain COMMAND accounts_test keychain WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
     set_tests_properties(accountskeychain PROPERTIES TIMEOUT 120 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()

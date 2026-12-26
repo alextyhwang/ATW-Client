@@ -38,13 +38,8 @@
 #include <wincrypt.h>
 #endif
 
-#ifdef Q_OS_MACOS
-#include <CoreFoundation/CoreFoundation.h>
-#include <Security/Security.h>
-#endif
-
 namespace {
-const int systemFileVersion = 1;   // sealed by the system: DPAPI, a Mac Keychain reference or keyring.h
+const int systemFileVersion = 1;   // sealed by the system: DPAPI or keyring.h
 const int passwordFileVersion = 2; // sealed with a master password, for players who want one
 const char entropy[] = "ATW Client Microsoft account v1";
 
@@ -160,55 +155,6 @@ bool writeJsonFile(const QString& path, const QJsonObject& object, QString* erro
     return true;
 }
 
-#ifdef Q_OS_MACOS
-constexpr char legacyKeychainMarker[] = "keychain-v1";
-constexpr char keychainMarkerPrefix[] = "keychain-v2:";
-
-QByteArray uniqueKeychainAccount(const QByteArray& marker) {
-    const QByteArray prefix(keychainMarkerPrefix);
-    if (!marker.startsWith(prefix) || marker.size() != prefix.size() + 32)
-        return {};
-    const QByteArray id = marker.mid(prefix.size());
-    for (const char character : id)
-        if (!((character >= '0' && character <= '9') || (character >= 'a' && character <= 'f')))
-            return {};
-    return QByteArray("microsoft-refresh-token-") + id;
-}
-
-CFMutableDictionaryRef keychainQuery(const QByteArray& marker) {
-    const bool legacy = marker == QByteArray(legacyKeychainMarker);
-    const QByteArray account = legacy ? QByteArray("microsoft-refresh-token") : uniqueKeychainAccount(marker);
-    if (account.isEmpty())
-        return nullptr;
-    const CFMutableDictionaryRef query = CFDictionaryCreateMutable(
-        kCFAllocatorDefault, 0, &kCFTypeDictionaryKeyCallBacks,
-        &kCFTypeDictionaryValueCallBacks);
-    const CFStringRef accountName = CFStringCreateWithBytes(kCFAllocatorDefault,
-        reinterpret_cast<const UInt8*>(account.constData()), account.size(), kCFStringEncodingUTF8, false);
-    CFDictionarySetValue(query, kSecClass, kSecClassGenericPassword);
-    // ATW_KEYCHAIN_SERVICE is for tests, which must not lie beside a player's own.
-    const QByteArray service = legacy ? QByteArray("com.alextyhwang.atw-client.account.v1") : qEnvironmentVariableIsSet("ATW_KEYCHAIN_SERVICE")
-        ? qgetenv("ATW_KEYCHAIN_SERVICE") + ".account" : QByteArray("com.alextyhwang.atw-client.account.v2");
-    const CFStringRef serviceName = CFStringCreateWithCString(kCFAllocatorDefault, service.constData(), kCFStringEncodingUTF8);
-    CFDictionarySetValue(query, kSecAttrService, serviceName);
-    CFRelease(serviceName);
-    CFDictionarySetValue(query, kSecAttrAccount, accountName);
-    CFRelease(accountName);
-    return query;
-}
-
-void clearReferencedKeychainSecret(const QByteArray& marker) {
-    // Legacy v1 was shared by every package. It remains read-only because
-    // deleting it could invalidate another installation or a copied package.
-    if (uniqueKeychainAccount(marker).isEmpty())
-        return;
-    // One that an older build made stays behind: macOS would ask for the Mac's password to remove it.
-    const Keyring::Quiet quiet;
-    const CFMutableDictionaryRef query = keychainQuery(marker);
-    SecItemDelete(query);
-    CFRelease(query);
-}
-#endif
 }
 
 QString AccountStore::accountFilePath() {
@@ -291,7 +237,7 @@ AccountStore::LoadStatus loadFile(const QString& path, AccountStore::SavedAccoun
         plain = applyKeystream(ciphertext, keys.encryption, nonce);
     } else if (version == systemFileVersion) {
 #if defined(Q_OS_MACOS) && defined(ATW_CONFIG_ONLY)
-        // The Keychain entry belongs to atw-launch; macOS would ask about any other program.
+        // On the Mac this is for atw-launch alone (accountwork.h).
         if (error)
             *error = QStringLiteral("Start the game once, then this works for a day.");
         return LoadStatus::Unavailable;
@@ -365,13 +311,6 @@ bool AccountStore::savedAccountMetadata(QString* name) {
     if ((version != systemFileVersion && version != passwordFileVersion)
             || file["localId"].toString().isEmpty() || file["name"].toString().isEmpty())
         return false;
-#ifdef Q_OS_MACOS
-    if (version == systemFileVersion) {
-        const QByteArray marker = QByteArray::fromBase64(file["secret"].toString().toLatin1());
-        if (marker != QByteArray(legacyKeychainMarker) && uniqueKeychainAccount(marker).isEmpty())
-            return false;
-    }
-#endif
     if (name)
         *name = file["name"].toString();
     return true;
@@ -399,13 +338,8 @@ bool saveFile(const QString& path, const AccountStore::SavedAccount& saved, cons
                 *error = why.isEmpty() ? QStringLiteral("The system could not protect the sign-in.") : why;
             return false;
         }
-        if (writeJsonFile(path, {{"version", systemFileVersion}, {"localId", saved.localId}, {"clientId", saved.clientId}, {"name", account.name},
-                                 {"uuid", account.uuid}, {"secret", QString::fromLatin1(sealed.toBase64())}}, error))
-            return true;
-#ifdef Q_OS_MACOS
-        clearReferencedKeychainSecret(sealed);      // nothing would ever lead to it again
-#endif
-        return false;
+        return writeJsonFile(path, {{"version", systemFileVersion}, {"localId", saved.localId}, {"clientId", saved.clientId}, {"name", account.name},
+                                    {"uuid", account.uuid}, {"secret", QString::fromLatin1(sealed.toBase64())}}, error);
     }
     const QByteArray salt = randomBytes(saltBytes);
     const QByteArray nonce = randomBytes(nonceBytes);
@@ -435,16 +369,9 @@ bool saveFile(const QString& path, const AccountStore::SavedAccount& saved, cons
 }
 
 namespace {
-// Replaces the file of an account. On the Mac the Keychain entry of the one before goes afterwards.
+// Replaces the file of an account.
 bool replaceFile(const QString& path, const AccountStore::SavedAccount& saved, const QString& password, QString* error, bool chosen = false) {
-    const QJsonObject before = readJsonFile(path);
-    if (!saveFile(path, saved, password, chosen || before["chosen"].toBool(), error))
-        return false;
-#ifdef Q_OS_MACOS
-    if (before["version"].toInt() == systemFileVersion && before["localId"].toString() == saved.localId)
-        clearReferencedKeychainSecret(QByteArray::fromBase64(before["secret"].toString().toLatin1()));
-#endif
-    return true;
+    return saveFile(path, saved, password, chosen || readJsonFile(path)["chosen"].toBool(), error);
 }
 
 bool hasPassword(const QString& path) {
@@ -639,17 +566,10 @@ bool AccountStore::remove(const QString& localId) {
         signOut();
         return !QFile::exists(accountFilePath());
     }
-#ifdef Q_OS_MACOS
-    const QJsonObject file = readJsonFile(current ? accountFilePath() : otherPath(localId));
-    const QByteArray marker = file["version"].toInt() == systemFileVersion ? QByteArray::fromBase64(file["secret"].toString().toLatin1()) : QByteArray();
-#endif
     // The one that stays takes over first, so there is never a moment without an account.
     if (current && !makeCurrent(next))
         return false;
     dropOther(localId);
-#ifdef Q_OS_MACOS
-    clearReferencedKeychainSecret(marker);
-#endif
     for (const QString& path : FS::getAllLunarAccountsPaths()) {
         QJsonObject root = readJsonFile(path);
         QJsonObject entries = root["accounts"].toObject();
@@ -712,10 +632,11 @@ QByteArray openWithKey(const QByteArray& encrypted, QString* error, bool* unavai
     constexpr int head = saltBytes + nonceBytes + 32;
     if (encrypted.size() <= head)
         return {};
-    const QByteArray key = Keyring::key(false, error);
+    bool gone = false;
+    const QByteArray key = Keyring::key(false, error, &gone);
     if (key.isEmpty()) {
         if (unavailable)
-            *unavailable = true;
+            *unavailable = !gone;
         return {};
     }
     const QByteArray salt = encrypted.left(saltBytes), nonce = encrypted.mid(saltBytes, nonceBytes), secret = encrypted.mid(head);
@@ -726,14 +647,6 @@ QByteArray openWithKey(const QByteArray& encrypted, QString* error, bool* unavai
 }
 #endif
 
-// What is kept beside account.dat. The Mac's own protect() is for the sign-in itself and puts it into the Keychain as a whole.
-#ifdef Q_OS_MACOS
-QByteArray sealKept(const QByteArray& plain, QString* error) { return sealWithKey(plain, error); }
-QByteArray openKept(const QByteArray& sealed) { return openWithKey(sealed, nullptr, nullptr); }
-#else
-QByteArray sealKept(const QByteArray& plain, QString* error) { return AccountStore::protect(plain, error); }
-QByteArray openKept(const QByteArray& sealed) { return AccountStore::unprotect(sealed); }
-#endif
 }
 
 QString AccountStore::rememberedWhere() {
@@ -773,7 +686,7 @@ bool AccountStore::rememberPassword(const QString& localId, const QString& passw
         return false;
     QByteArray plain = QJsonDocument(QJsonObject{{"localId", localId}, {"password", password}}).toJson(QJsonDocument::Compact);
     QString error;
-    const QByteArray sealed = sealKept(plain, &error);
+    const QByteArray sealed = protect(plain, &error);
     plain.fill('\0');
     if (sealed.isEmpty()
             || !writeJsonFile(rememberedPasswordPath(),
@@ -796,15 +709,12 @@ QString AccountStore::rememberedPassword() {
     if (file["version"].toInt() != 1)
         return {};
     const QJsonObject plain = QJsonDocument::fromJson(
-        openKept(QByteArray::fromBase64(file["secret"].toString().toLatin1()))).object();
+        unprotect(QByteArray::fromBase64(file["secret"].toString().toLatin1()))).object();
     return plain["password"].toString();
 }
 
 void AccountStore::forgetPassword() {
     QFile::remove(rememberedPasswordPath());
-#ifdef Q_OS_MACOS
-    Keyring::forget();
-#endif
 }
 
 void AccountStore::signOut() {
@@ -814,18 +724,8 @@ void AccountStore::signOut() {
         const QMutexLocker locker(&knownLock);
         known.clear();
     }
-    auto forget = [](const QString& path) {
-#ifdef Q_OS_MACOS
-        const QJsonObject file = readJsonFile(path);
-        if (QFile::remove(path) && file["version"].toInt() == systemFileVersion)
-            clearReferencedKeychainSecret(QByteArray::fromBase64(file["secret"].toString().toLatin1()));
-#else
-        QFile::remove(path);
-#endif
-    };
-    forget(accountFilePath());
+    QFile::remove(accountFilePath());
     for (const QString& id : QDir(othersPath()).entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
-        forget(otherPath(id));
         dropOther(id);
     }
     QDir().rmdir(othersPath());
@@ -902,57 +802,7 @@ QByteArray AccountStore::unprotect(const QByteArray& encrypted, QString* error, 
     LocalFree(output.pbData);
     return result;
 }
-#elif defined(Q_OS_MACOS)
-QByteArray AccountStore::protect(const QByteArray& plain, QString* error) {
-    if (error)
-        error->clear();
-    if (plain.isEmpty())
-        return {};
-    const QByteArray marker = QByteArray(keychainMarkerPrefix)
-        + QUuid::createUuid().toString(QUuid::Id128).toLatin1();
-    const CFDataRef value = CFDataCreate(kCFAllocatorDefault,
-        reinterpret_cast<const UInt8*>(plain.constData()), plain.size());
-    const CFMutableDictionaryRef item = keychainQuery(marker);
-    CFDictionarySetValue(item, kSecAttrAccessible, kSecAttrAccessibleWhenUnlocked);
-    CFDictionarySetValue(item, kSecValueData, value);
-    const OSStatus status = SecItemAdd(item, nullptr);
-    CFRelease(item);
-    CFRelease(value);
-    if (status != errSecSuccess && error)
-        *error = QStringLiteral("macOS Keychain could not save the sign-in (error %1). Unlock your login Keychain and try again.").arg(status);
-    return status == errSecSuccess ? marker : QByteArray();
-}
-
-QByteArray AccountStore::unprotect(const QByteArray& encrypted, QString* error, bool* unavailable) {
-    if (error)
-        error->clear();
-    if (unavailable)
-        *unavailable = false;
-    const CFMutableDictionaryRef query = keychainQuery(encrypted);
-    if (!query)
-        return {};
-    CFDictionarySetValue(query, kSecReturnData, kCFBooleanTrue);
-    CFTypeRef result = nullptr;
-    // An entry of another program, and that is the build before an update too: macOS would ask for the Mac's password in a window that looks like
-    // a master password of ours. Nobody chose one, so a new sign-in it is.
-    const Keyring::Quiet quiet;
-    const OSStatus status = SecItemCopyMatching(query, &result);
-    CFRelease(query);
-    if (status != errSecSuccess || !result) {
-        const bool refused = (status == errSecAuthFailed || status == errSecInteractionNotAllowed) && Keyring::unlocked();
-        if (unavailable)
-            *unavailable = status != errSecItemNotFound && !refused;
-        if (error)
-            *error = refused ? QStringLiteral("The saved sign-in belongs to another build of ATW (error %1).").arg(status) : QStringLiteral("macOS Keychain could not read the saved sign-in (error %1). Unlock your login Keychain and try again.").arg(status);
-        return {};
-    }
-    const CFDataRef value = static_cast<CFDataRef>(result);
-    const QByteArray plaintext(reinterpret_cast<const char*>(CFDataGetBytePtr(value)),
-        int(CFDataGetLength(value)));
-    CFRelease(value);
-    return plaintext;
-}
-#elif defined(Q_OS_LINUX)
+#elif defined(Q_OS_LINUX) || defined(Q_OS_MACOS)
 QByteArray AccountStore::protect(const QByteArray& plain, QString* error) { return sealWithKey(plain, error); }
 QByteArray AccountStore::unprotect(const QByteArray& encrypted, QString* error, bool* unavailable) { return openWithKey(encrypted, error, unavailable); }
 #else

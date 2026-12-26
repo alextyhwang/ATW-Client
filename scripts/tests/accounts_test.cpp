@@ -4,7 +4,6 @@
 //   accounts_test old|store|session|gate|dialog|pipe
 #include "auth/accountgate.h"
 #include "auth/accountsession.h"
-#include "auth/keyring.h"
 #include "auth/passworddialog.h"
 #include "auth/passwordpipe.h"
 #include "auth/signindialog.h"
@@ -486,28 +485,38 @@ static void anew() {
 }
 
 #ifdef Q_OS_MACOS
-// Another build is another program for the Keychain. It never makes macOS ask: the sign-in counts as one from elsewhere. Needs an open login Keychain, so a desktop session.
+// Another build of ATW is another program for macOS, but the key belongs to the helper, which stays the same. Needs an open login Keychain, so a desktop session.
 static void keychain() {
-    if (!Keyring::unlocked()) {
-        QTextStream(stdout) << "The login Keychain is locked here, nothing was tried" << Qt::endl;
-        return;
-    }
     fresh();
+    const QString folder = QCoreApplication::applicationDirPath(), helper = qEnvironmentVariable("ATW_KEYCHAIN_HELPER");
     AccountStore::SavedAccount first = player(600), read;
-    CHECK(AccountStore::add(first, QString()) && AccountStore::load(read) == Load::Ok);
-    const QString other = QCoreApplication::applicationDirPath() + "/another-build";
-    CHECK(QFile::copy(QCoreApplication::applicationFilePath(), other));
-    CHECK(QProcess::execute("/usr/bin/codesign", {"--force", "--sign", "-", "--identifier", "another.build", other}) == 0);
-    const auto opens = [&]() {
-        QProcess child;
-        child.start(other, {"--load"});
-        CHECK(child.waitForFinished(20000));
-        return child.readAllStandardOutput().trimmed();
+    CHECK(AccountStore::add(first, QString()) && AccountStore::load(read) == Load::Ok && !AccountStore::isPasswordProtected());
+    CHECK(!get(AccountStore::accountFilePath()).contains("refresh") && !get(AccountStore::accountFilePath()).contains("token"));
+    const auto build = [&](const QString& name, const QString& from) {
+        CHECK(QFile::copy(from, folder + '/' + name) && QProcess::execute("/usr/bin/codesign", {"--force", "--sign", "-", "--identifier", name, folder + '/' + name}) == 0);
+        return folder + '/' + name;
     };
-    CHECK(opens() == QByteArray::number(int(Load::Unreadable)));
-    CHECK(AccountStore::load(read) == Load::Ok);        // still there for this one
-    AccountStore::signOut();
-    CHECK(opens() == QByteArray::number(int(Load::Missing)));
+    const auto opens = [&](const QString& program, const QString& with) {
+        QProcess child;
+        QProcessEnvironment about = QProcessEnvironment::systemEnvironment();
+        about.insert("ATW_KEYCHAIN_HELPER", with);
+        child.setProcessEnvironment(about);
+        child.start(program, {"--load"});
+        CHECK(child.waitForFinished(20000));
+        return Load(child.readAllStandardOutput().trimmed().toInt());
+    };
+    const QString next = build("next.build", QCoreApplication::applicationFilePath()), after = build("after.that", QCoreApplication::applicationFilePath());
+    CHECK(opens(next, helper) == Load::Ok && opens(after, helper) == Load::Ok);
+    // Another helper gets nothing, and one that finds the Keychain locked says so: then nothing is lost.
+    CHECK(opens(next, build("another-helper", helper)) == Load::Unreadable);
+    put(folder + "/locked", "#!/bin/sh\nexit 2\n");
+    QFile::setPermissions(folder + "/locked", QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+    CHECK(opens(next, folder + "/locked") == Load::Unavailable && opens(next, folder + "/gone") == Load::Unavailable);
+    // As builds before v16 wrote it.
+    QJsonObject old = QJsonDocument::fromJson(get(AccountStore::accountFilePath())).object();
+    old["secret"] = QString::fromLatin1(QByteArray("keychain-v2:0123456789abcdef0123456789abcdef").toBase64());
+    put(AccountStore::accountFilePath(), QJsonDocument(old).toJson());
+    CHECK(AccountStore::accounts().size() == 1 && AccountStore::load(read) == Load::Unreadable);
 }
 #endif
 
@@ -600,10 +609,20 @@ int main(int argc, char* argv[]) {
         const QString there = folder.filePath(QFileInfo(app.applicationFilePath()).fileName()), here = QDir::toNativeSeparators(app.applicationDirPath());
         CHECK(QFile::copy(app.applicationFilePath(), there) && QDir(folder.path()).mkpath("data/lunar"));
         qputenv("ATW_ACCOUNTS_HERE", "1");
+#ifdef Q_OS_MACOS
+        const QString helper = folder.filePath("atw-keychain");
+        CHECK(QFile::copy(ATW_KEYCHAIN, helper) && QFile::setPermissions(helper, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        qputenv("ATW_KEYCHAIN_HELPER", helper.toLocal8Bit());
+#endif
         qputenv("ATW_KEYCHAIN_SERVICE", "atw.accounts-test." + QByteArray::number(app.applicationPid()));       // apart from a player's own
         qputenv("PATH", here.toLocal8Bit() + QDir::listSeparator().toLatin1() + qgetenv("PATH"));     // Windows finds Qt there
         qputenv("XDG_DATA_HOME", folder.path().toLocal8Bit());                                        // and Linux keeps its key here
         const int code = QProcess::execute(there, app.arguments().mid(1));
+#ifdef Q_OS_MACOS
+        QProcess clean;
+        clean.start("/usr/bin/security", {"delete-generic-password", "-s", qEnvironmentVariable("ATW_KEYCHAIN_SERVICE")});
+        clean.waitForFinished();
+#endif
         return failures || code ? 1 : 0;
     }
     QApplication app(argc, argv);
