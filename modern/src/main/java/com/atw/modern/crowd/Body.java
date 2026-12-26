@@ -25,7 +25,7 @@ final class Body {
     private static final boolean STRANGE = strange(ModelPart.class) || strange(ModelPart.Cube.class);
 
     private final ModelPart[] parts;
-    private final int[] parent, children;
+    private final int[] parent, children, shapes;
     private final List<?>[] cubes;
     private final boolean[] open;
     private final float[] boxes, start = new float[Pose.SIZE];
@@ -53,6 +53,7 @@ final class Body {
         parts = all.toArray(new ModelPart[0]);
         parent = hangs.stream().mapToInt(i -> i).toArray();
         children = new int[n];
+        shapes = new int[n];
         cubes = new List<?>[n];
         open = new boolean[n];
         seen = new boolean[n];
@@ -61,6 +62,7 @@ final class Body {
         for (int i = 0; i < n; i++) {
             children[i] = access(parts[i]).atw$children().size();
             cubes[i] = access(parts[i]).atw$cubes();
+            shapes[i] = cubes[i].size();
             Arrays.fill(boxes, i * 6, i * 6 + 3, 9e9F);
             Arrays.fill(boxes, i * 6 + 3, i * 6 + 6, -9e9F);
         }
@@ -92,7 +94,7 @@ final class Body {
     boolean same() {
         for (int i = 0; i < parts.length; i++) {
             PartAccess part = access(parts[i]);
-            if (part.atw$children().size() != children[i] || part.atw$cubes() != cubes[i]) return false;
+            if (part.atw$children().size() != children[i] || part.atw$cubes() != cubes[i] || cubes[i].size() != shapes[i]) return false;
             try { if (MESH != null && (Object) MESH.invokeExact(parts[i]) != null || PLACE != null && (Object) PLACE.invokeExact(parts[i]) != null) return false; }
             catch (Throwable unknown) { return false; }
         }
