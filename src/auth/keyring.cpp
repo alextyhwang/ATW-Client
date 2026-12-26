@@ -188,7 +188,7 @@ Keyring::Place Keyring::place() {
     return QFile::exists(filePath()) || !hasDesktop() ? Place::File : Place::Desktop;
 }
 
-QByteArray Keyring::key(bool make, QString* error) {
+QByteArray Keyring::key(bool make, QString* error, bool*) {
     static QByteArray known;
     if (known.size() == kBytes)
         return known;
@@ -226,94 +226,52 @@ QByteArray Keyring::key(bool make, QString* error) {
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QFile>
-#include <QRandomGenerator>
-
-#include <Security/Security.h>
-
-#include "util/fs.h"
+#include <QMutex>
+#include <QProcess>
 
 namespace {
-constexpr int kBytes = 32;
+constexpr int kBytes = 32, kAnswerMs = 15000;
 
-// Which entry: this program in this package. Another program, and that is an updated one too, can neither read an entry nor remove it.
-QByteArray entry() {
-    static const QByteArray name = []() {
-        QCryptographicHash hash(QCryptographicHash::Sha256);
-        hash.addData(FS::getPackageRoot().toUtf8());
-        QFile program(QCoreApplication::applicationFilePath());
-        if (program.open(QIODevice::ReadOnly))
-            hash.addData(&program);
-        return hash.result().toHex().left(32);
-    }();
-    return name;
+// src/mac/keychain: in atw-launch.app, and in its place nothing else, because an entry belongs to the program that made it.
+QString helper() {
+#ifdef ATW_TESTING
+    if (qEnvironmentVariableIsSet("ATW_KEYCHAIN_HELPER"))
+        return qEnvironmentVariable("ATW_KEYCHAIN_HELPER");
+#endif
+    return QCoreApplication::applicationDirPath() + QStringLiteral("/../Helpers/atw-keychain");
+}
 }
 
-// ATW_KEYCHAIN_SERVICE is for tests, which must not meet a player's own.
-CFMutableDictionaryRef item() {
-    const QByteArray service = qEnvironmentVariable("ATW_KEYCHAIN_SERVICE", QStringLiteral("com.alextyhwang.atw-client.unlock.v1")).toUtf8();
-    const QByteArray account = entry();
-    const CFMutableDictionaryRef about = CFDictionaryCreateMutable(nullptr, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
-    CFDictionarySetValue(about, kSecClass, kSecClassGenericPassword);
-    for (const auto& [name, value] : {std::pair(kSecAttrService, service), std::pair(kSecAttrAccount, account)}) {
-        const CFStringRef text = CFStringCreateWithCString(nullptr, value.constData(), kCFStringEncodingUTF8);
-        CFDictionarySetValue(about, name, text);
-        CFRelease(text);
-    }
-    return about;
-}
-
-}
-
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"      // the new way is for Keychain items with an entitlement
-Keyring::Quiet::Quiet() {
-    SecKeychainGetUserInteractionAllowed(&before);
-    SecKeychainSetUserInteractionAllowed(false);
-}
-
-Keyring::Quiet::~Quiet() { SecKeychainSetUserInteractionAllowed(before); }
-
-bool Keyring::unlocked() {
-    SecKeychainStatus status = 0;
-    return SecKeychainGetStatus(nullptr, &status) == errSecSuccess && (status & kSecUnlockStateStatus);
-}
-#pragma clang diagnostic pop
-
-QByteArray Keyring::key(bool make, QString* error) {
+QByteArray Keyring::key(bool make, QString* error, bool* gone) {
+    static QMutex lock;
     static QByteArray known;
+    const QMutexLocker locker(&lock);
     if (known.size() == kBytes)
         return known;
-    const Quiet quiet;
-    const CFMutableDictionaryRef about = item();
-    CFDictionarySetValue(about, kSecReturnData, kCFBooleanTrue);
-    CFTypeRef found = nullptr;
-    OSStatus status = SecItemCopyMatching(about, &found);
-    if (status == errSecSuccess && found)
-        known = QByteArray(reinterpret_cast<const char*>(CFDataGetBytePtr(CFDataRef(found))), int(CFDataGetLength(CFDataRef(found))));
-    if (found)
-        CFRelease(found);
-    if (known.size() != kBytes && make) {
-        QByteArray fresh(kBytes, Qt::Uninitialized);
-        QRandomGenerator::system()->generate(reinterpret_cast<quint32*>(fresh.data()), reinterpret_cast<quint32*>(fresh.data() + kBytes));
-        CFDictionaryRemoveValue(about, kSecReturnData);
-        const CFDataRef value = CFDataCreate(nullptr, reinterpret_cast<const UInt8*>(fresh.constData()), fresh.size());
-        CFDictionarySetValue(about, kSecValueData, value);
-        CFDictionarySetValue(about, kSecAttrLabel, CFSTR("ATW Client"));
-        status = SecItemAdd(about, nullptr);
-        CFRelease(value);
-        if (status == errSecSuccess)
-            known = fresh;
-    }
-    CFRelease(about);
-    if (known.size() != kBytes && error)
-        *error = QStringLiteral("The Keychain did not give the key (error %1).").arg(status);
-    return known.size() == kBytes ? known : QByteArray();
-}
-
-void Keyring::forget() {
-    const Quiet quiet;
-    const CFMutableDictionaryRef about = item();
-    SecItemDelete(about);
-    CFRelease(about);
+    const auto fail = [error](const QString& why) {
+        if (error)
+            *error = why;
+        return QByteArray();
+    };
+    QFile program(helper());
+    if (!program.open(QIODevice::ReadOnly))
+        return fail(QStringLiteral("A part of ATW is missing. Unpack ATW again."));
+    // Named after the helper: should it ever be another file, it could neither read nor replace the entry of this one.
+    // ATW_KEYCHAIN_SERVICE is for tests, which must not lie beside a player's own.
+    const QString service = qEnvironmentVariable("ATW_KEYCHAIN_SERVICE", QStringLiteral("com.alextyhwang.atw-client.key.")
+        + QString::fromLatin1(QCryptographicHash::hash(program.readAll(), QCryptographicHash::Sha256).toHex().left(12)));
+    QProcess asked;
+    asked.start(helper(), {make ? QStringLiteral("make") : QStringLiteral("get"), service}, QIODevice::ReadOnly);
+    if (!asked.waitForFinished(kAnswerMs) || asked.exitStatus() != QProcess::NormalExit)
+        return fail(QStringLiteral("The Keychain does not answer."));
+    enum { None = 1, Locked, Refused };
+    const QByteArray answer = asked.readAllStandardOutput();
+    if (asked.exitCode() == 0 && answer.size() == kBytes)
+        return known = answer;
+    if (asked.exitCode() == Locked)
+        return fail(QStringLiteral("Your login Keychain is locked. Unlock it in Keychain Access, then try again."));
+    if (gone)
+        *gone = asked.exitCode() == None || asked.exitCode() == Refused;
+    return fail(QStringLiteral("The Keychain did not give the key (error %1).").arg(QString::fromLatin1(asked.readAllStandardError().trimmed())));
 }
 #endif

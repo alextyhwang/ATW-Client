@@ -60,6 +60,7 @@ target_compile_definitions(startwords_test PRIVATE ATW_PACKAGE_MODE ATW_SOURCE="
 atw_test(accounts SOURCES ${CORE} ${ATW_AUTH_UI_SOURCES} src/auth/accountsession.cpp src/auth/accountsession.h src/auth/accountgate.cpp src/auth/accountgate.h
          res.qrc ${ATW_MENU_PICTURES} res/sounds.qrc PARTS old store session gate anew dialog pipe)
 if(APPLE)
+    target_compile_definitions(accounts_test PRIVATE ATW_KEYCHAIN="${ATW_KEYCHAIN}")
     add_test(NAME accountskeychain COMMAND accounts_test keychain WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
     set_tests_properties(accountskeychain PROPERTIES TIMEOUT 120 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
@@ -104,6 +105,15 @@ set_target_properties(setup_look PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BI
 add_dependencies(setup_test setup_look)
 add_custom_command(TARGET show_test POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:setup_game> $<TARGET_FILE_DIR:show_test>)
 add_dependencies(show_test setup_game)
+if(APPLE)
+    # A window nobody can see: the game lies over other programs only while it is in use.
+    add_executable(front_test EXCLUDE_FROM_ALL scripts/tests/front_test.mm src/mac/front.mm)
+    target_include_directories(front_test PRIVATE src/mac)
+    target_compile_options(front_test PRIVATE -fobjc-arc)
+    target_link_libraries(front_test "-framework AppKit")
+    add_dependencies(atw-tests front_test)
+    add_test(NAME front COMMAND front_test)
+endif()
 foreach(PART packs played line fast hide crash open settings mods dropped tiles crown looks fetch skeleton)
     add_test(NAME setup${PART} COMMAND setup_test ${PART})
     set_tests_properties(setup${PART} PROPERTIES TIMEOUT 120

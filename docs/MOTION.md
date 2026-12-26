@@ -61,6 +61,8 @@ the letters of LAUNCH break into squares and become the title, and the button be
     somewhere else jumps in the Dock instead.
   - A game that starts in full screen waits with that until its own window has the keyboard, so also until the player is back (`WindowMode.start`, 1.8.9 on the Mac). While the launcher
     still had it, the window filled the screen but the game went on drawing the size from before. The loading window stays over the other programs until that is done.
+  - **A game is above other programs only while it is in use**, on every version. GLFW, SDL and Java put a full-screen window over everything, the menu bar too, and SDL (since 26.3) leaves it there when the player
+    goes to another program. `front.mm` watches `setLevel:` and takes the window down when the player leaves and up when they are back (`scripts/tests/front_test.mm`, with a window nobody can see).
   - When a game ended and macOS gave the front to whichever program was next, the launcher may take it: the player did not go there (`MacDesktop::inFront`). After Quit it comes at once.
   - Windows keeps it on top only while the loading window or the game is in front.
 - Full screen is read from Lunar's `optionsLC.txt`, which wins over `options.txt`.

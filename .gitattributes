@@ -3,3 +3,6 @@
 *.command text eol=lf
 # Our server names it by its hash, so it has to be the same file in every checkout, and the one online came from Windows.
 modern/ui/atw.js text eol=crlf
+# The Keychain knows this program by its bytes.
+src/mac/keychain/atw-keychain binary
+src/mac/keychain/build.sh text eol=lf

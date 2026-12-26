@@ -88,7 +88,14 @@ public final class Atw {
         return ours[0];
     }
 
-    /** Called with the game's own HUD, so F1 and the camera stay in step with it. */
+    /** Under the game's own HUD, in every frame: Lunar shows a picture of the HUD for 50 ms, and in it the map would turn in steps. */
+    public static void map(Canvas canvas, float partial) {
+        minimap.covers = false;
+        if (Mc.mc().player == null || Mc.mc().level == null || Mc.hudHidden()) return;
+        Part.MINIMAP.run(() -> minimap.draw(canvas, partial));
+    }
+
+    /** Called with the game's own HUD, so F1 and the camera stay in step with it. With Lunar's HUD caching that is 20 times a second. */
     public static void hud(Canvas canvas, float partial) {
         Minecraft mc = Mc.mc();
         if (mc.player == null || mc.level == null || Mc.hudHidden()) return;
@@ -99,7 +106,6 @@ public final class Atw {
             Part.ZONE.run(() -> OptimalZone.draw(canvas, view[0], partial));
             Part.LEVEL_HEAD.run(() -> tags.draw(canvas, view[0], partial));
         }
-        Part.MINIMAP.run(() -> minimap.draw(canvas, partial));
         if (com.atw.modern.menu.Menus.ours() && !tried("Options", () -> com.atw.rebrand.skin.PauseMenu.drawInEditor(canvas))) com.atw.modern.menu.Menus.editorFailed();
         Part.ALERTS.run(() -> BaseAlert.draw(canvas));
         if (com.atw.modern.menu.Menus.waiting()) canvas.centered("Opening", Canvas.width() / 2, Canvas.height() / 2, 0xFFF0F0F4, true);
