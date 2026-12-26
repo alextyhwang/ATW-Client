@@ -44,6 +44,8 @@ public final class Atw {
     public static final String AFTER_TICK =
             //#if MC == 260401 || MC == 260300
             String.valueOf(!MAC);
+            //#elif MC == 260200
+            String.valueOf(System.getProperty("os.name", "").startsWith("Windows"));
             //#else
             "false";
             //#endif

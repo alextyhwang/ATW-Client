@@ -106,7 +106,7 @@ What somebody holds, wears as a block, dropped or put into a frame, the bodies o
 | What | Where | Why it is on |
 | --- | --- | --- |
 | Things in hands and their outlines lie on the graphics card once ([below](#things-in-hands-and-bodies-on-12111-and-262-to-2641)). 1.21.11, 26.2, 26.3 and 26.4.1 | `modern/`, `fast/` | In the lobby 16 %, 18 %, 30 % and 31 % more frames with an RTX 4070 under Windows, and better slowest ones |
-| Work of a tick that nobody waits for comes in the frames after it: the [map's look at the ground](MAP.md) and the game's random look at blocks that drip or spark (`RandomBlocks`). Spawners look how far away a player is first (`NearPlayer`) | `modern/` | In the lobby of 26.4.1 frames with a tick are 16 % faster, the slowest twentieth 10 %. On by itself on 26.3 and 26.4.1 (`Atw.AFTER_TICK`), not on a Mac yet. The log says once which way it goes |
+| Work of a tick that nobody waits for comes in the frames after it: the [map's look at the ground](MAP.md) and the game's random look at blocks that drip or spark (`RandomBlocks`). Spawners look how far away a player is first (`NearPlayer`) | `modern/` | In the lobby of 26.4.1 frames with a tick are 16 % faster, the slowest twentieth 10 %. On by itself on 26.3 and 26.4.1, not on a Mac yet, and on 26.2 under Windows only: a weak laptop with Linux got nothing from it (`Atw.AFTER_TICK`). The log says once which way it goes |
 
 ## Tried, brought nothing
 

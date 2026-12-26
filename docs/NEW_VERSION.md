@@ -3,6 +3,9 @@
 From "Mojang and Lunar released it" to "it is in the picker". What each script does is in [VERSIONS.md](VERSIONS.md#add-or-refresh-a-version); here is the order, what can run side by side, and how to know that a step is done.
 The times are from an eight-core laptop with an empty cache.
 
+`python scripts/versions/watch.py --state FILE` says when there is something to do, each step once: a new snapshot, the release, Lunar offering it with a mod loader, and each important speed mod. It asks three
+small questions, takes a second and ends with 3 when something is new. `--without 26.4.1` tries it with a version we have.
+
 | | Step | Time | Done when |
 | --- | --- | --- | --- |
 | 1 | `setup.py CACHE NEW OLD` | 6 s | it says "ready" |
