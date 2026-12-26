@@ -55,6 +55,10 @@ public:
     bool scanned = false;       // until then a chosen pack may just not have been found yet
 
     QVector<PackRow> rows(const QString& search) const;
+    // Catalog entries arrive incrementally while the scanner runs. Invalidate
+    // the derived rows after a catalog mutation so repeated searches can reuse
+    // the expensive text and sort work safely.
+    void invalidateRows() const;
     QString searchHint() const;
     // 1.8.9 looks at pack_format alone and drops any other number from its list, unless
     // the pack is also named as knowingly incompatible.
@@ -69,6 +73,13 @@ public:
 
 private:
     PackRow rowFor(const PackCatalog::Entry& entry) const;
+    void ensureRowsCache() const;
+
+    mutable int cachedEntryCount = -1;
+    mutable QString cachedGameDir;
+    mutable QVector<PackRow> cachedEntryRows;
+    mutable QVector<int> cachedFittingOrder;
+    mutable QVector<int> cachedOtherOrder;
 };
 
 #endif // ATW_PACKBOOK_H

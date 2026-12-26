@@ -4,6 +4,7 @@
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -55,6 +56,8 @@ private:
         const QString dir = QDir::cleanPath(QDir::fromNativeSeparators(order["game"].toString()));
         if (dir != book.gameDir) {
             book.catalog.clear();
+            book.invalidateRows();
+            iconIds.clear();
             book.scanned = false;
             book.gameDir = dir;
         }
@@ -68,13 +71,18 @@ private:
                           PackCatalog& target = book.scanned ? next : book.catalog;
                           for (const FoundPack& pack : packs)
                               target.add(pack);
+                          if (!packs.isEmpty())
+                              book.invalidateRows();
                           if (!book.scanned)
                               tell();
                       },
                       [this]() {
-                          if (book.scanned)
+                          if (book.scanned) {
                               book.catalog = next;
+                              iconIds.clear();
+                          }
                           next.clear();
+                          book.invalidateRows();
                           book.scanned = true;
                           tell();
                       });
@@ -138,7 +146,11 @@ private:
                            {"key", row.key()}, {"installed", row.installedName}};
         const QByteArray& icon = row.pack.info.icon;
         if (!icon.isEmpty()) {
-            const QString id = QString::fromLatin1(QCryptographicHash::hash(icon, QCryptographicHash::Md5).toHex());
+            QString id = iconIds.value(icon);
+            if (id.isEmpty()) {
+                id = QString::fromLatin1(QCryptographicHash::hash(icon, QCryptographicHash::Md5).toHex());
+                iconIds.insert(icon, id);
+            }
             if (!sent.contains(id)) {
                 sent.insert(id);
                 send({{"is", "icon"}, {"icon", id}, {"png", QString::fromLatin1(icon.toBase64())}});
@@ -158,6 +170,7 @@ private:
     PackCatalog next;           // a repeated scan, shown once it is complete
     PackScanner scanner;
     QSet<QString> sent;
+    QHash<QByteArray, QString> iconIds;
     QString search, problem;
     bool adding = false;
 };

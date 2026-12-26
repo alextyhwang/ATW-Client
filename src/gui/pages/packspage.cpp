@@ -109,6 +109,7 @@ void PacksPage::scan() {
     const QString dir = gameDir();
     if (dir != book.gameDir) {
         book.catalog.clear();
+        book.invalidateRows();
         book.scanned = false;
         book.gameDir = dir;
     }
@@ -128,13 +129,17 @@ void PacksPage::scan() {
                       PackCatalog& target = book.scanned ? next : book.catalog;
                       for (const FoundPack& pack : packs)
                           target.add(pack);
+                      if (!packs.isEmpty() && !book.scanned)
+                          book.invalidateRows();
                       if (!book.scanned)
                           showRows();
                   },
                   [this]() {
                       const bool same = book.scanned && next.sameAs(book.catalog);
-                      if (book.scanned && !same)
+                      if (book.scanned && !same) {
                           book.catalog = next;
+                          book.invalidateRows();
+                      }
                       next.clear();
                       scanning = false;
                       book.scanned = true;

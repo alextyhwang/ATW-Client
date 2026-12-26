@@ -99,9 +99,50 @@ PackRow PackBook::rowFor(const PackCatalog::Entry& entry) const {
     return row;
 }
 
+void PackBook::invalidateRows() const {
+    cachedEntryCount = -1;
+    cachedGameDir.clear();
+    cachedEntryRows.clear();
+    cachedFittingOrder.clear();
+    cachedOtherOrder.clear();
+}
+
+void PackBook::ensureRowsCache() const {
+    const QVector<PackCatalog::Entry>& entries = catalog.entries();
+    if (cachedEntryCount == entries.size() && cachedGameDir == gameDir)
+        return;
+
+    cachedEntryRows.clear();
+    cachedEntryRows.reserve(entries.size());
+    for (const PackCatalog::Entry& entry : entries)
+        cachedEntryRows << rowFor(entry);
+
+    cachedFittingOrder.resize(0);
+    cachedOtherOrder.resize(0);
+    for (int i = 0; i < cachedEntryRows.size(); ++i)
+        (cachedEntryRows[i].warn ? cachedOtherOrder : cachedFittingOrder) << i;
+
+    QCollator order;
+    order.setCaseSensitivity(Qt::CaseInsensitive);
+    order.setNumericMode(true);
+    auto less = [&](int left, int right) {
+        const PackRow& a = cachedEntryRows[left];
+        const PackRow& b = cachedEntryRows[right];
+        if (a.installedName.isEmpty() != b.installedName.isEmpty())
+            return b.installedName.isEmpty();
+        const int names = order.compare(PackText::plain(a.text), PackText::plain(b.text));
+        return names ? names < 0 : a.pack.info.path < b.pack.info.path;
+    };
+    std::sort(cachedFittingOrder.begin(), cachedFittingOrder.end(), less);
+    std::sort(cachedOtherOrder.begin(), cachedOtherOrder.end(), less);
+    cachedEntryCount = entries.size();
+    cachedGameDir = gameDir;
+}
+
 QVector<PackRow> PackBook::rows(const QString& search) const {
     const QString folder = PackPlaces::gameFolder(gameDir);
     const QVector<PackCatalog::Entry>& entries = catalog.entries();
+    ensureRowsCache();
     QVector<PackRow> rows, fitting, others;
     auto header = [](const QString& text) {
         PackRow row;
@@ -142,26 +183,19 @@ QVector<PackRow> PackBook::rows(const QString& search) const {
     }
 
     const QString wanted = search.trimmed();
-    for (int i = 0; i < entries.size(); ++i) {
-        if (taken[i])
-            continue;
-        const PackRow row = rowFor(entries[i]);
-        if (!wanted.isEmpty() && !PackText::plain(row.text).contains(wanted, Qt::CaseInsensitive)
-                && !row.description.contains(wanted, Qt::CaseInsensitive))
-            continue;
-        (row.warn ? others : fitting) << row;
-    }
-    QCollator order;
-    order.setCaseSensitivity(Qt::CaseInsensitive);
-    order.setNumericMode(true);
-    for (QVector<PackRow>* group : {&fitting, &others}) {
-        std::sort(group->begin(), group->end(), [&](const PackRow& a, const PackRow& b) {
-            if (a.installedName.isEmpty() != b.installedName.isEmpty())
-                return b.installedName.isEmpty();
-            const int names = order.compare(PackText::plain(a.text), PackText::plain(b.text));
-            return names ? names < 0 : a.pack.info.path < b.pack.info.path;
-        });
-    }
+    auto addMatching = [&](const QVector<int>& order, QVector<PackRow>& destination) {
+        for (const int i : order) {
+            if (taken[i])
+                continue;
+            const PackRow& row = cachedEntryRows[i];
+            if (!wanted.isEmpty() && !PackText::plain(row.text).contains(wanted, Qt::CaseInsensitive)
+                    && !row.description.contains(wanted, Qt::CaseInsensitive))
+                continue;
+            destination << row;
+        }
+    };
+    addMatching(cachedFittingOrder, fitting);
+    addMatching(cachedOtherOrder, others);
     if (!fitting.isEmpty())
         rows << header(QStringLiteral("For ") + PackVersion::current().name) << fitting;
     if (!others.isEmpty())
@@ -190,6 +224,7 @@ void PackBook::addInstalled(const PackInfo& pack, const QString& name) {
     added.place = QStringLiteral("ATW Client");
     added.rank = -1;
     catalog.add(added);
+    invalidateRows();
 }
 
 void PackBook::use(PackSelection::Choice& choice, const QString& name, bool compatible) {
