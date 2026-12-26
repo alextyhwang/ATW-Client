@@ -243,3 +243,22 @@ def forest(t, look, trunk, leaves, ground, under='dirt', strands=None, flowers=(
         s.put(up & (pick >= low) & (pick < low + share * (1 + patch)), name)
         low += share * 2
     return s
+
+
+def inside(t, name, start, gate, seed=5, free=1.9):
+    """A take through a place that scripts/scenes built (built/NAME.vox), stamped once more somewhere else: the way begins at the place's cell START
+    (x, y, z), and a passage leads in and out. So the flight shows the place of the menu's picture from within, and the picture itself stays as it is."""
+    import gzip, os, struct
+    from pathlib import Path
+    with gzip.open(Path(os.environ['SCENES_LAB']) / f'built/{name}.vox') as f:
+        names = [f.read(struct.unpack('>H', f.read(2))[0]).decode() for _ in range(struct.unpack('>i', f.read(4))[0])]
+        x, y, z = struct.unpack('>3i', f.read(12))
+        old = np.frombuffer(f.read(), np.uint8).reshape(y, z, x)
+    corner = -np.array(start)
+    far_x = max(x - start[0], int(t.last[0]) + LONG + 6)
+    low = min(-start[1], -14)
+    s = Room((min(-start[0], -BACK - 4), low, min(-start[2], -20)), (far_x + max(start[0], BACK + 4), max(y - start[1], 24) - low, max(z - start[2], int(t.last[2]) + 22) + max(start[2], 20)), seed)
+    s.names = list(names)
+    i, j, k = corner - s.corner
+    s.a[j:j + y, k:k + z, i:i + x] = old
+    return join(s, t, gate, free)
