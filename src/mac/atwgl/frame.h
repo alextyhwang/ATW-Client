@@ -51,7 +51,8 @@ struct Look {    // everything a pipeline is made of
     uint8_t mask,blend,color,colors;
     uint32_t whole;    // attributes that are whole numbers
 };
-struct Depth { uint16_t func,stencil,fail,zfail,pass; uint8_t test,write,on,read,written; };
+/** `two`: the back of a face is held against `stencilBack` and `readBack`. */
+struct Depth { uint16_t func,stencil,fail,zfail,pass,stencilBack; uint8_t test,write,on,read,written,two,readBack; };
 
 struct Draw {
     __unsafe_unretained id<MTLRenderPipelineState> pipeline; __unsafe_unretained id<MTLDepthStencilState> depth;
@@ -61,7 +62,7 @@ struct Draw {
     __unsafe_unretained id<MTLBuffer> index; uint32_t indexAt;
     uint8_t textures,buffers,kind,cull; // kind: 0 triangles, 1 strip, 2 lines, 3 line strip, 4 quads, 5 fan, 6 numbered triangles, 7 numbered strip, 8 as many as `index` says
     uint32_t first,count,instances,ranges,rangeCount;
-    int view[4],scissor[4]; float bias,slope; uint8_t reference;
+    int view[4],scissor[4]; float bias,slope; uint8_t reference,referenceBack;
     /** Fills its target with its first picture, corner on corner, and changes no color: a copy. */
     bool copies;
     /** Which recipe its pipeline comes from, and the texture it reads only at its own pixel, or -1. */
