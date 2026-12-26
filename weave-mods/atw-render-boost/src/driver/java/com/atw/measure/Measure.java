@@ -94,9 +94,9 @@ public final class Measure implements Runnable {
         Factors.tick();
         Events.tick();
         if (mixing) mix(game);
-        if (picture != null || Frames.busy() || Flip.busy() || Factors.busy() || Events.busy()) return;
+        if (picture != null || Frames.busy() || Flip.busy() || Factors.busy() || Events.busy() || ListClock.busy()) return;
         if (wait > 0) { wait--; return; }
-        while (!steps.isEmpty() && wait == 0 && picture == null && !Frames.busy() && !Flip.busy() && !Factors.busy() && !Events.busy()) {
+        while (!steps.isEmpty() && wait == 0 && picture == null && !Frames.busy() && !Flip.busy() && !Factors.busy() && !Events.busy() && !ListClock.busy()) {
             String step = steps.poll().trim();
             if (step.isEmpty()) continue;
             String[] words = step.split(" ");
@@ -153,6 +153,8 @@ public final class Measure implements Runnable {
             case "events": Events.begin(w[1], Double.parseDouble(w[2])); break;
             // factors NAME SECONDS CLASS.FIELD ...: many switches at random at once, see Factors.
             case "factors": Factors.begin(w[1], Double.parseDouble(w[2]), w, 3); break;
+            // listclock NAME SECONDS: where the player list's time goes, see ListClock.
+            case "listclock": ListClock.begin(w[1], Double.parseDouble(w[2])); break;
             // samelist NAME: the player list with ListIcons off and on, pixel by pixel and in time, after the next frame.
             case "samelist": Frames.window = () -> { try { Same.list(w[1]); } catch (Exception | LinkageError failed) { failed.printStackTrace(); say("ERROR samelist " + failed); } }; break;
             // samechat NAME: the chat both ways, after the next frame.
