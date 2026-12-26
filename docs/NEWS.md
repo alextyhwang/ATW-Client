@@ -9,7 +9,7 @@ The launcher shows the lines of a build once, right after it updated itself to i
 - [windows] More FPS around many players
 - [mac] More FPS in crowds on 26.3 and 26.4
 - The minimap is lighter on old versions
-- Flights: 1.20, 1.21.4, 1.21.6, 26.1
+- Flights: 1.20, 1.21.4, 1.21.6-10, 26.1
 
 ## v17
 
