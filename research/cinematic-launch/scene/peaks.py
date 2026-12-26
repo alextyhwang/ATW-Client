@@ -3,7 +3,7 @@ into the morning sun, and to the mountain of its menu picture. See takes.py for 
 import sys
 import numpy as np
 from sets import LIGHT, Look, cavern, join, teeth
-from takes import Film, Take, drips
+from takes import Film, Take, bent, drips
 from wild import Land, around, finish, hill
 
 LENS = 60
@@ -60,6 +60,16 @@ def GATE():
     return hill(LOOK, 118, grass='snow_block', under='stone', moss='snow_block', plants=[('snow[layers=2]', .3)], deep=18, trees=trees, bushes=('spruce_leaves', 'spruce_leaves', 'snow_block'), cover=.8, face=.8, front=.10)
 
 
+def BARE():
+    """The same passage for a cave: no snow and no trees around it. Inside it is the same block for block."""
+    s = GATE()
+    dy, dz, _ = bent(s)
+    around_ = np.sqrt(dy ** 2 + dz ** 2) > 4.8
+    s.a[around_ & s.is_('spruce_', 'snow[')] = 0
+    s.put(around_ & s.is_('snow_block'), 'dripstone_block')
+    return s
+
+
 def depths(t):
     """Deepslate below, stone above, ore in both, and water that mirrors them."""
     def stone(s, where, band):
@@ -92,7 +102,7 @@ def depths(t):
             s.one(x, y - k, z, f'cave_vines{"[age=20," if k == n - 1 else "_plant["}berries=true]')
     s.put(up & (far > 3) & (pick > .994), 'lantern[hanging=false,waterlogged=false]')
     s.put(s.is_('air') & (far < 18) & (far > 3) & (s.r.random(s.n) < .005), LIGHT % 13)
-    return join(s, t, GATE())
+    return join(s, t, BARE())
 
 
 def build(name, t):

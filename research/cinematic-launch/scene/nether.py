@@ -28,7 +28,7 @@ def dress(s, clear, much):
     s.put(up & (pick > .12) & (pick < .45), 'crimson_roots')
     s.put(up & clear & (pick > .94), 'crimson_fungus')
     s.put(down & clear & (pick < .06), 'lantern[hanging=true,waterlogged=false]')
-    s.put(np.roll(down, 1, 0) & (pick > .93), 'shroomlight')
+    s.put(np.roll(down, 1, 0) & (pick > .90), 'shroomlight')
     for y, z, x in np.argwhere(down & clear & (pick > .84)):
         n = int(s.r.integers(1, 4))
         for k in range(n):
@@ -36,12 +36,14 @@ def dress(s, clear, much):
                 s.one(x, y - k, z, 'weeping_vines[age=20]' if k == n - 1 else 'weeping_vines_plant')
 
 
-LOOK = Look(rock, 'crimson_nylium', dress, (), glow=13, many=.05)
+LOOK = Look(rock, 'crimson_nylium', dress, (), glow=15, many=.13)
 
 
 def GATE():
-    return hill(LOOK, 116, grass='crimson_nylium', under='netherrack', moss='nether_wart_block', plants=[('crimson_roots', .35), ('crimson_fungus', .06)], deep=16, bushes=('nether_wart_block', 'nether_wart_block', 'shroomlight'),
+    s = hill(LOOK, 116, grass='crimson_nylium', under='netherrack', moss='nether_wart_block', plants=[('crimson_roots', .35), ('crimson_fungus', .06)], deep=16, bushes=('nether_wart_block',),
                 cover=.7, face=.75, hang=17, front=.10, strands=('weeping_vines_plant', 'weeping_vines[age=20]'))
+    s.put(s.is_('nether_wart_block') & (s.r.random(s.n) < .012), 'shroomlight')
+    return s
 
 
 def build(name, t):
@@ -49,7 +51,7 @@ def build(name, t):
 
 
 FILM = Film('1.16', -4, LENS, [
-    Take('a', (152, 54, -184), 13, [(32, -2, 5), (45, -5, 8), (58, -4, 7)], last=(80, 2, 3), looks=[(.25, 8, -6), (.55, -20, -7), (.8, -6, -3)]),
+    Take('a', (152, 54, -184), 13, [(32, -3, 5), (45, -9, 8), (58, -7, 7)], last=(80, 0, 3), looks=[(.25, 8, -6), (.55, -20, -7), (.8, -6, -3)]),
     Take('b', (142, 58, -134), 13, [(32, -2, 4), (45, -4, 7), (58, -4, 5)], last=(80, 0, -2), looks=[(.25, 12, -6), (.55, -18, -8), (.8, -6, -4)]),
     Take('e', (187, 51, -133), 11, [], final=(236 - 187, -1, -128 + 133, -98, -3, 74)),
 ], build)

@@ -91,7 +91,7 @@ def geode(t):
 
     s = cavern(t, LOOK, floor, bed='calcite', rim='calcite', seed=172, wide=22, high=17)
     solid = ('amethyst_block', 'calcite', 'smooth_basalt', 'moss_block')
-    crystal = lambda k, d, r: 'pearlescent_froglight[axis=y]' if d < (r * .4) ** 2 and k > 2 else 'purple_stained_glass' if d > (r - .9) ** 2 and (k * 7 + int(d)) % 5 < 2 else 'amethyst_block'
+    crystal = lambda k, d, r: 'pearlescent_froglight[axis=y]' if r > 1.5 and d < (r * .4) ** 2 and k > 2 else 'purple_stained_glass' if d > (r - .9) ** 2 and (k * 7 + int(d)) % 5 < 2 else 'amethyst_block'
     teeth(s, t, solid, crystal, many=16, long=(8, 17), thick=(.13, .19), up=True)
     teeth(s, t, solid, crystal, many=20, long=(6, 14), thick=(.13, .19))
     far, _ = s.away(t)
