@@ -105,6 +105,8 @@ def hill(look, seed=264, grass='grass_block', under='dirt', plants=(), deep=14, 
     s.put((np.abs(dz) < 1.6) & (np.abs(dy) < 1.4) & (s.a > 0) & ~s.is_('light['), 'air')
     if trees:
         trees(s, up)
+    # Some light on the rock around the opening one flies toward, which mostly lies in its own shadow.
+    s.put((s.a == 0) & (np.abs(s.X + BACK + 1.5) < 1) & (np.sqrt(dz ** 2 + dy ** 2) > 3) & (np.sqrt(dz ** 2 + dy ** 2) < 8) & (s.r.random(s.n) < .05), 'light[level=11,waterlogged=false]')
     return s
 
 

@@ -62,14 +62,14 @@ def build(name, t):
     land = Land('camp')
     s = around(t)
     if name == 'b':
-        glade(s, t, land, -972, 1941, 12, 9)
+        glade(s, t, land, -972, 1950, 13, 10)
     return finish(s, t, hill(LOOK, 263, plants=PLANTS, deep=18, trees=trees, bushes=('orange_poplar_leaves', 'red_poplar_leaves', 'yellow_poplar_leaves'), moss='rooted_dirt'), land)
 
 
 AT = (-1064, 86, 1984)
 FILM = Film('26.3', 2, LENS, [
     Take('a', (-1100, 68, 1911), 14, [(31, .5, 9.3), (44, .8, 18.7), (58, 1.2, 26.1), (70, 1.8, 30.8)], last=(88, 2, 28), looks=[(.25, 4, 1), (.55, -8, 0), (.8, -14, 1)]),
-    Take('b', (-1024, 68, 1924), 13, [(31, .4, 4), (43, .6, 6.5), (55, .6, 7.5)], last=(82, 1, 6), looks=[(.25, 12, 3), (.52, 26, 3), (.8, 4, 1)]),
+    Take('b', (-1024, 68, 1924), 13, [(31, .4, 4.5), (44, .7, 10.5), (58, 1, 16.5), (69, 1.6, 20.5)], last=(86, 2, 18), looks=[(.25, 6, 3), (.5, 14, 4), (.8, -6, 1)]),
     Take('e', AT, 11, [(31, 1, 3)], final=(-1012 - AT[0], 87.5 - AT[1], 2000 - AT[2], -58, 7, LENS)),
 ], build)
 

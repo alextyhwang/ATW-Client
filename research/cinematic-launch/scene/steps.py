@@ -33,7 +33,7 @@ for n,t in p['takes'].items():
                 for h in range(0,y,40): b.append(f"fillbiome {s[1]+i} {s[2]+h} {s[3]} {s[1]+min(i+60,x)-1} {s[2]+min(h+40,y)-1} {s[3]+z-1} minecraft:{t['biome']}")
     for x,y,z,kind,yaw,extra in t.get('mobs',[]):
         o=t.get('origin',[0,0,0]); b.append(f"execute positioned {o[0]+x} {o[1]+y} {o[2]+z} run summon {kind} ~ ~ ~ {{NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,Rotation:[{yaw}f,0f],Tags:[\"{n}{F.name}\"]{','+extra if extra else ''}}}")
-    b+=t.get('more',[])+['wait 2','kill @e[type=item]']
+    b+=[('execute in minecraft:overworld run ' if m.startswith('place ') else '')+m for m in t.get('more',[])]+['wait 2','kill @e[type=item]']
     (F/f'base-{n}.txt').write_text('\n'.join(b)+'\n')
     def film(way,size_,out,rate,stills): return '\n'.join([f"tp @a {' '.join(map(str,t['at']))}",f"time set {t.get('time',p['time'])}",t.get('pack',p['pack']),'wait 2',f'size {size_}',f"place {(F/way).read_text().splitlines()[0]}",'wait 1','settle 15',f'frames {90 if stills==1 else 30}',*t.get('begin',[]),f'film LAB/{rel}/{way} LAB/{rel}/{out} {rate} {stills} {Q}',*t.get('end',[])])+'\n'
     (F/f'look-{n}.txt').write_text(film(f'{n}-look.txt','960 540',f'{n}-look.mkv',2,12))
