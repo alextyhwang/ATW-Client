@@ -95,7 +95,7 @@ def start(package, out, a, before):
     values = {'ALSOFT_DRIVERS': 'null', 'ATW_LAUNCH_SHOW': '0', **dict(pair.split('=', 1) for pair in before['env'])}
     if MAC:
         os.environ.update(values)
-        return mac.desktop(package, out)
+        return mac.desktop(package, out, a.game)
     program = [str(package / ('atw-launch.exe' if WINDOWS else 'atw-launch')), '--offline', '--game-version', a.game]
     if DESKTOP and not a.visible:
         script = out / 'game.cmd'
@@ -190,7 +190,7 @@ def main():
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ask.add_argument('package', type=Path); ask.add_argument('--a'); ask.add_argument('--b'); ask.add_argument('--rounds', type=int, help='8 when A and B take turns within one start, else 1'); ask.add_argument('--turns', default='ABBAABBA')
     ask.add_argument('--mods', nargs='*', default=[], help='jars for every variant'); ask.add_argument('--steps', default='', help='steps for every variant')
-    ask.add_argument('--profile', action='store_true'); ask.add_argument('--allocations', action='store_true'); ask.add_argument('--chip', action='store_true', help='where the graphics chip spends a frame'); ask.add_argument('--ticks', action='store_true', help='four rounds more in which only ticks are looked at, every look with its time'); ask.add_argument('--late', type=int, metavar='MS', help='what frames longer than this were: us, Java or the computer'); ask.add_argument('--game', default='1.8.9', help='a newer version that is installed in the package'); ask.add_argument('--world', type=Path, help='a saved world for the newer versions'); ask.add_argument('--picture', action='store_true'); ask.add_argument('--visible', action='store_true', help='on the screen, with frames shown')
+    ask.add_argument('--profile', action='store_true'); ask.add_argument('--allocations', action='store_true'); ask.add_argument('--chip', action='store_true', help='where the graphics chip spends a frame'); ask.add_argument('--ticks', action='store_true', help='four rounds more in which only ticks are looked at, every look with its time'); ask.add_argument('--late', type=int, metavar='MS', help='what frames longer than this were: us, Java or the computer'); ask.add_argument('--game', default='1.8.9', help='a newer version that is installed in the package'); ask.add_argument('--world', type=Path, help='a saved world for the newer versions'); ask.add_argument('--picture', action='store_true'); ask.add_argument('--still', metavar='"CLASS FIELD"', help='newer versions: five places where the world stands still, a picture with this switch on and one with it off'); ask.add_argument('--visible', action='store_true', help='on the screen, with frames shown')
     ask.add_argument('--size', default='1440x900' if MAC else '2560x1440'); ask.add_argument('--chunks', type=int, default=12); ask.add_argument('--port', type=int, default=lobby_server.PORT)
     ask.add_argument('--driver', type=Path, default=ROOT / 'weave-mods/atw-render-boost/build/libs/ATWMeasure-0.1.0.jar'); ask.add_argument('--out', type=Path)
     a = ask.parse_args()
@@ -220,6 +220,8 @@ def main():
     finally: server.terminate(); server.wait(); log.close()
     print((out / 'server.log').read_text().splitlines()[0])
     for name, found in results: show(name, found)
+    rates = [numbers(found['BENCH'])['fps'] for name, found in results if 'BENCH' in found]
+    if rates and all(29 < rate < 30.5 for rate in rates): sys.exit('INVALID: 30 frames a second in every round is the limit of a game nobody plays, not its speed.')
     names = [name for name, found in results if name[0] in 'AB' and 'BENCH' in found]
     played = [name for name, found in results if name[0] == 'R' and 'BENCH' in found]
     if len(played) > 1: lobby_rounds.typical(out, played)

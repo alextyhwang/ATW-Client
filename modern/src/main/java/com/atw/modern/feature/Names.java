@@ -12,7 +12,7 @@ public final class Names {
     private Names() {}
 
     public static boolean npc(String name) {
-        return NPC.matcher(name).matches();
+        return name.length() == 10 && NPC.matcher(name).matches();
     }
 
     /** 1 to 8 for a Bed Wars team colour, 0 for none. */

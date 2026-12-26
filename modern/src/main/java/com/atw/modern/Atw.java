@@ -38,6 +38,22 @@ public final class Atw {
         }
     }
 
+    public static final boolean MAC = System.getProperty("os.name", "").startsWith("Mac");
+
+    /** Whether work of a tick that nobody waits for comes in the frames after it. By itself only on the versions and systems it was measured on. */
+    public static final String AFTER_TICK =
+            //#if MC == 260401 || MC == 260300
+            String.valueOf(!MAC);
+            //#else
+            "false";
+            //#endif
+
+    /** At the beginning of a frame, before its ticks. */
+    public static void frame() {
+        Part.MINIMAP.run(minimap::frame);
+        guard("Random blocks", com.atw.modern.game.RandomBlocks::frame);
+    }
+
     public static void tick() {
         guard("Menus", Menus::tick);
         guard("Menu link", com.atw.modern.link.Bridge::tick);

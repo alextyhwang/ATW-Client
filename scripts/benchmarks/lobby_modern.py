@@ -45,6 +45,10 @@ def steps(out, a, rounds, extra, unseen=False):
     if a.profile: play += ['lobby record start', 'lobby round recorded', 'lobby end', f'lobby record {folder}/lobby.jfr']
     # Twice each: a picture shows the frame that was there when it was asked for.
     if a.picture: play += [f'lobby at {second}; snap lobby-{part}' for part, second in zip(('stand', 'turn', 'walk', 'fight', 'list'), (2, 5, 9.3, 14, 18))]
+    # The world stands still, and only the switch changes between the two pictures. The game's clock for a frame stops with it.
+    if a.still:
+        for part, second in zip(('stand', 'turn', 'walk', 'fight', 'list'), (2, 5, 9.3, 14, 18)):
+            play += [f'lobby at {second}; lobby hold on; pause only; wait 5', *(f'lobby set {a.still} {value}; wait 2; snap lobby-{part}-{name}; wait 3' for name, value in (('on', 'true'), ('off', 'false'), ('again', 'true'))), 'close; lobby hold off; wait 5']
     return [one.strip() for step in play for one in step.split('; ')] + ['wait 20', 'mark lobby done', 'quit']
 
 

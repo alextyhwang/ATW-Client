@@ -21,7 +21,7 @@ TOOLS = [
 ] + [(CENTRAL, f"org/ow2/asm/{n}/9.11.1/{n}-9.11.1.jar") for n in ("asm", "asm-tree", "asm-commons", "asm-util", "asm-analysis")] + [(CENTRAL, "org/eclipse/jdt/ecj/3.47.0/ecj-3.47.0.jar")]
 
 # Versions whose shaders we change: they need Iris and Sodium to compile.
-BESIDE = ("26.4.1", "1.21.11")
+BESIDE = ("26.4.1", "26.4", "26.3", "1.21.11")
 
 
 def get(url):

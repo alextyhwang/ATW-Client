@@ -53,7 +53,7 @@ public final class Driver implements Runnable {
     @Override
     public void run() {
         com.atw.measure.TickFrames.tick();
-        //#if MC >= 260400
+        //#if MC >= 260200
         Lobby.tick();
         //#endif
         if (traffic != 0 || effects != 0) activity();
@@ -93,6 +93,9 @@ public final class Driver implements Runnable {
                 return;
             }
         }
+        //#if MC >= 260200 || MC == 12111
+        Hands.hold();
+        //#endif
         while (!steps.isEmpty() && wait == 0 && settling == 0) {
             String step = steps.poll().trim();
             // A player clicks what is on screen; a busy computer may not have drawn it yet.
@@ -132,10 +135,21 @@ public final class Driver implements Runnable {
                 wait = 1;
                 break;
             case "bench": Bench.begin(with); wait = 1; break;
-            //#if MC >= 260400
+            //#if MC >= 260200
             case "lobby": if (!Lobby.step(with)) { steps.addFirst("lobby " + with); wait = 1; } break;
             //#endif
             case "crowd": crowd(Integer.parseInt(with)); break;
+            //#if MC >= 260200 || MC == 12111
+            case "hands": if (with.equals("stands")) Hands.stands(Mc.mc().level, me.getX(), me.getY(), me.getZ()); else Hands.fill(fakes); break;
+            case "camera": Mc.mc().options.setCameraType(net.minecraft.client.CameraType.values()[Integer.parseInt(with)]); break;
+            case "poses": Hands.poses = !with.equals("off"); break;
+            case "turned": Hands.turned(Mc.mc().level, me.getX(), me.getY(), me.getZ()); break;
+            case "setfield": Hands.set(with.split(" ")); break;
+            case "unseen":
+                Bench.unseen = with.equals("on");
+                Mc.mc().options.inactivityFpsLimit().set(net.minecraft.client.InactivityFpsLimit.MINIMIZED);
+                break;
+            //#endif
             case "fighters":
                 c.chams = c.minimap = true;
                 if (Mc.hudHidden()) throw new IllegalStateException("HUD hidden");
@@ -741,9 +755,11 @@ public final class Driver implements Runnable {
                 break;
             }
             //#if MC == 260401
+            case "sunsides": com.atw.modern.shaders.SunSides.wanted = with.equals("on"); break;
+            //#endif
+            //#if MC == 260401
             case "film": Film.begin(with); wait = 1; break;
             case "spots": com.atw.modern.shaders.Spot.wanted = with.equals("on"); break;
-            case "sunsides": com.atw.modern.shaders.SunSides.wanted = with.equals("on"); break;
             case "fullwords": com.atw.modern.shaders.FullSize.wanted = with.equals("on"); break;
             //#endif
             //#if MC >= 260300
@@ -758,7 +774,14 @@ public final class Driver implements Runnable {
             }
             //#endif
             //#if MC >= 11900
-            case "unlimit": Mc.mc().options.framerateLimit().set(260); Mc.mc().options.enableVsync().set(false); break;
+            case "unlimit":
+                Mc.mc().options.framerateLimit().set(260);
+                Mc.mc().options.enableVsync().set(false);
+                //#if MC >= 12102
+                // Else 30 frames a second after a minute without a key. Lunar's own file of options wins over options.txt, so it is said here.
+                Mc.mc().options.inactivityFpsLimit().set(net.minecraft.client.InactivityFpsLimit.MINIMIZED);
+                //#endif
+                break;
             //#else
             case "unlimit": Mc.mc().options.framerateLimit = 260; Mc.mc().options.enableVsync = false; break;
             //#endif
