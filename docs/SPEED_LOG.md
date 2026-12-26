@@ -111,6 +111,10 @@ The crowd's share, [the lobby](LOBBY.md), full screen, 2716×1698, v13, December
 | Boxes without a hole: not mixed, and only the three sides toward the eye | 681 to 707 | +4.2 %, +- 0.5. Same picture |
 | Names: faint letters only where something hides them, and each letter's square as tight as its picture. One round of six disturbed | 614 to 658, three quiet rounds at 736 on average | +3.4 %, +- 1.0. The first changes no pixel; the second 278 at edges of letters, where rounding tips the other way |
 | v14: one record for each person, the chip works out how they stand (`People`) | 796 to 811 | +1.2 %, +- 1.1. The thread spares more than that, but in the calm parts it waits for the chip in up to half of the frames |
+| v15: of a box with a hole only the sides that have one are mixed (`Direct.sides`) | 785 to 825 | +4.3 %, +- 2.3; slowest twentieth +4.6 %, +- 3.2. Same picture to the last pixel |
+
+What the crowd costs the chip in pixels, before that last step: a still scene, 90 players and 50 stands, 2560×1560, one kind of draw left out at a time (`ATW_GL_OMIT=1` with `ATW_GL_TIMES=1`), of 0.49 ms a frame: boxes with a hole 0.065, worn heads 0.019,
+letters 0.038 in view and 0.022 faint, things in hands 0.016, shapes behind walls 0.011. Boxes without a hole cost nothing that could be measured.
 
 ### One Metal pass
 
