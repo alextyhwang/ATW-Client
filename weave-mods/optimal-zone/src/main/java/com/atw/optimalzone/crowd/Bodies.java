@@ -78,7 +78,9 @@ public final class Bodies {
         Atlas.Slot slot;
         /** Closed: solid all round, so from outside its far sides are never seen. */
         boolean flash, solid, shine, closed;
-        boolean same(Piece p) { return turn == p.turn && pose == p.pose && texels == p.texels && color == p.color && shape == p.shape && slot == p.slot && flash == p.flash && solid == p.solid && shine == p.shine && closed == p.closed; }
+        /** Of its six sides those without a hole, and those with one. */
+        int solidSides, openSides = 63;
+        boolean same(Piece p) { return turn == p.turn && pose == p.pose && texels == p.texels && color == p.color && shape == p.shape && slot == p.slot && flash == p.flash && solid == p.solid && shine == p.shine && closed == p.closed && solidSides == p.solidSides && openSides == p.openSides; }
     }
 
     static final class Rig {
@@ -468,22 +470,26 @@ public final class Bodies {
     /** Whether the graphics chip knows what they consist of. Tells it when that is new. */
     private static boolean settled(Rig rig) {
         if (people.known(rig.still)) return people.fits();
-        int solid = 0, shine = 0, shape = 0, all = rig.pieces.length;
-        for (Piece p : rig.pieces) if (p.shine) shine++; else if (p.closed) solid++;
+        int shape = 0;
+        int[] many = new int[5];
+        for (Piece p : rig.pieces) many[kind(p)]++;
         if (rig.real) for (int i = 0; i < 6; i++) {
             Shape[] shapes = shapes(rig.bones[6 + i]);
             if (shapes == null) return false;
             shape += shapes.length;
         }
-        if (!people.write(rig.still, solid, all - solid - shine, shine, shape)) { full = true; return false; }
+        if (!people.write(rig.still, many[0], many[1], many[2], many[3], many[4], shape)) { full = true; return false; }
         rig.shaped = rig.real;
         rig.limbs = 6;
         for (int part : rig.parts) rig.limbs = Math.max(rig.limbs, part + 1);
-        for (int go = 0; go < 3; go++) for (Piece p : rig.pieces) if (go == (p.shine ? 2 : p.closed ? 0 : 1))
-            people.box(p.shape, rig.moved[p.pose * 3], rig.moved[p.pose * 3 + 1], rig.moved[p.pose * 3 + 2], p.shine ? 0 : p.slot.place(), p.texels, p.color, rig.parts[p.pose], p.solid ? Boxes.SOLID : 0, p.flash, p.turn);
-        if (rig.real) for (int i = 0; i < 6; i++) for (Shape shape1 : shapes(rig.bones[6 + i])) people.box(shape1, 0, 0, 0, 0, 0, 0, i, 0, false, 0);
+        for (int go = 0; go < many.length; go++) for (Piece p : rig.pieces) if (go == kind(p))
+            people.box(p.shape, rig.moved[p.pose * 3], rig.moved[p.pose * 3 + 1], rig.moved[p.pose * 3 + 2], p.shine ? 0 : p.slot.place(), p.texels, p.color, rig.parts[p.pose], p.solid ? Boxes.SOLID : 0, p.flash, p.turn, p.solidSides, p.openSides);
+        if (rig.real) for (int i = 0; i < 6; i++) for (Shape shape1 : shapes(rig.bones[6 + i])) people.box(shape1, 0, 0, 0, 0, 0, 0, i, 0, false, 0, 0, 0);
         return people.fits();
     }
+
+    /** Their order in {@link People.Place}. */
+    private static int kind(Piece p) { return p.shine ? 4 : p.closed ? 0 : p.openSides == 0 ? 1 : p.solidSides != 0 ? 2 : 3; }
 
     /** Where they stand and how their parts are turned; {@link CrowdMetal} does the rest. */
     private static void person(Rig rig, Later l, float body, float partial, boolean shown, boolean whole) {
@@ -501,7 +507,7 @@ public final class Bodies {
         }
         float lift = LIFT - (rig.sneaks ? 0.2F : 0);
         people.person(rig.still, (float) l.x, (float) l.y + rig.scale * lift, (float) l.z, rig.scale, body, (float) l.y + rig.scale * LIFT, Boxes.state(l.block, l.sky, hurt ? 1 : 0, whole ? 0 : Boxes.WHOLE),
-                who.ticksExisted & 0xFFFF | (int) (partial * 65535) << 16, fill, edge, ground, ground + rim(rig), whole, l.x * l.x + l.y * l.y + l.z * l.z <= 9 || !Direct.apart(), shown);
+                who.ticksExisted & 0xFFFF | (int) (partial * 65535) << 16, fill, edge, ground, ground + rim(rig), whole, l.x * l.x + l.y * l.y + l.z * l.z <= 9, Direct.apart(), Direct.sides, shown);
         for (int i = 0; i < rig.limbs; i++) {
             ModelRenderer p = rig.bones[i];
             people.part(p.rotationPointX * PIXEL + p.offsetX, p.rotationPointY * PIXEL + p.offsetY, p.rotationPointZ * PIXEL + p.offsetZ, p.rotateAngleX, p.rotateAngleY, p.rotateAngleZ);
@@ -1042,7 +1048,11 @@ public final class Bodies {
                 // A second layer nobody has painted.
                 if (cover != null && cover.empty(shape, part.textureWidth, part.textureHeight)) continue;
                 Piece piece = new Piece();
-                piece.closed = cover != null && color >>> 24 == 255 && cover.solid(shape, part.textureWidth, part.textureHeight);
+                if (cover != null) {
+                    if (color >>> 24 == 255) piece.solidSides = cover.solidSides(shape, part.textureWidth, part.textureHeight);
+                    piece.openSides = 63 & ~piece.solidSides & ~cover.emptySides(shape, part.textureWidth, part.textureHeight);
+                }
+                piece.closed = piece.solidSides == 63;
                 piece.pose = pose;
                 piece.turn = base > 5 || base < 2 ? 0 : 1 + (base & 1);
                 piece.shape = shape;

@@ -20,7 +20,7 @@ import org.lwjgl.opengl.GLContext;
  */
 public final class Direct {
     /** Can change at any time, for comparisons. */
-    public static boolean on = RenderOptions.CROWD_DIRECT, solid = true, people = RenderOptions.CROWD_PEOPLE;
+    public static boolean on = RenderOptions.CROWD_DIRECT, solid = true, sides = true, people = RenderOptions.CROWD_PEOPLE;
     private static final Handed HAND = new Handed();
     private static int[] recipes, group;
     /** What people consist of, as long as nothing changes. */
@@ -136,8 +136,9 @@ public final class Direct {
         int look = HAND.parameters(CrowdMetal.body(Bodies.flash, 0, 0, 0, GlBoxes.size()));
         if (closed.count() > 0) HAND.draw(recipes[CrowdMetal.CLOSED], Handed.QUADS, 12, 0, closed.count()).records(0, HAND.put(closed.bytes())).with(look).texture(0, picture).texture(1, light);
         if (all.solid.count() > 0) person(CrowdMetal.P_CLOSED, Handed.QUADS, 12, all.solid, list(all.solid)).with(look).texture(0, picture).texture(1, light);
+        if (all.sides.count() > 0) person(CrowdMetal.P_SIDES, Handed.QUADS, Shape.CORNERS, all.sides, list(all.sides)).with(look).texture(0, picture).texture(1, light);
         if (bodies.count() > 0) boxes(CrowdMetal.BODY, bodies, HAND.put(bodies.bytes())).with(look).texture(0, picture).texture(1, light);
-        if (all.open.count() > 0) person(CrowdMetal.P_BODY, Handed.QUADS, Shape.CORNERS, all.open, list(all.open)).with(look).texture(0, picture).texture(1, light);
+        if (all.open.count() > 0) person(CrowdMetal.P_BODY, Handed.QUADS, Shape.CORNERS, all.open, list(all.open)).with(HAND.parameters(CrowdMetal.people(Bodies.flash, apart() && sides, GlBoxes.size()))).texture(0, picture).texture(1, light);
         if (shines.count() + all.shines.count() > 0) {
             int at = shines.count() > 0 ? HAND.put(shines.bytes()) : 0, list = all.shines.count() > 0 ? list(all.shines) : 0, shine = Game.texture(Game.SHINE);
             for (int i = 0; i < 2; i++) {

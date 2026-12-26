@@ -9,9 +9,11 @@ import static org.junit.jupiter.api.Assertions.*;
 class PeopleTest {
     private static final Shape SHAPE = new Shape(1, 2, 3, 4, 6, 8, false, 5, 7, 3, 4, 5);
 
-    private static void write(People people, People.Place place, int solid, int open, int shines, int shape) {
-        assertTrue(people.write(place, solid, open, shines, shape));
-        for (int i = 0; i < solid + open + shines + shape; i++) people.box(SHAPE, 0, 0, 0, i, 0, 0, i % 6, 0, false, 0);
+    private static void write(People people, People.Place place, int solid, int holes, int shines, int shape) { write(people, place, solid, 0, 0, holes, shines, shape); }
+
+    private static void write(People people, People.Place place, int solid, int plain, int both, int holes, int shines, int shape) {
+        assertTrue(people.write(place, solid, plain, both, holes, shines, shape));
+        for (int i = 0; i < solid + plain + both + holes + shines + shape; i++) people.box(SHAPE, 0, 0, 0, i, 0, 0, i % 6, 0, false, 0, 1, 2);
     }
 
     private static int[] list(People.Pairs pairs) { int[] all = new int[pairs.count()]; pairs.write(IntBuffer.wrap(all)); return all; }
@@ -23,15 +25,33 @@ class PeopleTest {
         write(people, a, 2, 1, 0, 1);
         write(people, b, 1, 1, 1, 0);
         people.begin();
-        people.person(a, 1, 2, 3, 1, 0, 2, 0, 0, 0, 0, 0, 0, true, false, true);
-        people.person(b, 1, 2, 3, 1, 0, 2, 0, 0, 0, 0, 0, 0, true, true, false);
-        people.person(a, 1, 2, 3, 1, 0, 2, 0, 0, 0, 0, 0, 0, false, false, true);
+        people.person(a, 1, 2, 3, 1, 0, 2, 0, 0, 0, 0, 0, 0, true, false, true, true, true);
+        people.person(b, 1, 2, 3, 1, 0, 2, 0, 0, 0, 0, 0, 0, true, true, true, true, false);
+        people.person(a, 1, 2, 3, 1, 0, 2, 0, 0, 0, 0, 0, 0, false, false, true, true, true);
         assertArrayEquals(new int[]{0, 1}, list(people.solid));
         // Who is near is drawn from all sides.
-        assertArrayEquals(new int[]{2, 4 | 1 << 16, 5 | 1 << 16}, list(people.open));
+        assertArrayEquals(new int[]{4 | 1 << 16}, list(people.sides));
+        assertArrayEquals(new int[]{2, 5 | 1 << 16}, list(people.open));
         assertArrayEquals(new int[]{6 | 1 << 16}, list(people.shines));
         assertArrayEquals(new int[]{3, 3 | 2 << 16}, list(people.shape));
         assertEquals(3, people.count());
+    }
+
+    @Test
+    void aBoxWithBothKindsOfSidesIsInBothLists() {
+        People people = new People();
+        People.Place a = new People.Place();
+        write(people, a, 1, 1, 2, 1, 0, 0);
+        people.begin();
+        people.person(a, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, true, false, true, true, false);
+        assertArrayEquals(new int[]{0}, list(people.solid));
+        assertArrayEquals(new int[]{1, 2, 3}, list(people.sides));
+        assertArrayEquals(new int[]{2, 3, 4}, list(people.open));
+        // Nobody tells sides apart: every box once, whole.
+        people.begin();
+        people.person(a, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, true, false, false, false, false);
+        assertEquals(0, people.solid.count() + people.sides.count());
+        assertArrayEquals(new int[]{0, 1, 2, 3, 4}, list(people.open));
     }
 
     @Test
@@ -63,7 +83,7 @@ class PeopleTest {
         People people = new People();
         People.Place a = new People.Place();
         write(people, a, 60_000, 0, 0, 0);
-        assertFalse(people.write(new People.Place(), 6_000, 0, 0, 0));
+        assertFalse(people.write(new People.Place(), 6_000, 0, 0, 0, 0, 0));
         assertTrue(people.known(a));
         assertTrue(people.size() >= 60_000 * People.STILL);
     }
