@@ -6,7 +6,7 @@ goes softly over into the first one, which stands at the same place there: the p
 
 Out come VERSION-1440.film (H.265, packed by pack.py: rooms with 60 pictures a second, each the mean of three of four, which is a natural blur; the ending with
 240 in three layers), VERSION.json, the launcher's picture at each of STARTS (seconds; the first in the first room, the others for faster starts), and beside
-the folder menu-VERSION.jpg, the menu's picture. All takes at once need about ten cores for a few minutes; --only NAME makes one part again."""
+the folder menu-VERSION.jpg, the menu's picture. All parts at once need about ten cores for five minutes; --only and --join split the work."""
 import argparse, json, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -20,7 +20,8 @@ p.add_argument('--starts', required=True)
 p.add_argument('--lut')
 p.add_argument('--night', action='store_true', help="the menu's picture gets darker in the middle, as night.py makes it")
 p.add_argument('--quality', type=int, default=28)
-p.add_argument('--only')
+p.add_argument('--only', help='make only the part with this number (0 is the first) and stop: also on another computer that has ffmpeg, with only that take and the first one')
+p.add_argument('--join', action='store_true', help='the parts are there already: make the film of them')
 o = p.parse_args()
 F, OUT = o.folder.resolve(), o.folder.resolve() / 'film'
 OUT.mkdir(exist_ok=True)
@@ -40,6 +41,13 @@ def run(command):
     r = subprocess.run(command, capture_output=True, text=True, cwd=F)
     if r.returncode or r.stderr.strip():
         sys.exit(f'{r.stderr[-1500:]}\n{command[-1]} failed')
+
+
+def stills(i):
+    """Which pictures of a part are needed by themselves: where the film can begin, and the ending's last."""
+    last = i == len(parts) - 1
+    n = [round((s - begin[i]) * (RATE if last else 60)) for s in starts if begin[i] <= s < begin[i] + parts[i][2] / RATE]
+    return sorted({*n, *([parts[i][2] - 1] if last else [0] if not n else [])})
 
 
 def one(i):
@@ -80,37 +88,37 @@ def one(i):
         n = count / RATE
         graph += [f'[{2 if i else 1}:v]format=rgba,fade=in:st={n - 3.4}:d=3.2:alpha=1[n]', f"[w][n]overlay=format=gbrp:shortest=1:enable='gte(t,{n - 3.4})'[x]"]
         see = '[x]'
-    graph.append(see + ('' if last else f"select='eq(mod(n\\,4)\\,2)',setpts=N/60/TB,") + 'split=2[y][z];[y]scale=in_color_matrix=bt601:out_color_matrix=bt709[out]')
+    graph.append(see + ('' if last else f"select='eq(mod(n\\,4)\\,2)',setpts=N/60/TB,") + f"split=2[y][z];[y]scale=in_color_matrix=bt601:out_color_matrix=bt709[out];[z]select='{'+'.join(f'eq(n,{n})' for n in stills(i))}',format=rgb24[pics]")
     shape = 'temporal-layers=3:bframes=3:b-adapt=0:keyint=9000:min-keyint=1:scenecut=0' if last else 'keyint=900:bframes=6'
     run(['ffmpeg', '-v', 'error', '-y', *inputs, '-filter_complex_threads', '4', '-filter_complex', ';'.join(graph),
          '-map', '[out]', '-an', '-r', str(rate), '-c:v', 'libx265', '-preset', 'slow', '-crf', str(o.quality), '-x265-params', f'{X265}:{shape}', '-forced-idr', '1',
          '-force_key_frames', ','.join(f'{k:.6f}' for k in keys), *COLOR, '-f', 'hevc', str(F / f'part{i}.hevc'),
-         # The same pictures without loss of colour, for the launcher's and the menu's.
-         '-map', '[z]', '-an', '-r', str(rate), '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '4', '-pix_fmt', 'yuv444p', '-g', '30', str(F / f'part{i}.mkv')])
+         # Single pictures, for the launcher and the menu.
+         '-map', '[pics]', '-an', '-fps_mode', 'passthrough', '-f', 'image2', str(F / f'part{i}-%d.png')])
     return i
 
 
-def picture(i, second, to, quality, sampling):
-    rate = RATE if i == len(parts) - 1 else 60
-    n = min(round(second * rate), parts[i][2] // (RATE // rate) - 1)
-    run(['ffmpeg', '-v', 'error', '-y', '-i', str(F / f'part{i}.mkv'), '-vf', f'select=eq(n\\,{n})', '-frames:v', '1', str(to) + '.png'])
-    run(['magick', str(to) + '.png', '-quality', str(quality), '-sampling-factor', sampling, str(to)])
-    Path(str(to) + '.png').unlink()
+def picture(png, to, quality, sampling):
+    run(['magick', str(png), '-quality', str(quality), '-sampling-factor', sampling, str(to)])
 
 
 t0 = time.time()
 with ThreadPoolExecutor(3) as pool:
-    for i in pool.map(one, [i for i in range(len(parts)) if not o.only or str(i) == o.only]):
+    for i in pool.map(one, [] if o.join else [i for i in range(len(parts)) if not o.only or str(i) == o.only]):
         print(f'part {i}: {(F / f"part{i}.hevc").stat().st_size / 1e6:.1f} MB after {time.time() - t0:.0f} s', flush=True)
+if o.only:
+    sys.exit()
 for old in OUT.glob(f'{o.version}*'):
     old.unlink()
 check = round(starts[0] * 60) * 4 + 104
 subprocess.run([sys.executable, str(HERE / 'pack.py'), str(OUT / f'{o.version}-1440.film'), str(check),
                 *[f"{F / f'part{i}.hevc'}@{round(begin[i] * RATE)}:{1 if i == len(parts) - 1 else 4}" for i in range(len(parts))]], check=True)
-jobs = [(max(i for i, b in enumerate(begin) if b <= s + 1e-6), s) for s in starts]
-with ThreadPoolExecutor(4) as pool:
-    list(pool.map(lambda j: picture(j[0], j[1] - begin[j[0]], OUT / (f'{o.version}.jpg' if j[1] == starts[0] else f'{o.version}-{j[1]:g}.jpg'), 82, '4:2:0'), jobs))
-picture(len(parts) - 1, 1e9, F / f'menu-{o.version}.jpg', 92, '4:4:4')
+last = len(parts) - 1
+for s in starts:
+    i = max(i for i, b in enumerate(begin) if b <= s + 1e-6)
+    n = stills(i).index(round((s - begin[i]) * (RATE if i == last else 60))) + 1
+    picture(F / f'part{i}-{n}.png', OUT / (f'{o.version}.jpg' if s == starts[0] else f'{o.version}-{s:g}.jpg'), 82, '4:2:0')
+picture(F / f'part{last}-{len(stills(last))}.png', F / f'menu-{o.version}.jpg', 92, '4:4:4')
 about = {'starts': starts, 'start': starts[0], 'rooms': begin[:-1], 'ending': begin[-1], 'end': round(END - .5 / RATE, 6)}
 (OUT / f'{o.version}.json').write_text(json.dumps(about) + '\n')
 print(json.dumps(about), f'{sum(f.stat().st_size for f in OUT.iterdir()) / 1e6:.1f} MB, {time.time() - t0:.0f} s')

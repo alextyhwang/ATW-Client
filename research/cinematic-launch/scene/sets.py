@@ -88,6 +88,21 @@ def into(t, look, cave, level, wide=13, seed=11, high=60, clear=3.6, water='wate
     return s
 
 
+def gateway(s, t, brick, trim, post, wall):
+    """An arch of bricks where a room ends, with lamps beside it, so that the last seconds before the passage are not plain dark rock."""
+    x0, (_, y, z) = t.last[0] - BACK - 1, t.place(t.into)
+    q = np.sqrt((s.Z - z) ** 2 + ((s.Y - y) * .95) ** 2)
+    for x, name, low, high in ((x0, brick, 3.6, 6.4), (x0 - 1, trim, 4.2, 5.4)):
+        s.put((np.abs(s.X - x) < .6) & (q > low) & (q < high) & (s.Y > y - 4), name)
+    for dx, dz in ((-2, -5), (-2, 5), (-6, -7), (-6, 7)):
+        for h in range(-12, 0):
+            if s.get(x0 + dx, y + h, z + dz).endswith(('air', '')) and not s.get(x0 + dx, y + h - 1, z + dz).endswith('air'):
+                for k, name in enumerate((wall, wall, post)):
+                    s.set(x0 + dx, y + h + k, z + dz, name)
+                break
+    s.put(s.is_('air') & (s.X > x0 - 16) & (s.X < x0) & (s.r.random(s.n) < .012), LIGHT % 12)
+
+
 def hall(t, look, brick, tile, trim, carved, slab, wall, lamp, post='lantern[hanging=false,waterlogged=false]', seed=7, roof=21, bright='sea_lantern', pool='water'):
     """A hall of a version's bricks, built into a cave, with a pool in the middle and a hole in the roof over it. The camera slides through its columns."""
     last = t.last[0]
@@ -163,6 +178,7 @@ def hall(t, look, brick, tile, trim, carved, slab, wall, lamp, post='lantern[han
             s.set(x, floor_y + 3, mid_z + dz, post)
     far, _ = s.away(t)
     look.dress(s, far > 2.6, 1)
+    gateway(s, t, brick, trim, post, wall)
     s.put(s.is_('air') & (far < 16) & (far > 3) & (s.r.random(s.n) < .002), LIGHT % 10)
     return s
 

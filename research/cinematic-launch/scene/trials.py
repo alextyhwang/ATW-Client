@@ -1,7 +1,7 @@
 """trials.py: the flight for 1.21, Tricky Trials: through a tall chamber of tuff and copper with its galleries, through an arena where the trial spawners
 burn, and into the great nave of its menu picture. See takes.py for what it understands."""
 import numpy as np
-from sets import LIGHT, Look, join, passage
+from sets import LIGHT, Look, gateway, join, passage
 from takes import BACK, LONG, Film, Room, Take, ease
 
 NAVE = (4000, 90, 4900)      # where hall.vox of scripts/scenes stands
@@ -40,6 +40,11 @@ def shell(t, wide, high, deep, seed):
     mid = 6
     box = (s.X >= x0) & (s.X <= x1) & (np.abs(s.Z - mid) <= wide) & (s.Y > -deep) & (s.Y < high)
     s.put(box, 'air')
+    # From the passages into the room the walls fall back.
+    for a, b in ((LONG - 1, x0 + 1), (x1 - 1, last - BACK + 1)):
+        far, _ = s.away(t)
+        open_ = 3.4 + 2.4 * (np.abs(s.X - (a if a < 40 else b)) / 6).clip(0, 1)
+        s.put((s.X >= a) & (s.X <= b) & (far < open_) & (s.Y > -2.4), 'air')
     return s, x0, x1, mid, box
 
 
@@ -99,6 +104,7 @@ def tower(t):
         s.put(b & (s.Y == y + 1) & (np.abs(s.X - x) > 1.6), 'waxed_copper_bars[east=false,west=false,north=true,south=true,waterlogged=false]')
     for x, y, w in ((x0 + 8, 13, 0), (x0 + 24, 10, 1), (x0 + 38, 14, 1)):
         lamp(s, x, y, mid + (4 if w else -4), bool(w), high - y)
+    gateway(s, t, 'waxed_cut_copper', BULB, 'lantern[hanging=false,waterlogged=false]', 'chiseled_tuff')
     s.put(s.is_('air') & box & (pick < .003), LIGHT % 9)
     return s
 
@@ -159,6 +165,7 @@ def arena(t):
             s.set(x, -deep + 2, zz, 'decorated_pot[facing=west,cracked=false,waterlogged=false]')
     lamp(s, round(cx) - 9, 9, mid - 3, False, 6)
     lamp(s, round(cx) + 9, 9, mid + 4, True, 6)
+    gateway(s, t, 'waxed_oxidized_cut_copper', 'waxed_oxidized_copper_bulb[lit=true,powered=false]', SOUL % 'false', 'chiseled_tuff')
     s.put(s.is_('air') & box & (pick < .003), LIGHT % 9)
     return s
 

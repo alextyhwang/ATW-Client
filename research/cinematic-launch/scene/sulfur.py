@@ -1,7 +1,7 @@
 """sulfur.py: the flight for 26.2, Chaos Cubed: along the pools and geysers of a sulfur cave, through a bath house of the new bricks where sulfur cubes
 are at home, and out into the sulfur cave of its menu picture. See takes.py for what it understands."""
 import numpy as np
-from sets import LIGHT, Look, along, beam, hall, hang, into, join, mouth, passage
+from sets import LIGHT, Look, along, beam, gateway, hall, hang, into, join, mouth, passage
 from takes import BACK, LONG, Film, Room, Take, drips, ease, spike
 
 CAVE, LEVEL = (4000, 90, 4300), 6       # where sulfur.vox of scripts/scenes stands
@@ -97,6 +97,7 @@ def pools(t):
         drips(s, 'sulfur_spike', ex, ey, ez, int(s.r.integers(2, 5)), -1)
         done.append((x, z_))
     dress(s, far > 2.8, .8)
+    gateway(s, t, 'sulfur_bricks', 'cinnabar_bricks', 'lantern[hanging=false,waterlogged=false]', 'cinnabar_brick_wall[up=true]')
     s.put(s.is_('air') & (far < 16) & (far > 3) & (s.r.random(s.n) < .006), LIGHT % 14)
     return s
 

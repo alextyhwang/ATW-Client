@@ -1,4 +1,4 @@
-"""autumn.py: the flight for 26.3, the dappled forest: along a river between poplars, past an abandoned camp, and out over the red and orange treetops
+"""autumn.py: the flight for 26.3, the dappled forest: along a river between poplars, past an abandoned camp on its bank, and out over the red and orange treetops
 to its menu picture. All in land the game made itself (saved as camp.land). See takes.py for what it understands."""
 import numpy as np
 from sets import Look
@@ -23,7 +23,7 @@ def dress(s, clear, much):
     air = s.is_('air')
     _, _, side = s.faces(air, wood)
     for name, where in side.items():
-        s.put(where & clear & (s.r.random(s.n) < .22 * much), f'shelf_mushroom[age={2},facing={name}]')
+        s.put(where & clear & (s.r.random(s.n) < .22 * much), f'shelf_mushroom[age=1,facing={name}]')
     up, down, _ = s.faces(s.is_('air'), solid)
     pick = s.r.random(s.n)
     s.put(up & (pick < .45), 'leaf_litter[facing=north,segment_amount=4]')
@@ -62,16 +62,14 @@ def build(name, t):
     land = Land('camp')
     s = around(t)
     if name == 'b':
-        glade(s, t, land, -1062, 1991, 9, 9)
-        glade(s, t, land, -1063, 1967, 8, 6)
-        glade(s, t, land, -1046, 1983, 9, 5)
-    return finish(s, t, hill(LOOK, 263, plants=PLANTS, deep=18, trees=trees), land)
+        glade(s, t, land, -972, 1941, 12, 9)
+    return finish(s, t, hill(LOOK, 263, plants=PLANTS, deep=18, trees=trees, bushes=('orange_poplar_leaves', 'red_poplar_leaves', 'yellow_poplar_leaves'), moss='rooted_dirt'), land)
 
 
 AT = (-1064, 86, 1984)
 FILM = Film('26.3', 2, LENS, [
-    Take('a', (-1100, 68, 1911), 13, [(32, .5, 11), (44, .8, 20), (56, 1.2, 25), (66, 1.4, 25)], last=(82, 1, 21), looks=[(.25, 6, 1), (.55, 10, 0), (.8, 4, 1)]),
-    Take('b', (-1104, 69, 1974), 13, [(32, 0, 5.5), (43, 1.5, 7), (53, 3, 7)], last=(77, 7, 1), looks=[(.25, 14, 6), (.55, 30, 9), (.8, 6, 3)]),
+    Take('a', (-1100, 68, 1911), 14, [(31, .5, 9.3), (44, .8, 18.7), (58, 1.2, 26.1), (70, 1.8, 30.8)], last=(88, 2, 28), looks=[(.25, 4, 1), (.55, -8, 0), (.8, -14, 1)]),
+    Take('b', (-1024, 68, 1924), 13, [(31, .4, 4), (43, .6, 6.5), (55, .6, 7.5)], last=(82, 1, 6), looks=[(.25, 12, 3), (.52, 26, 3), (.8, 4, 1)]),
     Take('e', AT, 11, [(31, 1, 3)], final=(-1012 - AT[0], 87.5 - AT[1], 2000 - AT[2], -58, 7, LENS)),
 ], build)
 
