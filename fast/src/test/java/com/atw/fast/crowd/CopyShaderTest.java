@@ -54,4 +54,13 @@ class CopyShaderTest {
         assertTrue(CopyShader.bones(ITEM, false).contains("#define AtwNumber gl_InstanceID"));
         assertNull(CopyShader.bones("in vec3 Position;\nvoid main() { }", true));
     }
+
+    @Test
+    void whereTheGameFindsAttributesByNameTheyHaveNoNumber() {
+        String ours = CopyShader.around(ITEM, false), head = ITEM.substring(0, ITEM.indexOf("void main()"));
+        assertTrue(ours.contains("\nin vec4 AtwRow0;"));
+        assertFalse(ours.substring(head.length()).contains("layout(location"));
+        assertTrue(CopyShader.around(ITEM).contains("layout(location = 8) in vec4 AtwRow0;"));
+        assertTrue(CopyShader.bones(ITEM, true, false).contains("\nin int AtwNumber;"));
+    }
 }

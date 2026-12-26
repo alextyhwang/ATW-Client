@@ -1,12 +1,8 @@
-//#only MC >= 260300
+//#only MC >= 260200
 package com.atw.modern.mixin;
 
 import com.atw.modern.crowd.Copies;
-//#if MC >= 260400
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-//#else
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-//#endif
 import java.util.Optional;
 import net.minecraft.client.renderer.ShaderDefines;
 import org.spongepowered.asm.mixin.Mixin;

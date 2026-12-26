@@ -1,4 +1,4 @@
-//#only MC >= 260300
+//#only MC >= 260200
 package com.atw.modern.crowd;
 
 import com.atw.fast.crowd.Bones;
@@ -7,11 +7,7 @@ import com.atw.fast.crowd.Runs;
 import com.atw.fast.crowd.Shelf;
 import com.atw.modern.Atw;
 import com.atw.modern.shaders.Packs;
-//#if MC >= 260400
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-//#else
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-//#endif
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
@@ -19,11 +15,7 @@ import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.QuadInstance;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-//#if MC >= 260400
 import com.mojang.blaze3d.vertex.VertexFormat;
-//#else
-import com.mojang.renderpearl.api.vertex.VertexFormat;
-//#endif
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
@@ -148,11 +140,24 @@ public final class Copies {
         try { return (boolean) question.invokeExact(of); } catch (Throwable unknown) { return true; }
     }
 
+    /** Whether the world is being drawn, not a screen. */
+    //#if MC >= 260300
+    private static boolean world() { return RenderSystem.isRenderingLevel; }
+    //#else
+    private static boolean world() { return level; }
+
+    public static boolean level;
+    //#endif
+
     /** True when this thing rides along, false when the game has to do it. */
     public static boolean take(ItemFeatureRenderer renderer, ItemFeatureRenderer.Submit submit, boolean outline, Function<RenderType, VertexConsumer> corners) {
-        if (!on || broken || pack || !RenderSystem.isRenderingLevel) return LOG && on && why(broken ? "broken" : pack ? "a shader pack" : "not the world");
+        if (!on || broken || pack || !world()) return LOG && on && why(broken ? "broken" : pack ? "a shader pack" : "not the world");
         ItemDisplayContext where = submit.displayContext();
         if (where == ItemDisplayContext.GUI || where.firstPerson() || submit.quads().isEmpty()) return why("in " + where);
+        //#if MC < 260300
+        // The shine is a second draw of the same corners at the very same depth, so both have to go one way.
+        if (!outline && submit.foilType() != FoilType.NONE) return why("shines");
+        //#endif
         try {
             if (outline && asked(DEPTH, submit) || !outline && submit.foilType() == FoilType.STANDARD && asked(RECOLORED, renderer)) return why("Lunar's own look");
             Shelf.Look look = SHELF.look(submit.quads(), outline ? OUTLINE : submit.foilType(), outline ? NONE : submit.tintLayers());
@@ -196,14 +201,14 @@ public final class Copies {
     /** The game wants the corners of this model, everybody has turned and hidden its parts. True when it rides along. */
     public static boolean take(Model<?> model, PoseStack pose, VertexConsumer out, int light, int overlay, int color) {
         // Somebody who writes elsewhere, or changes the corners on their way, is none of ours.
-        if (!on || !bodies || broken || pack || out != written || out != builder || !RenderSystem.isRenderingLevel) return false;
+        if (!on || !bodies || broken || pack || out != written || out != builder || !world()) return false;
         if (model.getClass() != PlayerModel.class && !(model instanceof ArmorStandModel)) return why("no body we know: " + model.getClass().getSimpleName());
         RenderType type = writtenType;
         boolean outline = type.isOutline();
         try {
             if (type.primitiveTopology() != PrimitiveTopology.QUADS) return false;
             if (!outline && type.sortOnUpload()) {
-                if (color >>> 24 != 255 || Minecraft.getInstance().gameRenderer.useImprovedTransparency()) return why("a body to look through");
+                if (color >>> 24 != 255 || improved()) return why("a body to look through");
                 if (!Skins.clear(((TypeAccess) (Object) type).atw$picture())) return why("a skin to look through, or nobody knows");
             }
             if (Emissive.shines(out)) return why("a skin that shines");
@@ -233,6 +238,14 @@ public final class Copies {
             if (LOG) why("bodies ride along");
             return true;
         } catch (RuntimeException | LinkageError error) { stop(error); return false; }
+    }
+
+    private static boolean improved() {
+        //#if MC >= 260300
+        return Minecraft.getInstance().gameRenderer.useImprovedTransparency();
+        //#else
+        return Minecraft.getInstance().options.improvedTransparency().get();
+        //#endif
     }
 
     private static final float[] AROUND = new float[6];
@@ -304,13 +317,19 @@ public final class Copies {
     private static RenderType type(BakedQuad quad, FoilType foil, boolean outline) {
         BakedQuad.MaterialInfo of = quad.materialInfo();
         if (outline) return of.itemRenderType().outline().orElse(null);
+        //#if MC >= 260300
         return foil == FoilType.NONE ? of.itemRenderType() : foil == FoilType.STANDARD ? of.itemGlintRenderType() : of.itemGlintSpecialRenderType();
+        //#else
+        return of.itemRenderType();
+        //#endif
     }
 
     /** The game's own corners of a quad. */
     private static void quad(VertexConsumer out, PoseStack.Pose pose, BakedQuad quad, FoilType foil) {
-        if (foil == FoilType.SPECIAL) out.putBakedQuadWithGlint(pose, quad, FLAT, STRAIGHT);
-        else out.putBakedQuad(pose, quad, FLAT);
+        //#if MC >= 260300
+        if (foil == FoilType.SPECIAL) { out.putBakedQuadWithGlint(pose, quad, FLAT, STRAIGHT); return; }
+        //#endif
+        out.putBakedQuad(pose, quad, FLAT);
     }
 
     /** Where the thing is, as lines without area from corner to corner of its box: Lunar measures from them how much of the picture the outlines need. */
@@ -340,17 +359,23 @@ public final class Copies {
 
     private static RenderPipeline copies(RenderPipeline of, int kind) {
         RenderPipeline.Builder b = RenderPipeline.builder().withLocation(Identifier.fromNamespaceAndPath("atw", SHADERS[kind] + of.getLocation().getNamespace() + "/" + of.getLocation().getPath()));
-        Identifier vertex = of.getShaders().get(ShaderType.VERTEX);
+        //#if MC >= 260300
+        Identifier vertex = of.getShaders().get(ShaderType.VERTEX), fragment = of.getShaders().get(ShaderType.FRAGMENT);
+        List<ColorTargetState> colors = of.getColorTargetStates();
+        b.withPushConstantSize(of.pushConstantSize());
+        //#else
+        Identifier vertex = of.getVertexShader(), fragment = of.getFragmentShader();
+        List<ColorTargetState> colors = java.util.Arrays.asList(of.getColorTargetStates());
+        //#endif
         b.withVertexShader(Identifier.fromNamespaceAndPath("atw", SHADERS[kind] + vertex.getNamespace() + "/" + vertex.getPath()));
-        b.withFragmentShader(of.getShaders().get(ShaderType.FRAGMENT));
+        b.withFragmentShader(fragment);
         for (Map.Entry<String, String> value : of.getShaderDefines().values().entrySet()) ((DefineAccess) b).atw$define(value.getKey(), value.getValue());
         for (String flag : of.getShaderDefines().flags()) b.withShaderDefine(flag);
         for (BindGroupLayout layout : of.getBindGroupLayouts()) b.withBindGroupLayout(layout);
         if (kind == BODY) b.withBindGroupLayout(PLACES);
-        List<ColorTargetState> colors = of.getColorTargetStates();
         for (int i = 0; i < colors.size(); i++) if (colors.get(i) == null) b.withUnusedColorTargetState(i); else b.withColorTargetState(i, colors.get(i));
         return b.withDepthStencilState(Optional.ofNullable(of.getDepthStencilState())).withPolygonMode(of.getPolygonMode()).withCull(of.isCull()).withPrimitiveTopology(of.getPrimitiveTopology())
-                .withPushConstantSize(of.pushConstantSize()).withVertexBinding(0, of.getVertexFormatBinding(0)).withVertexBinding(1, kind == BODY ? NUMBER : RECORD).build();
+                .withVertexBinding(0, of.getVertexFormatBinding(0)).withVertexBinding(1, kind == BODY ? NUMBER : RECORD).build();
     }
 
     /** For a value of a shader's define that is neither a whole number nor a fraction. */
@@ -359,6 +384,13 @@ public final class Copies {
     // ---- The shader ----
 
     private static final String[] SHADERS = {"copies/", "bodies/"};
+    /** Whether the game gives each attribute a number in the shader. Before 26.3 it finds them by name, and a number of ours would be wrong. */
+    private static final boolean PLACED =
+            //#if MC >= 260300
+            true;
+            //#else
+            false;
+            //#endif
 
     /** The source of one of our vertex shaders, made from the game's (or a resource pack's), or null when the name is not ours. */
     public static String shader(Identifier id, ShaderType type, Function<Identifier, String> game) {
@@ -366,7 +398,7 @@ public final class Copies {
         int kind = id.getPath().startsWith(SHADERS[THING]) ? THING : id.getPath().startsWith(SHADERS[BODY]) ? BODY : -1;
         if (kind < 0) return null;
         String path = id.getPath().substring(SHADERS[kind].length()), own = game.apply(Identifier.fromNamespaceAndPath(path.substring(0, path.indexOf('/')), path.substring(path.indexOf('/') + 1)));
-        return own == null ? null : kind == BODY ? CopyShader.bones(own, true) : CopyShader.around(own);
+        return own == null ? null : kind == BODY ? CopyShader.bones(own, true, PLACED) : CopyShader.around(own, PLACED);
     }
 
     // ---- Around the game's draws ----
@@ -465,13 +497,24 @@ public final class Copies {
         } catch (RuntimeException | LinkageError error) { stop(error); return theirs; }
     }
 
+    //#if MC < 260300
+    /** The same where the game names the pipeline itself and not what was made of it. */
+    public static RenderPipeline pipeline(StagedVertexBuffer.ExecuteInfo info, RenderPass pass, RenderPipeline own) {
+        pipeline(info, pass, own, null);
+        return whole ? WAYS.get(own).ours[next.runs.isEmpty() ? BODY : THING] : own;
+    }
+    //#endif
+
     private static boolean whole;
 
     private static CompiledRenderPipeline compiled(RenderPipeline ours, RenderPass pass) {
         //#if MC >= 260400
         return RenderSystem.getCompiledPipelineNullable(ours, pass.activeSubpass());
-        //#else
+        //#elif MC >= 260300
         return RenderSystem.getCompiledPipelineNullable(ours);
+        //#else
+        CompiledRenderPipeline made = RenderSystem.getDevice().precompilePipeline(ours);
+        return made.isValid() ? made : null;
         //#endif
     }
 
@@ -498,10 +541,19 @@ public final class Copies {
         try {
             for (int kind = 0; kind < 2; kind++) {
                 if (kind == THING ? ride.runs.isEmpty() : ride.bodies.isEmpty()) continue;
+                //#if MC >= 260300
                 pass.setPipeline(compiled(WAYS.get(own), kind, own, pass));
+                //#else
+                pass.setPipeline(WAYS.get(own).ours[kind]);
+                //#endif
                 RenderSystem.bindDefaultUniforms(pass);
                 pass.setUniform("DynamicTransforms", type.dynamicTransforms());
-                for (PreparedRenderType.Texture texture : type.textures()) pass.setUniform(texture.name(), texture.textureView(), texture.sampler());
+                for (PreparedRenderType.Texture texture : type.textures())
+                    //#if MC >= 260300
+                    pass.setUniform(texture.name(), texture.textureView(), texture.sampler());
+                    //#else
+                    pass.bindTexture(texture.name(), texture.textureView(), texture.sampler());
+                    //#endif
                 if (kind == THING) things(ride, pass); else bodies(ride, pass);
             }
         } catch (RuntimeException | LinkageError error) { stop(error); }

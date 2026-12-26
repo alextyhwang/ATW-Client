@@ -1,4 +1,4 @@
-//#only MC >= 260300
+//#only MC >= 260200
 package com.atw.modern.test;
 
 import com.atw.modern.game.Mc;
@@ -303,7 +303,11 @@ final class Lobby {
         if (tick == 0) began = System.nanoTime();
         for (String[] w : TICKS.get(tick)) try { happens(w); } catch (Exception wrong) { say("ERROR " + String.join(" ", w) + ": " + wrong); on = false; return; }
         tick = (tick + 1) % ROUND;
+//#if MC >= 260300
         if (part() == 3 && tick % 3 == 0) Mc.mc().player.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
+//#else
+        if (part() == 3 && tick % 3 == 0) Mc.mc().player.swing(InteractionHand.MAIN_HAND, false);
+//#endif
         if (mixing) {
             int now = (int) (at() * 2) + turned & 1;
             if (now != mixed) {
@@ -328,7 +332,11 @@ final class Lobby {
                 //#endif
                 break;
             }
+//#if MC >= 260300
             case "swing": HERE.get(i(w[1])).swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false); break;
+//#else
+            case "swing": HERE.get(i(w[1])).swing(InteractionHand.MAIN_HAND, false); break;
+//#endif
             case "comes": comes(w); break;
             case "goes": goes(i(w[1])); break;
             case "turn": STANDS.get(i(w[1])).moveOrInterpolateTo(f(w[2]), 0); break;

@@ -70,7 +70,7 @@ public final class Bench {
 
     public static void frame() {
         Cost.frame();
-        //#if MC >= 260400
+        //#if MC >= 260200
         Lobby.frame();
         //#endif
         //#if MC >= 260400

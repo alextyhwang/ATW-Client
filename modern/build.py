@@ -37,6 +37,33 @@ RENAMES = {
     'order("open");\n': 'order("open");\n        order.addProperty("version", MainMenu.version());\n',
 }
 
+# Classes of the game that only moved: since when, where they are now, where they were before. Sources name the newest place, in imports and in the targets of mixins.
+MOVED = [
+    (260400, "com.mojang.blaze3d.pipeline.RenderPipeline", "com.mojang.renderpearl.api.pipeline.RenderPipeline"),
+    (260400, "com.mojang.blaze3d.vertex.VertexFormat", "com.mojang.renderpearl.api.vertex.VertexFormat"),
+    (260300, "com.mojang.renderpearl.api.pipeline.RenderPipeline", "com.mojang.blaze3d.pipeline.RenderPipeline"),
+    (260300, "com.mojang.renderpearl.api.vertex.VertexFormat", "com.mojang.blaze3d.vertex.VertexFormat"),
+    (260300, "com.mojang.renderpearl.api.GpuFormat", "com.mojang.blaze3d.GpuFormat"),
+    (260300, "com.mojang.renderpearl.api.buffers.GpuBuffer", "com.mojang.blaze3d.buffers.GpuBuffer"),
+    (260300, "com.mojang.renderpearl.api.commands.RenderPass", "com.mojang.blaze3d.systems.RenderPass"),
+    (260300, "com.mojang.renderpearl.api.device.GpuSurface", "com.mojang.blaze3d.systems.GpuSurface"),
+    (260300, "com.mojang.renderpearl.api.pipeline.BindGroupLayout", "com.mojang.blaze3d.pipeline.BindGroupLayout"),
+    (260300, "com.mojang.renderpearl.api.pipeline.ColorTargetState", "com.mojang.blaze3d.pipeline.ColorTargetState"),
+    (260300, "com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline", "com.mojang.blaze3d.pipeline.CompiledRenderPipeline"),
+    (260300, "com.mojang.renderpearl.api.pipeline.PrimitiveTopology", "com.mojang.blaze3d.PrimitiveTopology"),
+    (260300, "com.mojang.renderpearl.api.pipeline.ShaderType", "com.mojang.blaze3d.shaders.ShaderType"),
+    (260300, "com.mojang.renderpearl.api.pipeline.UniformType", "com.mojang.blaze3d.shaders.UniformType"),
+]
+
+
+def moved(text, mc):
+    """The names as this version has them. Newest first, so a class that moved twice goes back both steps."""
+    for since, now, before in MOVED:
+        if mc < since:
+            for old, new in ((now, before), (now.replace(".", "/"), before.replace(".", "/"))):
+                text = re.sub(re.escape(old) + r"\b", new, text)
+    return text
+
 
 def number(version):
     parts = [int(p) for p in version.split(".")] + [0]
@@ -188,7 +215,7 @@ def build(version, options):
                 continue
             target = work / "src" / relative
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(preprocess(text, mc, path.name), "utf-8")
+            target.write_text(moved(preprocess(text, mc, path.name), mc), "utf-8")
         compiled = subprocess.run([java, "-jar", str(next((cache / "tools").glob("ecj-*.jar"))), "-17", "-proc:none", "-nowarn", "-g", "-encoding", "UTF-8", "-d", str(work / "classes"),
                                    "-cp", os.pathsep.join([str(game), *api, *libraries]), str(work / "src")], capture_output=True, text=True)
         if compiled.returncode:

@@ -1,4 +1,4 @@
-//#only MC >= 260300
+//#only MC >= 260200
 package com.atw.modern.mixin;
 
 import com.atw.modern.test.TickLooks;
