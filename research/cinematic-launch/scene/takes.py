@@ -62,9 +62,9 @@ def through(s):
 
 class Take:
     """points: places between the passages. last: where the next passage begins, or final: x y z yaw pitch lens of the menu's picture.
-    slow: the share of an ending's time in which it comes to rest. looks: (share of the way, yaw aside, pitch): where the camera looks besides straight on."""
-    def __init__(s, name, at, seconds, points, last=None, final=None, looks=(), slow=.62):
-        s.name, s.at, s.seconds, s.points, s.last, s.final, s.looks, s.slow = name, at, seconds, points, last, final, looks, slow
+    slow: the share of an ending's time in which it comes to rest; run: how many blocks before the menu's place it already flies along its look. looks: (share of the way, yaw aside, pitch): where the camera looks besides straight on."""
+    def __init__(s, name, at, seconds, points, last=None, final=None, looks=(), slow=.62, run=12):
+        s.name, s.at, s.seconds, s.points, s.last, s.final, s.looks, s.slow, s.run = name, at, seconds, points, last, final, looks, slow, run
 
     def ready(s, film):
         s.film = film
@@ -74,7 +74,7 @@ class Take:
         else:       # to rest at the menu's place, along its own look
             y, p = math.radians(s.final[3]), math.radians(s.final[4])
             look = np.array([-math.sin(y) * math.cos(p), -math.sin(p), math.cos(y) * math.cos(p)])
-            after = np.array(s.final[:3]) + look * np.arange(-12, 13, 2.)[:, None]
+            after = np.array(s.final[:3]) + look * np.arange(-s.run, 13, 2.)[:, None]
         pts = np.vstack([before, *([s.points] if len(s.points) else []), after])
         t = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1) ** .8)])
         s.p = make_interp_spline(t, pts, k=3)(np.linspace(0, t[-1], 60000))
@@ -99,11 +99,11 @@ class Take:
     def place(s, q):
         return np.array([np.interp(q, s.s, s.p[:, k]) for k in range(3)])
 
-    def poses(s, qs, ks):
+    def poses(s, qs, ks, ls=None):
         o, g = [], s.final or (0, 0, 0, 0, s.film.tilt, s.film.lens)
-        for q, k in zip(qs, ks):
+        for q, k, l in zip(qs, ks, ks if ls is None else ls):
             y, p = np.interp(q, s.along, s.yaw) + np.interp(q, s.along, s.aside), np.interp(q, s.along, s.tilt)
-            o.append(np.array([*s.place(q), g[3] + ((y - g[3] + 180) % 360 - 180) * (1 - k), p + (g[4] - p) * k, 0, s.film.lens + (g[5] - s.film.lens) * k]))
+            o.append(np.array([*s.place(q), g[3] + ((y - g[3] + 180) % 360 - 180) * (1 - k), p + (g[4] - p) * k, 0, s.film.lens + (g[5] - s.film.lens) * l]))
         return o
 
     def way(s, rate, sub):
@@ -117,7 +117,8 @@ class Take:
             whole = lambda v: np.concatenate([[0], np.cumsum(((v[1:] + v[:-1]) / 2))]) * s.seconds / (n - 1)
             one, two = whole(SPEED * (1 - more) * shape), whole(more * shape)
             q = one + two * (s.end - s.begin - one[-1]) / two[-1]
-            e = s.poses(s.begin + q, ease((q / q[-1] - .2) / .8))
+            # The menu's pictures have a wider lens than the flight. It opens over most of the way, while the camera still moves, so that nobody notices.
+            e = s.poses(s.begin + q, ease((q / q[-1] - .2) / .8), ease((t - .22) / .78))
             e[-1] = np.array([*s.final[:5], 0, s.final[5]])
             return e
         t = np.arange(n) / n * s.seconds
@@ -157,7 +158,8 @@ class Room(Scene):
     def away(s, take, over=1.):
         """How far each cell is from the camera's way, and how far along it."""
         from scipy.spatial import cKDTree
-        t = cKDTree(take.p[::60] * [1, over, 1])
+        go = take.s[::60] <= (take.s[-1] if take.last else take.end)      # beyond the menu's place nobody flies
+        t = cKDTree(take.p[::60][go] * [1, over, 1])
         d, i = t.query(np.stack([s.X.ravel() + .5, (s.Y.ravel() + .5) * over, s.Z.ravel() + .5], -1), workers=8)
         return d.reshape(s.n).astype(np.float32), take.s[::60][i].reshape(s.n).astype(np.float32)
 

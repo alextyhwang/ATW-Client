@@ -39,6 +39,7 @@ public:
     void setRows(QVector<PackRow> rows);
     // Buttons are gray and do nothing while the game runs or a pack is being added.
     void setLocked(bool locked);
+    void setDropTarget(bool target);
     // While packs are looked for: rows in use whose file was not found yet have no picture and no second line. With shapes these get
     // theirs, and below the last row there are up to so many more; at most as many as fit.
     void setLooking(bool looking, bool shapes = false, int more = 0);
@@ -77,7 +78,7 @@ private:
     PackListModel* packs;
     Spot hot, pressed;
     bool locked = false;
-    bool looking = false, shaped = false;
+    bool looking = false, shaped = false, dropTarget = false;
     int more = 0;
     // The last ones stay a moment longer and go away over what took their place.
     QVector<QRect> grounds;

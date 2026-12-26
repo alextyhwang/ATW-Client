@@ -63,8 +63,9 @@ class Land:
         img.save(out)
 
 
-def hill(look, seed=264, grass='grass_block', under='dirt', plants=(), deep=14, trees=None, bushes=('oak_leaves',), moss='moss_block'):
-    """The passage of an open take: a low rock with a cave, grown over with bushes and moss, wide enough below to stand on the land."""
+def hill(look, seed=264, grass='grass_block', under='dirt', plants=(), deep=14, trees=None, bushes=('oak_leaves',), moss='moss_block', cover=.62, face=0.):
+    """The passage of an open take: a low rock with a cave, grown over with bushes and moss, wide enough below to stand on the land. cover: how much of its sides is
+    grown over. face: from 0 to 1, how thick leaves hang over the two ends, which one flies toward: bare rock there is a dull wall."""
     s = Room((-BACK, -11 - deep, -19), (BACK + LONG + 1, 28 + deep, 38), seed)
     dy, dz, ledge = bent(s)
     n1, n2, n3 = s.noise(9, 3), s.noise(5, 2), s.noise(12, 2)
@@ -89,10 +90,10 @@ def hill(look, seed=264, grass='grass_block', under='dirt', plants=(), deep=14, 
         for k in (1, -1):
             skin |= np.roll(outside, k, axis)
     skin &= (s.a > 0) & ~hole & ~top
-    s.put(skin & (n1 > -.25), moss)
+    s.put(skin & (n1 > 1 - 2 * cover), moss)
     bush = np.zeros(s.n, bool)
     for axis, k in ((0, 1), (1, 1), (1, -1), (2, 1), (2, -1)):
-        bush |= np.roll((skin | top) & (n2 > .05) & (s.r.random(s.n) < .62), k, axis)
+        bush |= np.roll((skin | top) & (n2 > .05) & (s.r.random(s.n) < cover), k, axis)
     bush &= (s.a == 0) & (np.sqrt(dz ** 2 + dy ** 2) > 4.6)
     for k, name in enumerate(bushes):
         s.put(bush & (np.floor((n3 + 1.2) * 3).astype(int) % len(bushes) == k), f'{name}[distance=1,persistent=true,waterlogged=false]')
@@ -110,7 +111,27 @@ def hill(look, seed=264, grass='grass_block', under='dirt', plants=(), deep=14, 
         trees(s, up)
     # Some light on the rock around the opening one flies toward, which mostly lies in its own shadow.
     s.put((s.a == 0) & (np.abs(s.X + BACK + 1.5) < 1) & (np.sqrt(dz ** 2 + dy ** 2) > 3) & (np.sqrt(dz ** 2 + dy ** 2) < 8) & (s.r.random(s.n) < .05), 'light[level=11,waterlogged=false]')
-    return s
+    return overgrow(s, face, bushes, n1 + .5 * n2, n3, hole) if face else s
+
+
+def overgrow(s, face, bushes, thick, patch, hole):
+    """Leaves in patches of one colour in front of a hill's two ends, up to three deep and thinner toward the opening. The hill itself keeps every block, so
+    a passage stays the same as in takes that are filmed already."""
+    big = Room((s.corner[0] - 4, *s.corner[1:]), (s.n[2] + 8, s.n[0], s.n[1]), 77)
+    wider = lambda m: np.pad(m, ((0, 0), (0, 0), (4, 4)), 'edge')
+    empty = np.pad(s.a == 0, ((0, 0), (0, 0), (4, 4)), constant_values=True)
+    rock = np.pad((s.a > 0) & ~hole, ((0, 0), (0, 0), (4, 4)))
+    dy, dz, _ = bent(big)
+    ring = np.sqrt(dz ** 2 + dy ** 2)
+    tone = np.floor((wider(patch) + 1.2) * 3).astype(int) % len(bushes)
+    for out, end in ((-1, big.X < 0), (1, big.X > LONG - 8)):
+        front = rock & np.roll(empty, -out, 2) & end
+        for k in range(3):
+            grown = np.roll(front, out * (k + 1), 2) & empty & (ring > 4.3 + .5 * k) & (big.r.random(big.n) < face * (1 - .3 * k)) & (wider(thick) > -.9 + .5 * k)
+            for i, name in enumerate(bushes):
+                big.put(grown & (tone == i), f'{name}[distance=1,persistent=true,waterlogged=false]')
+    big.paste(s)
+    return big
 
 
 def glade(s, t, land, x, z, wide, long=None):

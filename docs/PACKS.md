@@ -7,6 +7,8 @@ The launcher's Packs tab and the game's Packs page show the packs of the chosen 
 catalog). Newer games write `file/<name>` and accept a range of formats; `packselection.cpp` and `packbook.cpp` in `src/core/packs` follow both ways. A new Minecraft
 version needs its format in `packversion.cpp`, for the words in the list.
 
+While a ZIP or folder is dragged over the launcher list, a dashed accent frame marks the drop target. When several files are refused at once, two are named and the rest are counted.
+
 ## The ATW pack for newer versions
 
 1.8.9 starts with the private "ATW's Pack". `scripts/versions/pack/` turns that ZIP into an interface pack for each other version; blocks stay Minecraft's. **The

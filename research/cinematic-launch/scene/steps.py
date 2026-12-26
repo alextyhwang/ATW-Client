@@ -1,5 +1,5 @@
 """steps.py FOLDER: writes the picture game's steps for a version's takes. FOLDER/plan.json: world, pack, time, takes: {name: {stamps: [[file, x, y, z]], biome, at: [x, y, z], mobs: [..], more: [..], time}}.
-base-NAME.txt places a take, look-NAME.txt films single places small, film-NAME.txt the whole take, film-loop.txt the menu's moving picture, with the place put there again ("loop": steps before it, such as alive)."""
+open.txt opens the world for the rooms, open-e.txt the one where the menu's picture was taken, for the ending; base-NAME.txt places a take, look-NAME.txt films single places small, film-NAME.txt the whole take, film-loop.txt the menu's moving picture, with the place put there again ("loop": steps before it, such as alive)."""
 import json,sys,gzip,struct
 from pathlib import Path
 F=Path(sys.argv[1]); p=json.loads((F/'plan.json').read_text()); L=F.parents[1]; rel=F.relative_to(L).as_posix(); Q='-c:v libx264 -preset ultrafast -crf 12 -pix_fmt yuv444p'
@@ -7,8 +7,8 @@ def size(n):
     f=gzip.open(L/f'built/{n}.vox'); k=struct.unpack('>i',f.read(4))[0]
     for _ in range(k): f.read(struct.unpack('>H',f.read(2))[0])
     return struct.unpack('>3i',f.read(12))
-(F/'open.txt').write_text(f"""wait 3
-open {p.get('world','drops')}
+for name_,world_ in (('open',p.get('world','drops')),('open-e',p.get('ending world','orig'))): (F/f'{name_}.txt').write_text(f"""wait 3
+open {world_}
 wait 3
 press I Know
 inworld

@@ -39,6 +39,8 @@ python3 scripts/create_mac_package.py ATW-Mac --archive        # ATW-Mac.zip and
 - **The game's folder.** Lunar and Weave look for libraries in `Library/Application Support/minecraft` below Java's `user.home`. `FS::linkMinecraftFolder()` links that to ours.
 - **`HOME` stays the player's**, as on Linux.
 - **Keychain.** One small program that never changes owns the key for sign-ins and the kept master password ([SIGN_IN.md](SIGN_IN.md#the-macs-keychain)).
+- **A question of `atw-launch` asks for the front again** a moment after its window opens (`SetupDialog::showEvent`). It gets its icon in the Dock at the same time, and macOS drops the first wish: the sign-in window
+  lay behind the launcher. To see who has the front use `lsappinfo front` or `SETFRONT` in macOS' log. System Events names the owner of the menu bar instead, and Apple's Python takes the front itself.
 - **Protected folders** are never read by themselves ([below](#what-macos-asks-about)).
 - **Mice with 2,000 reports a second or more** made clicks late and lost them in 1.8.9, because LWJGL 2 keeps movements and clicks in one short line. [Low Ping Feel](../weave-mods/atw-feel/README.md) leaves the movements out.
 - **Control and a click.** On the Mac LWJGL 2, and Minecraft from 1.13 to 26.2, make a right click of a left click while Control is held. Control also sprints: whoever ran at somebody blocked with the
