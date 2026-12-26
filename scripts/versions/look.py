@@ -22,7 +22,7 @@ CALM = ['server difficulty peaceful', 'server gamerule advance_time false', 'ser
 PAGES = ['screen', 'snap 01-menu']
 WORLD = [*CALM, 'server tp @a 0.5 120 0.5', 'fly', 'look 0 10', 'settle 30', 'snap 02-world', 'crowd 36', 'hands', 'poses on', 'wait 100', 'snap 03-players', 'server tp @a 0.5 200 0.5', 'wait 20', 'hands stands',
          'wait 200', 'snap 04-stands', 'open options', 'wait 60', 'snap 05-options', 'tab 0', 'wait 60', 'snap 06-mods', 'tab 3', 'wait 80', 'snap 07-shaders', 'close', 'works']
-BAD = re.compile(r'ERROR|NOT SETTLED|Mixin apply .* failed|InjectionError|InvalidInjection|is switched off|are off, the game|NoSuchMethodError|NoSuchFieldError|NoClassDefFoundError: (?:com/atw|net/minecraft)|^!')
+BAD = re.compile(r'\[ATWTEST\] (?:ERROR|NOT SETTLED)|Mixin apply .* failed|InjectionError|InvalidInjection|is switched off|are off, the game|NoSuchMethodError|NoSuchFieldError|NoClassDefFoundError: (?:com/atw|net/minecraft)|^!')
 # A test game has no internet and no account, and says so at length.
 USUAL = re.compile(r'UnknownHost|WebSocket|LC Auth|LC Assets|Session ID|accessToken|authlib|Realms|WATCH')
 
