@@ -10,7 +10,6 @@ import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL14;
 import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL20;
 
@@ -54,7 +53,6 @@ final class PackCrowd {
             plain = find.findStatic(pictures, "bindNSTextures", MethodType.methodType(void.class, three)).asType(MethodType.methodType(void.class, Object.class));
             plainOf = find.findVirtual(ITextureObject.class, "getMultiTexID", MethodType.methodType(three)).asType(MethodType.methodType(Object.class, ITextureObject.class));
             fallback = find.findStaticGetter(shaders, "defaultTexture", ITextureObject.class);
-            AfterShaders.people = PackCrowd::again;
             slots = new int[]{shaders.getField("midTexCoordAttrib").getInt(null), shaders.getField("tangentAttrib").getInt(null), shaders.getField("entityAttrib").getInt(null)};
             return true;
         } catch (ReflectiveOperationException | LinkageError other) {
@@ -71,41 +69,7 @@ final class PackCrowd {
         catch (RuntimeException | Error error) { throw error; } catch (Throwable error) { throw new IllegalStateException(error); }
     }
 
-    private static List<PackPiece> seen;
-    private static int seenIn;
-
-    /** After the pack, before anything new is written into the buffer: everybody of the picture again, with the holes of their skins, for whoever wants to know where people are. */
-    private static boolean again() {
-        List<PackPiece> pieces = seen;
-        seen = null;
-        if (pieces == null) return false;
-        GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, seenIn);
-        GL11.glEnableClientState(VERTEX);
-        GL11.glEnableClientState(PLACE);
-        try {
-            GL11.glVertexPointer(3, GL11.GL_FLOAT, 56, 0L);
-            GL11.glTexCoordPointer(2, GL11.GL_FLOAT, 56, 16L);
-            GlStateManager.disableCull();
-            // Many packs shift each picture by part of a pixel, and a bright line would show beside people and in the holes of their armor. So a pixel to each side, too.
-            for (int side = 0; side < 5; side++) {
-                AfterShaders.aside(side == 1 ? 1 : side == 2 ? -1 : 0, side == 3 ? 1 : side == 4 ? -1 : 0);
-                for (PackPiece piece : pieces) {
-                    if (piece.kind != PackPiece.BODY && piece.kind != PackPiece.THING) continue;
-                    GlStateManager.bindTexture(piece.texture);
-                    GL14.glMultiDrawArrays(GL11.GL_QUADS, piece.first, piece.count);
-                }
-            }
-        } finally {
-            AfterShaders.aside(0, 0);
-            GL11.glDisableClientState(VERTEX);
-            GL11.glDisableClientState(PLACE);
-            GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
-        }
-        return true;
-    }
-
     static void draw(int buffer, List<PackPiece> pieces, boolean shadowMap) {
-        if (!shadowMap) { seen = pieces.isEmpty() ? null : pieces; seenIn = buffer; }
         if (pieces.isEmpty()) return;
         try {
             GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, buffer);
