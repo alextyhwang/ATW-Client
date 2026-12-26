@@ -220,6 +220,8 @@ def main():
     finally: server.terminate(); server.wait(); log.close()
     print((out / 'server.log').read_text().splitlines()[0])
     for name, found in results: show(name, found)
+    rates = [numbers(found['BENCH'])['fps'] for name, found in results if 'BENCH' in found]
+    if rates and all(29 < rate < 30.5 for rate in rates): sys.exit('INVALID: 30 frames a second in every round is the limit of a game nobody plays, not its speed.')
     names = [name for name, found in results if name[0] in 'AB' and 'BENCH' in found]
     played = [name for name, found in results if name[0] == 'R' and 'BENCH' in found]
     if len(played) > 1: lobby_rounds.typical(out, played)

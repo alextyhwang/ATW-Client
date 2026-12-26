@@ -160,7 +160,12 @@ public final class Copies {
         //#endif
         try {
             if (outline && asked(DEPTH, submit) || !outline && submit.foilType() == FoilType.STANDARD && asked(RECOLORED, renderer)) return why("Lunar's own look");
+            //#if MC >= 260300
             Shelf.Look look = SHELF.look(submit.quads(), outline ? OUTLINE : submit.foilType(), outline ? NONE : submit.tintLayers());
+            //#else
+            // Whoever holds something fills a list of their own there, so the faces in it say what it is.
+            Shelf.Look look = SHELF.lookInto(submit.quads(), outline ? OUTLINE : submit.foilType(), outline ? NONE : submit.tintLayers());
+            //#endif
             if (look.never) return why("cannot be kept: " + submit.quads().get(0).materialInfo().sprite().contents().name());
             if (look.models == null) {
                 if (!look.wanted()) return why("new");

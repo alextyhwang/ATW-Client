@@ -782,7 +782,14 @@ public final class Driver implements Runnable {
             }
             //#endif
             //#if MC >= 11900
-            case "unlimit": Mc.mc().options.framerateLimit().set(260); Mc.mc().options.enableVsync().set(false); break;
+            case "unlimit":
+                Mc.mc().options.framerateLimit().set(260);
+                Mc.mc().options.enableVsync().set(false);
+                //#if MC >= 12102
+                // Else 30 frames a second after a minute without a key. Lunar's own file of options wins over options.txt, so it is said here.
+                Mc.mc().options.inactivityFpsLimit().set(net.minecraft.client.InactivityFpsLimit.MINIMIZED);
+                //#endif
+                break;
             //#else
             case "unlimit": Mc.mc().options.framerateLimit = 260; Mc.mc().options.enableVsync = false; break;
             //#endif
