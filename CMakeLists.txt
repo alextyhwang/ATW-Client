@@ -73,7 +73,7 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 # skin/Version.java and modern/start/com/atw/start/Patch.java; test_version_package.py checks that all are the same.
 set(LCQT_VERSION 1.0.0)
 # Our own count of the builds that went out, never shown to players (docs/RELEASE.md). One more for every release.
-set(LCQT_VERSION_TAG v15)
+set(LCQT_VERSION_TAG v16)
 
 message(STATUS "ATW Client version: ${LCQT_VERSION} (${LCQT_VERSION_TAG})")
 
@@ -171,6 +171,8 @@ set(ATW_CORE_SOURCES
         src/launch/filmplayer.h
         src/launch/startwords.cpp
         src/launch/startwords.h
+        src/launch/startlines.cpp
+        src/launch/startlines.h
         src/util/uisounds.cpp
         src/util/uisounds.h
         src/config/config.cpp
@@ -425,6 +427,13 @@ if(APPLE)
     target_compile_options(atw-scroll PRIVATE -fobjc-arc)
     target_link_libraries(atw-scroll PRIVATE "-framework AppKit")
     add_dependencies(atw-launch atw-scroll)
+    # Owns the key in the Keychain. The finished file as it is, never built here (src/mac/keychain/build.sh). Git archives from Windows forget that it is a program.
+    set(ATW_KEYCHAIN "${CMAKE_SOURCE_DIR}/src/mac/keychain/atw-keychain")
+    set_property(TARGET atw-launch APPEND PROPERTY LINK_DEPENDS "${ATW_KEYCHAIN}")
+    add_custom_command(TARGET atw-launch POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_BUNDLE_CONTENT_DIR:atw-launch>/Helpers"
+        COMMAND ${CMAKE_COMMAND} -E copy "${ATW_KEYCHAIN}" "$<TARGET_BUNDLE_CONTENT_DIR:atw-launch>/Helpers/atw-keychain"
+        COMMAND chmod 755 "$<TARGET_BUNDLE_CONTENT_DIR:atw-launch>/Helpers/atw-keychain" VERBATIM)
     # Only the launcher's window and the game are in the Dock, not the program between them.
     set_target_properties(atw-launch PROPERTIES MACOSX_BUNDLE_INFO_PLIST "${CMAKE_SOURCE_DIR}/cmake/MacAgent.plist.in")
 endif()

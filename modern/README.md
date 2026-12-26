@@ -31,6 +31,8 @@ them all up in that version's jar (`tools/Hooks.java`) and fails by name. Keep t
   [map](../docs/MAP.md) and the stats code are shared too.
 - `Canvas.draw(Batch, texture)` is the one drawing call of the menus: rectangles with a color at each corner, or a picture. The player on the Skin page is drawn on
   the processor (`LookModel`), so no renderer has to know it.
+- **Lunar shows a picture of the HUD for 50 ms.** What moves with the view (the map, Aim Point, Arrow Path, Level Head tags) is drawn in `Atw.fresh`, under the HUD and in every frame. `Atw.hud` is inside that
+  picture. Which hook is where: [MAP.md](../docs/MAP.md#fresh-in-every-frame).
 - Lines in the world are drawn on the HUD, from where `View` says a point is. So they need no renderer and work the same with OpenGL, Vulkan and Metal. Outlines use
   Minecraft's own glowing effect.
 - Minecraft 26.3 moved from GLFW to SDL3 and numbers keys differently. Settings keep GLFW's numbers; `Keys` translates.
@@ -108,6 +110,7 @@ To try a build in a package, let `package.py` write it in and `atw-launch --inst
 | `rows ask`, `list FILE` | every setting and mod into a file, for the [search](../docs/SHARED_PAGES.md#searching) |
 | `settings`, `group NAME`, `set ID flip` (or `step 1`, `slide 0.5`, `reset`, `press`, `write WORDS`) | the Settings tab: count, open a group, use one setting |
 | `fail MINIMAP PATHS`, `fail`, `works` | makes parts (or pages, such as `MainMenu`) throw, ends that, lists what is on |
+| `mapdraws FRAMES`, `mapfilm NAME FRAMES` | how often map, path, aim point and tags are drawn and how long that takes; a picture of each frame while the view turns one degree a frame |
 | `ground NAME` | waits for the next change of world, then says how many pieces of ground are drawn, and how many after building everything anew. Fewer means that some were lost |
 | `bench`, `culling`, `map ...`, `cost` | [measuring](../docs/PERFORMANCE.md#measure), [culling](../docs/SPEED_MODS.md#traps), [the map](../docs/MAP.md#test-and-measure) |
 

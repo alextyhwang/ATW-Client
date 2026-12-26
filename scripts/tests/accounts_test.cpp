@@ -422,21 +422,103 @@ static void gate() {
         // Closed, and forgotten.
         AccountStore::forgetPassword();
         Gate g;
-        when(shown("Forgot it?"), []() {
+        when(shown("Sign in instead"), []() {
             CHECK(button("Play offline"));
             static_cast<QDialog*>(dialog())->reject();
         });
         g.gate.start();
         CHECK(g.ends("cancelled") && AccountStore::accounts().size() == 1);
         Gate again;
-        when(shown("Forgot it?"), []() {
+        when(shown("Sign in instead"), []() {
             when(shown("Sign in with Microsoft"), []() { button("Sign in with Microsoft")->click(); });
-            button("Forgot it?")->click();
+            button("Sign in instead")->click();
         });
         again.gate.start();
         CHECK(again.ends("ready") && !AccountStore::isPasswordProtected() && AccountStore::accounts().size() == 1);
     }
 }
+
+// "Sign in", in both programs: who never wanted a master password is not asked for one.
+static void anew() {
+    World world;
+    AccountStore::SavedAccount read;
+    const auto microsoft = []() {
+        when([]() { return button("Sign in with Microsoft") || button("Unlock"); }, []() {
+            CHECK(!field() && button("Sign in with Microsoft"));
+            if (QPushButton* go = button("Sign in with Microsoft")) go->click();
+            else static_cast<QDialog*>(dialog())->reject();
+        });
+    };
+    // A file of the time when everybody had to have one, and nobody knows it here.
+    fresh();
+    put(AccountStore::accountFilePath(), kOld);
+    CHECK(!AccountStore::choseMasterPassword());
+    microsoft();
+    CHECK(signInAccount({}, nullptr) && !AccountStore::isPasswordProtected() && AccountStore::accounts().size() == 1);
+    CHECK(AccountStore::load(read) == Load::Ok);
+    // Known, so whoever wants it keeps it.
+    fresh();
+    put(AccountStore::accountFilePath(), kOld);
+    microsoft();
+    CHECK(signInAccount({}, nullptr, kPassword) && AccountStore::load(read, kPassword) == Load::Ok && AccountStore::isPasswordProtected());
+    // Chosen: it says so in every file from then on, and a new sign-in asks for it.
+    fresh();
+    AccountStore::SavedAccount first = player(600), second = player(600, true);
+    CHECK(AccountStore::add(first, QString()) && AccountStore::changePassword(QString(), kPassword) && AccountStore::choseMasterPassword());
+    CHECK(AccountStore::renew(first, kPassword) && AccountStore::choseMasterPassword());
+    CHECK(AccountStore::add(second, kPassword) && AccountStore::choseMasterPassword());
+    when(shown("Unlock"), []() { static_cast<QDialog*>(dialog())->reject(); });
+    CHECK(!signInAccount({}, nullptr) && AccountStore::isPasswordProtected());
+    CHECK(AccountStore::changePassword(kPassword, QString()) && !AccountStore::choseMasterPassword());
+    // It cannot be written down. That is said, nobody has to invent a password, and once more does not lead to Microsoft again.
+    fresh();
+    put(AccountStore::accountFilePath() + "/in-the-way", {});
+    microsoft();
+    int signIns = 0;
+    when(shown("Try again"), [&]() {
+        CHECK(!field() && words(dialog()).contains("could not be saved"));
+        signIns = world.renewals;
+        QDir(AccountStore::accountFilePath()).removeRecursively();
+        button("Try again")->click();
+    });
+    CHECK(signInAccount({}, nullptr) && world.renewals == signIns && AccountStore::load(read) == Load::Ok);
+}
+
+#ifdef Q_OS_MACOS
+// Another build of ATW is another program for macOS, but the key belongs to the helper, which stays the same. Needs an open login Keychain, so a desktop session.
+static void keychain() {
+    fresh();
+    const QString folder = QCoreApplication::applicationDirPath(), helper = qEnvironmentVariable("ATW_KEYCHAIN_HELPER");
+    AccountStore::SavedAccount first = player(600), read;
+    CHECK(AccountStore::add(first, QString()) && AccountStore::load(read) == Load::Ok && !AccountStore::isPasswordProtected());
+    CHECK(!get(AccountStore::accountFilePath()).contains("refresh") && !get(AccountStore::accountFilePath()).contains("token"));
+    const auto build = [&](const QString& name, const QString& from) {
+        CHECK(QFile::copy(from, folder + '/' + name) && QProcess::execute("/usr/bin/codesign", {"--force", "--sign", "-", "--identifier", name, folder + '/' + name}) == 0);
+        return folder + '/' + name;
+    };
+    const auto opens = [&](const QString& program, const QString& with) {
+        QProcess child;
+        QProcessEnvironment about = QProcessEnvironment::systemEnvironment();
+        about.insert("ATW_KEYCHAIN_HELPER", with);
+        child.setProcessEnvironment(about);
+        child.start(program, {"--load"});
+        CHECK(child.waitForFinished(20000));
+        return Load(child.readAllStandardOutput().trimmed().toInt());
+    };
+    const QString next = build("next.build", QCoreApplication::applicationFilePath()), after = build("after.that", QCoreApplication::applicationFilePath());
+    CHECK(opens(next, helper) == Load::Ok && opens(after, helper) == Load::Ok);
+    // Another helper gets nothing, and one that finds the Keychain locked says so: then nothing is lost.
+    CHECK(opens(next, build("another-helper", helper)) == Load::Unreadable);
+    put(folder + "/locked", "#!/bin/sh\nexit 2\n");
+    QFile::setPermissions(folder + "/locked", QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+    CHECK(opens(next, folder + "/locked") == Load::Unavailable && opens(next, folder + "/gone") == Load::Unavailable);
+    // As builds before v16 wrote it.
+    QJsonObject old = QJsonDocument::fromJson(get(AccountStore::accountFilePath())).object();
+    old["secret"] = QString::fromLatin1(QByteArray("keychain-v2:0123456789abcdef0123456789abcdef").toBase64());
+    put(AccountStore::accountFilePath(), QJsonDocument(old).toJson());
+    CHECK(AccountStore::accounts().size() == 1 && AccountStore::load(read) == Load::Unreadable);
+}
+#endif
 
 static void dialogs() {
     fresh();
@@ -515,15 +597,32 @@ int main(int argc, char* argv[]) {
         fwrite(said.constData(), 1, size_t(said.size()), stdout);
         return 0;
     }
+    if (argc > 1 && !qstrcmp(argv[1], "--load")) {
+        QCoreApplication app(argc, argv);
+        AccountStore::SavedAccount saved;
+        QTextStream(stdout) << int(AccountStore::load(saved)) << Qt::endl;
+        return 0;
+    }
     if (qEnvironmentVariableIsEmpty("ATW_ACCOUNTS_HERE")) {
         QCoreApplication app(argc, argv);
         QTemporaryDir folder;
         const QString there = folder.filePath(QFileInfo(app.applicationFilePath()).fileName()), here = QDir::toNativeSeparators(app.applicationDirPath());
         CHECK(QFile::copy(app.applicationFilePath(), there) && QDir(folder.path()).mkpath("data/lunar"));
         qputenv("ATW_ACCOUNTS_HERE", "1");
+#ifdef Q_OS_MACOS
+        const QString helper = folder.filePath("atw-keychain");
+        CHECK(QFile::copy(ATW_KEYCHAIN, helper) && QFile::setPermissions(helper, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        qputenv("ATW_KEYCHAIN_HELPER", helper.toLocal8Bit());
+#endif
+        qputenv("ATW_KEYCHAIN_SERVICE", "atw.accounts-test." + QByteArray::number(app.applicationPid()));       // apart from a player's own
         qputenv("PATH", here.toLocal8Bit() + QDir::listSeparator().toLatin1() + qgetenv("PATH"));     // Windows finds Qt there
         qputenv("XDG_DATA_HOME", folder.path().toLocal8Bit());                                        // and Linux keeps its key here
         const int code = QProcess::execute(there, app.arguments().mid(1));
+#ifdef Q_OS_MACOS
+        QProcess clean;
+        clean.start("/usr/bin/security", {"delete-generic-password", "-s", qEnvironmentVariable("ATW_KEYCHAIN_SERVICE")});
+        clean.waitForFinished();
+#endif
         return failures || code ? 1 : 0;
     }
     QApplication app(argc, argv);
@@ -534,10 +633,15 @@ int main(int argc, char* argv[]) {
     if (failures)
         return 1;
     const QString part = argc > 1 ? QString::fromLocal8Bit(argv[1]) : QString();
-    const QList<QPair<QString, void (*)()>> parts{{"old", old}, {"store", store}, {"session", session}, {"gate", gate}, {"dialog", dialogs}, {"pipe", pipe}};
+    const QList<QPair<QString, void (*)()>> parts{{"old", old}, {"store", store}, {"session", session}, {"gate", gate}, {"anew", anew}, {"dialog", dialogs}, {"pipe", pipe},
+#ifdef Q_OS_MACOS
+        {"keychain", keychain},
+#endif
+    };
     for (const auto& [name, run] : parts)
         if (part.isEmpty() || part == name)
             run();
+    AccountStore::signOut();        // what lies in a keyring too
     QTextStream(stdout) << (failures ? "FAILED" : "ok") << Qt::endl;
     return failures ? 1 : 0;
 }

@@ -36,6 +36,7 @@
 #include "core/versions/gameversions.h"
 #include "core/versions/versionstore.h"
 #include "core/mods/weavemods.h"
+#include "core/packs/packbook.h"
 #include "core/packs/packservice.h"
 #include "core/shaders/shaderfiles.h"
 #include "core/shaders/shaderservice.h"
@@ -46,12 +47,14 @@
 #include "launch/launchshow.h"
 #include "launch/offlinelauncher.h"
 #include "launch/speedmods.h"
+#include "launch/startlines.h"
 #include "launch/startwords.h"
 #include "gui/widgets/setupdialog.h"
 #include "updater/swap.h"
 #include "util/fs.h"
 #include "util/gamewindow.h"
 #include "util/javahost.h"
+#include "util/lineservice.h"
 #include "util/linuxdesktop.h"
 #include "util/macdesktop.h"
 #include "util/processes.h"
@@ -177,11 +180,35 @@ int chooseSkin() {
         QStandardPaths::writableLocation(QStandardPaths::DownloadLocation), QStringLiteral("Skins (*.png)"));
     if (file.isEmpty())
         return 1;
+    QString readable = file;
+#ifdef Q_OS_MACOS
+    // What was chosen here may be read by this program, and macOS would ask about the game. So it gets a copy.
+    const QString folder = FS::combinePaths(FS::getPackageRoot(), QStringLiteral("data/tmp/chosen-skin"));
+    QDir(folder).removeRecursively();
+    const QString copy = folder + QLatin1Char('/') + QFileInfo(file).fileName();
+    if (QDir().mkpath(folder) && QFile::copy(file, copy))
+        readable = copy;
+#endif
 #ifdef Q_OS_WIN
     _setmode(_fileno(stdout), _O_BINARY);
 #endif
-    const QByteArray path = QDir::toNativeSeparators(file).toUtf8();
+    const QByteArray path = QDir::toNativeSeparators(readable).toUtf8();
     return fwrite(path.constData(), 1, size_t(path.size()), stdout) == size_t(path.size()) && fflush(stdout) == 0 ? 0 : 1;
+}
+
+// The same for the Packs page of all games. Adds what was chosen to the game's folder and prints a line of JSON for each: its name there, or what is wrong.
+int choosePacks(const QString& gameDir) {
+    QWidget owner;
+    placeOverGame(owner, QSize(1200, 720));
+    const QStringList files = QFileDialog::getOpenFileNames(&owner, QStringLiteral("Add resource packs"),
+        QStandardPaths::writableLocation(QStandardPaths::DownloadLocation), QStringLiteral("Resource packs (*.zip)"));
+    for (const QString& file : files) {
+        PackInfo pack;
+        QString error;
+        const QString name = PackSelection::installFile(file, gameDir, PackBook::kIconPixels, pack, &error);
+        LineService::send({{"name", name}, {"error", error}});
+    }
+    return files.isEmpty() ? 1 : 0;
 }
 
 void logLine(const QString& line) {
@@ -834,16 +861,21 @@ int main(int argc, char *argv[]) {
     QCommandLineOption chooseSkinOption("choose-skin", QStringLiteral("Show the system's file window for a skin and print the chosen path"));
     chooseSkinOption.setFlags(QCommandLineOption::HiddenFromHelp);
     parser.addOption(chooseSkinOption);
+    QCommandLineOption choosePacksOption("choose-packs", QStringLiteral("Show the system's file window for resource packs and add them to a game folder"), QStringLiteral("folder"));
+    choosePacksOption.setFlags(QCommandLineOption::HiddenFromHelp);
+    parser.addOption(choosePacksOption);
     QCommandLineOption fromGameOption("from-game", QStringLiteral("Show the sign-in window over the running game"));
     fromGameOption.setFlags(QCommandLineOption::HiddenFromHelp);
     parser.addOption(fromGameOption);
 
     parser.process(app);
 
-    if (parser.isSet(chooseSkinOption) || parser.isSet(fromGameOption))
+    if (parser.isSet(chooseSkinOption) || parser.isSet(choosePacksOption) || parser.isSet(fromGameOption))
         leaveGameEnvironment();
     if (parser.isSet(chooseSkinOption))
         return chooseSkin();
+    if (parser.isSet(choosePacksOption))
+        return choosePacks(parser.value(choosePacksOption));
 
     if (parser.isSet(importOption))
         return importAccount(app, parser.value(importOption));
@@ -959,7 +991,8 @@ int main(int argc, char *argv[]) {
     gate.setPassword(known);
     OtherSessions others(config.msaClientId);
     QStringList notes;
-    bool offlineNow = false, onlyOurs = false, modsSpoke = false;
+    bool offlineNow = false, onlyOurs = false;
+    QString modsSaid;       // about their download
     qint64 gamePid = 0;
     QDateTime startedAt;
     StartWords words;
@@ -975,13 +1008,11 @@ int main(int argc, char *argv[]) {
         launcher.setOfflineMode(offlineNow = offline);
         launcher.setOnlyOurs(onlyOurs);
         launcher.setNotes(notes);
-        const bool first = LaunchShow::neverStarted(config.gameVersion);
-        Preparation::await(version, [&words, first]() {
-            words.say(first ? QStringLiteral("Preparing Minecraft for the first start") : QStringLiteral("Preparing Minecraft with your mods"));
-        });
-        // What the speed mods said about the internet stays until the game itself has something to say.
-        if (!modsSpoke)
-            words.say(QStringLiteral("Starting Minecraft"));
+        const bool first = !classic && LaunchShow::neverStarted(config.gameVersion);
+        words.step(QStringLiteral("Starting Minecraft"));
+        Preparation::await(version, [&words, first]() { words.explain(QLatin1String(first ? StartLines::kFirst : StartLines::kOnce)); });
+        // What went wrong with the download of the speed mods stays.
+        words.explain(modsSaid);
 #ifdef Q_OS_MACOS
         MacDesktop::openGamesStill();
 #endif
@@ -1012,8 +1043,9 @@ int main(int argc, char *argv[]) {
             startShow();
         }
         notes.clear();
-        modsSpoke = false;
-        words.say(classic ? QStringLiteral("Starting Minecraft") : QStringLiteral("Checking your mods"));
+        modsSaid.clear();
+        words.step(classic ? QStringLiteral("Starting Minecraft") : QStringLiteral("Checking your mods"));
+        words.explain({});
         if (onlyOurs)
             notes << QStringLiteral("[Mods] This start leaves out every mod but ATW's own.");
         if (classic || onlyOurs)
@@ -1021,8 +1053,8 @@ int main(int argc, char *argv[]) {
         auto* speedMods = new SpeedMods(version, FS::combinePaths(GameVersions::gameDirectory(config), QStringLiteral("mods")), &app);
         speedMods->ownRenderer = ShaderFiles(version.id, GameVersions::gameDirectory(config)).renderer() == QLatin1String(ShaderFiles::kMetal);
         QObject::connect(speedMods, &SpeedMods::doing, &app, [&](const QString& said) {
-            modsSpoke = !said.isEmpty();
-            words.say(modsSpoke ? said : QStringLiteral("Starting Minecraft"));
+            modsSaid = said;
+            words.explain(said);
         });
         QObject::connect(speedMods, &SpeedMods::finished, &app, [&notes, launch, offline, speedMods]() {
             notes = speedMods->notes;
@@ -1147,22 +1179,21 @@ int main(int argc, char *argv[]) {
     }
 
     QObject::connect(&gate, &AccountGate::ready, &app, startGame);
-    // Usually a second or two. Whoever does not answer is named, and later that it is the connection.
+    // Usually a second or two, and nobody has to hear of it. Then whoever does not answer is named, and later that it is the connection.
     QTimer slowSignIn;
     slowSignIn.setSingleShot(true);
-    QString asked;
     QObject::connect(&gate, &AccountGate::waiting, &app, [&](const QString& forWhom) {
-        asked = forWhom;
-        words.say(QStringLiteral("Renewing your sign-in"));
-        words.sayLater(QStringLiteral("Waiting for ") + forWhom, 2000);
-        slowSignIn.start(8000);
+        words.step(QStringLiteral("Renewing your sign-in"));
+        words.explainLater(StartLines::signIn(forWhom), 4000);
+        slowSignIn.start(10000);
     });
-    QObject::connect(&slowSignIn, &QTimer::timeout, &app, [&]() { words.say(QStringLiteral("Slow internet, waiting for ") + asked); });
+    QObject::connect(&slowSignIn, &QTimer::timeout, &app, [&]() { words.explain(QLatin1String(StartLines::kSlowSignIn)); });
     QObject::connect(&gate, &AccountGate::ready, &slowSignIn, &QTimer::stop);
     QObject::connect(&gate, &AccountGate::cancelled, &slowSignIn, &QTimer::stop);
     QObject::connect(&gate, &AccountGate::asking, &slowSignIn, [&]() {
         slowSignIn.stop();
-        words.say(QString());
+        words.step({});
+        words.explain({});
     });
     QObject::connect(&gate, &AccountGate::asking, &app, [shows]() {
         if (shows)

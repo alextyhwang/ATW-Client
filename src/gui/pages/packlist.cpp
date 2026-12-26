@@ -11,12 +11,16 @@
 #include "gui/style/accent.h"
 #include "gui/style/atwtheme.h"
 #include "gui/widgets/skeleton.h"
+#include "core/look/scenes.h"
+#include "core/shaders/shaderdesk.h"
 
 using namespace AtwTheme;
 using Button = PackRow::Button;
 
 namespace {
 constexpr int kRow = 48;
+constexpr int kShaderRow = 88;     // Off and three of them fit without scrolling
+constexpr int kPicture = 150, kPictureHigh = 84, kLevel = 72;
 constexpr int kHeader = 27;
 constexpr int kPad = 8;
 constexpr int kButton = 24;     // height, and width of the square ones
@@ -92,6 +96,22 @@ void drawIcon(QPainter& painter, const QRect& rect, const PackInfo& pack) {
     painter.drawPixmap(rect, pixmap);
 }
 
+// The card's picture in the middle of its rectangle, read once.
+void drawPicture(QPainter& painter, const QRect& rect, const QString& look) {
+    const qreal ratio = painter.device()->devicePixelRatioF();
+    const QSize size = (QSizeF(rect.size()) * ratio).toSize();
+    const QString key = QStringLiteral("atw-look:%1:%2").arg(look).arg(size.width());
+    QPixmap picture;
+    if (!QPixmapCache::find(key, &picture)) {
+        if (!picture.load(Scenes::shaders() + QLatin1Char('/') + look + QStringLiteral("-card.jpg")))
+            return painter.fillRect(rect, QColor(kPiece));
+        picture = picture.scaled(size, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+        picture = picture.copy((picture.width() - size.width()) / 2, (picture.height() - size.height()) / 2, size.width(), size.height());
+        QPixmapCache::insert(key, picture);
+    }
+    painter.drawPixmap(rect, picture);
+}
+
 void drawArrow(QPainter& painter, const QRectF& face, bool up, const QColor& color) {
     const qreal x = qRound(face.center().x()), y = qRound(face.center().y()) - 4;
     for (int i = 0; i < 4; ++i) {
@@ -106,7 +126,8 @@ public:
     explicit PackDelegate(PackList* list) : QStyledItemDelegate(list), list(list) {}
 
     QSize sizeHint(const QStyleOptionViewItem&, const QModelIndex& index) const override {
-        return {100, list->packs->row(index.row()).kind == PackRow::Kind::Header ? kHeader : kRow};
+        const PackRow& row = list->packs->row(index.row());
+        return {100, row.kind == PackRow::Kind::Header ? kHeader : row.shader ? kShaderRow : kRow};
     }
 
     void paint(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
@@ -133,11 +154,18 @@ public:
         if (row.active)
             painter.fillRect(QRect(r.left(), r.top(), 3, r.height()), tint(Color::Accent));
 
+        if (row.shader) {
+            paintLook(painter, r, index.row(), row);
+            painter.restore();
+            return;
+        }
+        // "Off" of the shaders has no picture.
+        const bool bare = row.alone && row.installedName.isEmpty();
         const QRect icon(r.left() + kPad + 2, r.top() + (r.height() - PackList::kIcon) / 2, PackList::kIcon, PackList::kIcon);
         const bool pending = list->pending(row);
-        if (!pending)
+        if (!pending && !bare)
             drawIcon(painter, icon, row.pack.info);
-        const int left = icon.right() + 1 + 10;
+        const int left = bare ? icon.left() : icon.right() + 1 + 10;
         const int right = r.right() + 1 - kPad - kButtons - 10;
         const bool lone = !pending && row.version.isEmpty() && row.note.isEmpty() && row.description.isEmpty();
         drawText(painter, QRectF(left, lone ? r.top() + (r.height() - 18) / 2 : r.top() + 5, right - left, 18), row.text,
@@ -171,7 +199,30 @@ public:
     }
 
 private:
-    void drawButton(QPainter& painter, const QRect& row, int index, Button button, bool enabled) const {
+    // Picture, name and what it is like; below that how heavy it is, or its three levels while it is in use.
+    void paintLook(QPainter& painter, const QRect& r, int index, const PackRow& row) const {
+        const QRect picture(r.left() + kPad + 2, r.top() + (r.height() - kPictureHigh) / 2, kPicture, kPictureHigh);
+        drawPicture(painter, picture, row.pack.info.path);
+        const int left = picture.right() + 1 + 10, right = r.right() + 1 - kPad - kUse - 6;
+        drawText(painter, QRectF(left, r.top() + 7, right - left, 18), row.text, QColor(Color::ActiveText), true);
+        drawText(painter, QRectF(left, r.top() + 28, right - left, 18), row.note, QColor(Color::Value));
+        if (row.active && row.levels) {
+            for (const Button each : {Button::Low, Button::Medium, Button::High})
+                drawButton(painter, r, index, each, true, int(each) - int(Button::Low) == row.level);
+        } else if (row.version == QLatin1String("Best here")) {
+            const QRectF chip(left, r.top() + 55, QFontMetricsF(painter.font()).horizontalAdvance(row.version) + 16, 22);
+            paintSurface(painter, chip, selectedTabSurface(), 0);
+            drawText(painter, chip.adjusted(8, 0, 0, 0), row.version, QColor(Color::ActiveText));
+        } else {
+            drawText(painter, QRectF(left, r.top() + 57, right - left, 18), row.version, QColor(Color::Label));
+        }
+        if (row.removable())
+            drawButton(painter, r, index, Button::Remove, true);
+        else if (!row.active && row.usable)
+            drawButton(painter, r, index, Button::Use, true);
+    }
+
+    void drawButton(QPainter& painter, const QRect& row, int index, Button button, bool enabled, bool chosen = false) const {
         enabled = enabled && !list->locked;
         const PackList::Spot spot{index, button};
         const bool hovered = enabled && list->hot == spot;
@@ -179,16 +230,16 @@ private:
         QRectF face = PackList::buttonRect(row, button);
         face.setHeight(face.height() - kEdge);
         face.translate(0, depth);
-        Surface surface = tabSurface();
+        Surface surface = chosen ? selectedTabSurface() : tabSurface();
         surface.top = rgbMix(surface.top, enabled ? (hovered ? 0.12 : 0.06) : 0);
         surface.bottom = rgbMix(surface.bottom, enabled ? (hovered ? 0.10 : 0.04) : 0);
         if (hovered)
             surface.glow.setAlphaF(0.22);
         paintSurface(painter, face, surface, kEdge - depth);
-        const QColor color(enabled ? (hovered ? Color::ActiveText : Color::Value) : Color::InactiveText);
-        if (button == Button::Use) {
+        const QColor color(enabled ? (hovered || chosen ? Color::ActiveText : Color::Value) : Color::InactiveText);
+        if (button == Button::Use || PackList::isLevel(button)) {
             const QFontMetricsF metrics(painter.font());
-            const QString text = QStringLiteral("Use");
+            const QString text = button == Button::Use ? QStringLiteral("Use") : ShaderDesk::levelNames()[int(button) - int(Button::Low)];
             painter.setPen(color);
             painter.drawText(QPointF(face.left() + (face.width() - metrics.horizontalAdvance(text)) / 2,
                                      face.top() + (face.height() + metrics.ascent()) / 2), text);
@@ -352,6 +403,10 @@ QRect PackList::buttonRect(const QRect& row, Button button) {
     case Button::Remove: return {right - kButton, top, kButton, kButton};
     case Button::Down: return {right - 2 * kButton - kGap, top, kButton, kButton};
     case Button::Up: return {right - kButtons, top, kButton, kButton};
+    case Button::Low:
+    case Button::Medium:
+    case Button::High:
+        return {row.left() + kPad + 2 + kPicture + 10 + (int(button) - int(Button::Low)) * (kLevel + kGap), row.bottom() + 1 - kButton - 8, kLevel, kButton};
     case Button::None: break;
     }
     return {};
@@ -363,8 +418,9 @@ PackList::Spot PackList::spotAt(const QPoint& position) const {
         return {};
     const PackRow& row = packs->row(index.row());
     const QRect rect = visualRect(index);
-    for (const Button button : {Button::Use, Button::Up, Button::Down, Button::Remove}) {
-        const bool shown = button == Button::Use ? !row.active && row.usable
+    for (const Button button : {Button::Use, Button::Up, Button::Down, Button::Remove, Button::Low, Button::Medium, Button::High}) {
+        const bool shown = isLevel(button) ? row.shader && row.active && row.levels
+                         : button == Button::Use ? !row.active && row.usable
                          : button == Button::Up ? row.active && !row.first
                          : button == Button::Down ? row.active && !row.last : row.removable();
         if (shown && buttonRect(rect, button).contains(position))
@@ -393,6 +449,8 @@ void PackList::trigger(int index, Button button) {
         emit moveRequested(row, 1);
     else if (button == Button::Down && row.active && !row.last)
         emit moveRequested(row, -1);
+    else if (isLevel(button) && row.active && row.levels)
+        emit levelRequested(int(button) - int(Button::Low));
 }
 
 bool PackList::viewportEvent(QEvent* event) {
@@ -445,6 +503,14 @@ void PackList::keyPressEvent(QKeyEvent* event) {
         case Qt::Key_Down:
             if (move) {
                 trigger(index, event->key() == Qt::Key_Up ? Button::Up : Button::Down);
+                return;
+            }
+            break;
+        case Qt::Key_Left:
+        case Qt::Key_Right:
+            if (const PackRow& row = packs->row(index); row.active && row.levels) {
+                const int next = qBound(0, row.level + (event->key() == Qt::Key_Left ? -1 : 1), 2);
+                trigger(index, Button(int(Button::Low) + next));
                 return;
             }
             break;

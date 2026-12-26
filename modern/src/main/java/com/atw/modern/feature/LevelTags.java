@@ -31,6 +31,8 @@ public final class LevelTags {
     private HypixelBedwarsProvider provider;
     private volatile boolean busy;
     private int wait;
+    /** Whether nothing stands before a player. Looked up once a tick: with a crowd it costs more than the drawing. */
+    private final Map<AbstractClientPlayer, Boolean> clear = new java.util.IdentityHashMap<>();
 
     private LevelHeadConfig config() {
         if (config == null) {
@@ -71,6 +73,7 @@ public final class LevelTags {
     }
 
     public void leave() {
+        clear.clear();
         if (!asked.isEmpty()) asked.clear();
     }
 
@@ -80,6 +83,7 @@ public final class LevelTags {
     }
 
     public void tick() {
+        clear.clear();
         if (busy || ++wait % EVERY != 0 || !enabled() || !BaseAlert.hypixel() || !provider.isReady()) return;
         long now = System.currentTimeMillis();
         Map<UUID, String> want = new LinkedHashMap<>();
@@ -110,7 +114,7 @@ public final class LevelTags {
             if (tag == null || p.isInvisible() || p.isShiftKeyDown() || !p.isAlive() || p.distanceToSqr(Mc.mc().player) > 4096) continue;
             Vec3 at = Mc.at(p, partial).add(0, p.getBbHeight() + 0.82, 0);
             double[] on = view.at(at);
-            if (on != null) seen.add(new Object[] {on, tag, Mc.sees(view.eye(), at)});
+            if (on != null) seen.add(new Object[] {on, tag, clear.computeIfAbsent(p, one -> Mc.sees(view.eye(), at))});
         }
         seen.sort((a, b) -> Double.compare(((double[]) b[0])[2], ((double[]) a[0])[2]));
         for (Object[] each : seen) {

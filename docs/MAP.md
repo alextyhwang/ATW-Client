@@ -22,8 +22,7 @@ rooms is on.
 
 - 1.16.5: an OpenGL program, as on 1.8.9.
 - 1.17 to 1.21.1: a `ShaderInstance`. 1.21.2 to 1.21.4: a `CompiledShaderProgram`.
-- 1.21.5: a `RenderPipeline` as a layer of the interface. Drawing straight to the screen flickers there, because Lunar draws the interface into a picture and shows
-  that for several frames.
+- 1.21.5: a `RenderPipeline` as a layer of the interface, so it goes wherever the interface goes.
 - 1.21.6 and later: a `RenderPipeline` as one more shape of the interface. So OpenGL, Vulkan and mods for Metal need nothing extra.
 
 Traps:
@@ -52,6 +51,28 @@ Lunar's settings count](../weave-mods/optimal-zone/README.md). On newer versions
 - The big map is on B on newer versions, because M and N open Lunar's waypoints there. Enter frees the pointer on it.
 
 One map costs as much as ours alone did. Both together cost 0.1 to 0.2 ms more a frame.
+
+## Fresh in every frame
+
+With HUD caching on, Lunar draws the HUD into a picture and shows that for 50 ms: 20 times a second. A map in it turns in steps while the world is smooth. So the map stays out of the
+picture, and everything else stays in.
+
+| | What Lunar keeps | Where our map is drawn |
+| --- | --- | --- |
+| 1.8.9 | single HUD items | as Lunar's minimap item, which `LunarMapHook` tells Lunar never to keep |
+| 1.16.5 to 1.20.4 | all of `Gui.render` | after the vignette or the spyglass, or right before `Gui.render` when there is neither (`game/MapTurn`) |
+| 1.20.5 and later | all of `Gui.render`, from 26.2 on `Hud.extractRenderState` | at the end of the camera overlays: vignette, spyglass, pumpkin (`HudMixin`) |
+
+- Lunar draws the overlays itself in every frame, before it shows its picture. So one place serves with caching, without it, and on 1.21.6 and 1.21.7, where the launcher turns it off.
+- Aim Point, Arrow Path and the tags of Level Head are drawn at the same place, right before the map, which covers them.
+- **Everything else of the HUD lies over the map**: hotbar, chat, tab list, titles, F3 and Lunar's other mods, the same with caching and without. The game's crosshair stays away while the big map is shown.
+- Never hook the map to the end of the HUD's drawing. That is inside the picture on every newer version, however early or late our mixin is applied. `Atw.hud` is there, for what may be 50 ms old.
+- Up to 1.21.5 the interface is sorted by depth, and the map is moved far back (`Canvas.below`). Without it the picture of the HUD vanishes behind the map. What is still waiting to be drawn has
+  to be sent before Lunar draws into its picture (`Canvas.flush`).
+- The patched Lunar item (`Patch.drawn`) is not kept either. It only tells the place.
+
+Check it with the [test driver](../modern/README.md#test-it): `mapdraws 1000` has to say 1000 times for the map and for each mark, and in the pictures of `mapfilm NAME 24` the map has to differ from one to the next. Keep
+a frame well below 50 ms, or even a kept picture is new each time.
 
 ## Caves and rooms
 

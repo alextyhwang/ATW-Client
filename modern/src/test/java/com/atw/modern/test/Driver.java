@@ -46,7 +46,7 @@ public final class Driver implements Runnable {
         say("ready");
     }
 
-    private static void say(String line) {
+    static void say(String line) {
         System.out.println("[ATWTEST] " + line);
     }
 
@@ -60,7 +60,7 @@ public final class Driver implements Runnable {
         //#if MC >= 12000
         Watch.tick();
         //#endif
-        if (Bench.running()) return;
+        if (Bench.running() || MapFilm.running()) return;
         //#if MC >= 260400
         if (Film.running()) return;
         //#endif
@@ -364,19 +364,7 @@ public final class Driver implements Runnable {
                 // snap [NAME]: the game's own picture. Programs outside often see a Vulkan window black, and no more of a window than the screen has room for.
                 if (!with.isEmpty() && !with.matches("[a-zA-Z0-9_.-]+")) throw new IllegalArgumentException(with);
                 if (!with.isEmpty()) new java.io.File(Mc.mc().gameDirectory, "screenshots/" + with + ".png").delete();
-                net.minecraft.client.Screenshot.grab(Mc.mc().gameDirectory, with.isEmpty() ? null : with + ".png",
-                        //#if MC < 11700
-                        Mc.mc().getWindow().getWidth(), Mc.mc().getWindow().getHeight(),
-                        //#endif
-                        //#if MC >= 260200
-                        Mc.mc().gameRenderer.mainRenderTarget(),
-                        //#else
-                        Mc.mc().getMainRenderTarget(),
-                        //#endif
-                        //#if MC >= 12106
-                        1,
-                        //#endif
-                        said -> say("snap " + said.getString()));
+                picture(with.isEmpty() ? null : with, said -> say("snap " + said));
                 break;
             case "picture": {
                 // The first button without words, such as the recipe book's.
@@ -400,6 +388,8 @@ public final class Driver implements Runnable {
                 //#endif
                 break;
             case "big": Atw.minimap.big = !Atw.minimap.big; break;
+            case "mapdraws": MapFilm.count(Integer.parseInt(with)); wait = 1; break;
+            case "mapfilm": MapFilm.film(with); wait = 1; break;
             case "mapcost": {
                 // The map's tick once more, timed: what it costs while the player rests, whatever the frame rate is held at.
                 String[] w = with.split(" ");
@@ -445,6 +435,8 @@ public final class Driver implements Runnable {
                     default: Atw.minimap.zoom(with);
                 }
                 break;
+            case "tags": for (var one : fakes) Atw.tags.put(new LevelTag(one.getUUID(), "&7[&a212*&7] ", "&f4.21")); break;
+            case "pearl": me.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ENDER_PEARL)); break;
             case "tag": Atw.tags.put(new LevelTag(fakes.get(0).getUUID(), "&7[&a212*&7] ", "&f4.21")); break;
             case "packs": say("packs " + PackList.chosen()); break;
             case "state":
@@ -762,7 +754,7 @@ public final class Driver implements Runnable {
                 }
                 break;
             }
-            //#if MC >= 260300
+            //#if MC == 260401
             case "sunsides": com.atw.modern.shaders.SunSides.wanted = with.equals("on"); break;
             //#endif
             //#if MC == 260401
@@ -826,7 +818,24 @@ public final class Driver implements Runnable {
 
     private static KeyMapping key(String name) {
         var o = Mc.mc().options;
-        return name.equals("use") ? o.keyUse : name.equals("forward") ? o.keyUp : name.equals("attack") ? o.keyAttack : o.keyJump;
+        return name.equals("use") ? o.keyUse : name.equals("forward") ? o.keyUp : name.equals("attack") ? o.keyAttack : name.equals("list") ? o.keyPlayerList : o.keyJump;
+    }
+
+    /** The game's own picture into screenshots. Without a name it gets the time. */
+    static void picture(String name, java.util.function.Consumer<String> then) {
+        net.minecraft.client.Screenshot.grab(Mc.mc().gameDirectory, name == null ? null : name + ".png",
+                //#if MC < 11700
+                Mc.mc().getWindow().getWidth(), Mc.mc().getWindow().getHeight(),
+                //#endif
+                //#if MC >= 260200
+                Mc.mc().gameRenderer.mainRenderTarget(),
+                //#else
+                Mc.mc().getMainRenderTarget(),
+                //#endif
+                //#if MC >= 12106
+                1,
+                //#endif
+                said -> then.accept(said.getString()));
     }
 
     static void turn(LocalPlayer me, float yaw, float pitch) {

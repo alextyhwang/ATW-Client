@@ -84,7 +84,7 @@ public:
     int width = 0, height = 0;
     std::thread thread;
     std::atomic<bool> stop{false}, isReady{false}, hasFailed{false}, visible{false}, hasArrived{false}, hurried{false}, toSpawn{false};
-    std::atomic<double> expected{-1};
+    std::atomic<double> expected{-1}, lands{2};
     std::mutex lock;        // over, said and kept
     struct Over { QImage image; QPoint at; bool changed = false; } over[Film::kLayers];
     QImage kept;

@@ -61,6 +61,8 @@ the letters of LAUNCH break into squares and become the title, and the button be
     somewhere else jumps in the Dock instead.
   - A game that starts in full screen waits with that until its own window has the keyboard, so also until the player is back (`WindowMode.start`, 1.8.9 on the Mac). While the launcher
     still had it, the window filled the screen but the game went on drawing the size from before. The loading window stays over the other programs until that is done.
+  - **A game is above other programs only while it is in use**, on every version. GLFW, SDL and Java put a full-screen window over everything, the menu bar too, and SDL (since 26.3) leaves it there when the player
+    goes to another program. `front.mm` watches `setLevel:` and takes the window down when the player leaves and up when they are back (`scripts/tests/front_test.mm`, with a window nobody can see).
   - When a game ended and macOS gave the front to whichever program was next, the launcher may take it: the player did not go there (`MacDesktop::inFront`). After Quit it comes at once.
   - Windows keeps it on top only while the loading window or the game is in front.
 - Full screen is read from Lunar's `optionsLC.txt`, which wins over `options.txt`.
@@ -68,9 +70,31 @@ the letters of LAUNCH break into squares and become the title, and the button be
 - Esc or the end of the game end it, and so do 150 seconds on 1.8.9 and 10 minutes on newer versions, which may prepare their mods for minutes.
 - With less motion, movement becomes fades. `ATW_LAUNCH_SHOW=0` in the environment starts the game without it.
 
-**The line above the bar** says what happens now. `StartWords` has it until the game's window is there, from what Java writes into its log; then `Steps` (newer versions) or Lunar's own list
-(1.8.9). A server that has not answered for 2 s is named, after 8 s it is the internet that is slow. The same step for 7 s gets other words ("Still loading mods"). The bar never goes back, and
-creeps on a little while there is no news.
+### The words of a start
+
+`src/launch/startlines.cpp` has all of them. What studies say about waiting, and what is only opinion: [research/waiting.md](research/waiting.md).
+
+| Start | Above the bar | Below it |
+| --- | --- | --- |
+| Usual, 3 to 12 s | one line about ATW, the same to the end | 1.8.9: Space for Hypixel |
+| Longer | another line after 12 s, unless the menu comes within 6 | the same |
+| Much slower than the last starts (1.8 times and 15 s), or 25 s without any to compare with | that it is slow and still loading | lines about ATW, where Hypixel is not offered |
+| First of a newer version that is not prepared | that it can take minutes | lines about ATW from the start |
+| Mods or files changed | that the next one is quick again | the same after 4 s |
+| Speed mods are downloaded, or the sign-in has no answer for 4 s | the megabytes, or who is waited for | the same |
+
+- **Our own steps are never shown.** `doing` and the words in `at` are only for `StartGuess`.
+- The loading line stays at the track's left edge and the percentage at its right edge, so changing from 9% to 10% never moves either side. A dark fade rises from the track behind both and keeps them readable where the flight is bright. It comes in with the track, and launcher and game draw the same one, or it would jump when the game takes over.
+- A line is true for this version and for what the player has set: `Need` names the switch or key it depends on, and it is left out when that was changed. It is one sentence of at most 45 letters
+  that somebody understands who never played. No basics of Minecraft, nothing many servers forbid, no jokes.
+- A line comes again only after all others were there. One that was not on the screen for 2.5 s counts as not seen, so the next start has it again (`lines` in `data/tmp/launch-show`).
+- Nothing takes a line's place before it stood for 2.5 s, and it fades. From the moment the menu is ready nothing changes.
+- The launcher writes what stands above its bar into `line`, and the game's loading screen draws that (`Show.line`), so nothing changes between the two. Without the launcher's window, and when packs load later,
+  the game says "Loading".
+- `startwords_test` checks length, order, versions and that the mods still have those keys; `startwords_test list` prints all lines. `show_test` plays starts: `words`, `reasons`, `slow`, `bar`.
+
+**The bar goes by time.** What is left of it goes over what is left of the wait (`toGo`: `StartGuess`, and the camera's landing), a little slower first and faster at the end. So it never goes back, never rests at a step
+and is full when the menu can be seen. The game's own count leaps: with it the bar stood still for up to two seconds on the way, and for two more at 100 %.
 
 ### The flight
 

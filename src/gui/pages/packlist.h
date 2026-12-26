@@ -49,6 +49,7 @@ signals:
     void useRequested(const PackRow& row);
     void removeRequested(const PackRow& row);
     void moveRequested(const PackRow& row, int up);   // 1 up, -1 down
+    void levelRequested(int level);                   // of the look in use
 
 protected:
     bool viewportEvent(QEvent* event) override;
@@ -66,6 +67,7 @@ private:
         bool operator==(const Spot& other) const { return row == other.row && button == other.button; }
     };
     static QRect buttonRect(const QRect& row, PackRow::Button button);
+    static bool isLevel(PackRow::Button button) { return button >= PackRow::Button::Low; }
     Spot spotAt(const QPoint& position) const;
     void setHot(const Spot& spot);
     void trigger(int row, PackRow::Button button);

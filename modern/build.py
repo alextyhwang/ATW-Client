@@ -238,7 +238,7 @@ def build(version, options):
         # Before names are changed: whether everything our mixins reach for is there in this version.
         hooks = subprocess.run([java, "-cp", os.pathsep.join([str(options.checks), *asm(cache)]), "Hooks", str(named), str(game), *api, *libraries], capture_output=True, text=True)
         if hooks.returncode:
-            return version, False, hooks.stderr[-3000:] + hooks.stdout
+            return version, False, f"looking for the hooks ended with {hooks.returncode}\n" + hooks.stderr[-3000:] + hooks.stdout
         out = options.out / f"ATW-{version}.jar"
         if plain:
             shutil.copyfile(named, out)
@@ -246,7 +246,7 @@ def build(version, options):
             run = subprocess.run([java, "-cp", os.pathsep.join([str(cache / "classes"), *map(str, tools.values())]), "Remap", "mod", str(named), str(out), str(root), *libraries, *api],
                                  capture_output=True, text=True)
             if run.returncode:
-                return version, False, run.stderr[-3000:]
+                return version, False, f"changing the names ended with {run.returncode}\n" + run.stderr[-3000:] + run.stdout[-1000:]
         return version, True, f"{out.stat().st_size >> 10} KB"
     finally:
         shutil.rmtree(work, ignore_errors=True)

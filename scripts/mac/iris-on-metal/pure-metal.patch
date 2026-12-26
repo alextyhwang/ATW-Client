@@ -31,7 +31,7 @@ index dc4cc143059b24912697ede4c97c04f69cb249a3..4bc8f0cc56b204555291631d9764808d
  moddev_version=2.0.150
  
 -version=1.4.0
-+version=1.4.0+atw.2
++version=1.4.0+atw.3
  group=io.github.imcinq
 diff --git a/src/main/java/io/github/imcinq/puremetal/backend/Metal4Config.java b/src/main/java/io/github/imcinq/puremetal/backend/Metal4Config.java
 index 0aafe0ffbcae9dab743962b3fea5ae0cc7514e7f..32368c7d173628d0df00c223a242ba3312b7c416 100644
@@ -1015,7 +1015,7 @@ index fec9736f282fb30a1841edb43e829260321f1ef1..1f7f5c01a35142921b9260c1a7d931c4
      private static boolean autoScale;
      /** The step Auto Render Scale picked; session-only. */
      private static int autoStep = MAX_SCALE;
-+    /** ATW: with a shader pack the size follows the screen's rate by itself, unless the player wants it full (packScale=full). */
++    /** ATW: with a shader pack the size follows the screen's rate by itself, if the player wants that (packScale=auto). */
 +    private static boolean packScale = false;
 +    /** ATW: the step packs ended at the last time, so that the next start begins there. */
 +    static int packStep;
@@ -1071,7 +1071,7 @@ index fec9736f282fb30a1841edb43e829260321f1ef1..1f7f5c01a35142921b9260c1a7d931c4
          autoScale = Boolean.parseBoolean(p.getProperty("renderScaleAuto", "false").trim());
 +        packScale = !"full".equals(p.getProperty("packScale", "full").trim());
 +        try {
-+            packStep = 0;
++            packStep = Math.clamp(Integer.parseInt(p.getProperty("packStep", "0").trim()), 0, AutoScale.PACK_STEPS.length - 1);
 +        } catch (NumberFormatException e) {
 +            packStep = 0;
 +        }

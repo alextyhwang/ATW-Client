@@ -10,6 +10,8 @@
 #include <QUrl>
 #include <QWidget>
 
+#include "auth/msaauth.h"
+
 class FaceStore;
 class MsaAuth;
 class QLabel;
@@ -62,6 +64,7 @@ private:
     MsaAuth* auth;
     FaceStore* faces;
     QString clientId, password, name, uuid, code;
+    MinecraftAccount unsaved;       // signed in, but it could not be written down
     bool remember = false, noMinecraft = false;
     QUrl page;
     State now = State::Idle;

@@ -7,12 +7,17 @@
 #include <QCoreApplication>
 #include <QDesktopServices>
 #include <QDir>
+#include <QDragEnterEvent>
+#include <QFileDialog>
+#include <QFileInfo>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMimeData>
 #include <QPointer>
 #include <QPushButton>
 #include <QShowEvent>
+#include <QStandardPaths>
 #include <QStyle>
 #include <QThreadPool>
 #include <QTimer>
@@ -21,11 +26,21 @@
 
 #include <algorithm>
 
+#include "core/look/scenes.h"
 #include "core/packs/packversion.h"
 #include "core/versions/gameversions.h"
 #include "gui/style/atwtheme.h"
 #include "gui/widgets/segmentswitch.h"
 #include "util/fs.h"
+
+// Zips and folders. Whether they are packs is seen when they are added.
+static QStringList packsIn(const QMimeData* data) {
+    QStringList paths;
+    for (const QUrl& url : data->urls())
+        if (const QString path = url.toLocalFile(); path.endsWith(QLatin1String(".zip"), Qt::CaseInsensitive) || (!path.isEmpty() && QFileInfo(path).isDir()))
+            paths << path;
+    return paths;
+}
 
 PacksPage::PacksPage(Config& config, QWidget* parent) : ConfigurationPage(config, parent) {
     search = new QLineEdit();
@@ -56,6 +71,7 @@ PacksPage::PacksPage(Config& config, QWidget* parent) : ConfigurationPage(config
             return desk.use(QString());
         change([&](PackSelection::Choice& edited) { PackBook::remove(edited, row.installedName); });
     });
+    connect(list, &PackList::levelRequested, &desk, &ShaderDesk::setLevel);
     connect(list, &PackList::moveRequested, this, [this](const PackRow& row, int up) {
         change([&](PackSelection::Choice& edited) { PackBook::move(edited, row.installedName, up); });
     });
@@ -63,6 +79,14 @@ PacksPage::PacksPage(Config& config, QWidget* parent) : ConfigurationPage(config
     status = new QLabel();
     status->setObjectName(QStringLiteral("setupStatus"));
     status->setWordWrap(true);      // or a long line makes the page wider than the window
+    add = new QPushButton(QStringLiteral("Add"));
+    add->setCursor(Qt::PointingHandCursor);
+    add->setToolTip(QStringLiteral("A resource pack you downloaded. You can also drop it here"));
+    connect(add, &QPushButton::clicked, this, [this]() {
+        addFiles(QFileDialog::getOpenFileNames(window(), QStringLiteral("Add resource packs"), QStandardPaths::writableLocation(QStandardPaths::DownloadLocation),
+                                               QStringLiteral("Resource packs (*.zip)")));
+    });
+    setAcceptDrops(true);
     QPushButton* openFolder = new QPushButton(QStringLiteral("Open Folder"));
     openFolder->setCursor(Qt::PointingHandCursor);
     connect(openFolder, &QPushButton::clicked, this, [this]() {
@@ -73,6 +97,8 @@ PacksPage::PacksPage(Config& config, QWidget* parent) : ConfigurationPage(config
     QHBoxLayout* footer = new QHBoxLayout();
     footer->setContentsMargins(0, 0, 0, 0);
     footer->addWidget(status, 1);
+    footer->addWidget(add);
+    footer->addSpacing(8);
     footer->addWidget(openFolder);
 
     QVBoxLayout* layout = new QVBoxLayout(this);
@@ -196,6 +222,7 @@ void PacksPage::lookAtShaders() {
 // The desk's rows as this list draws them.
 static QVector<PackRow> shaderRows(const ShaderDesk& desk) {
     QVector<PackRow> rows;
+    const bool pictures = !Scenes::shaders().isEmpty();     // a package without them has plain rows
     for (const ShaderRow& each : desk.rows()) {
         PackRow row;
         row.kind = each.kind == ShaderRow::Kind::Header ? PackRow::Kind::Header : each.kind == ShaderRow::Kind::Hint ? PackRow::Kind::Hint : PackRow::Kind::Pack;
@@ -203,7 +230,10 @@ static QVector<PackRow> shaderRows(const ShaderDesk& desk) {
         row.version = each.note;
         row.note = each.line;
         row.installedName = row.pack.info.path = each.key;
+        row.shader = pictures && each.kind == ShaderRow::Kind::Look;
         row.active = each.active;
+        row.levels = row.active && desk.hasLevels();
+        row.level = row.levels ? desk.level() : -1;
         row.usable = row.first = row.last = row.alone = true;
         rows << row;
     }
@@ -273,6 +303,54 @@ void PacksPage::use(const PackRow& row) {
     });
 }
 
+void PacksPage::addFiles(const QStringList& paths) {
+    checkGame();
+    if (paths.isEmpty() || running || adding)
+        return;
+    setProblem({});
+    adding = true;
+    updateStatus();
+    QPointer<PacksPage> page(this);
+    QThreadPool::globalInstance()->start([page, paths, dir = book.gameDir]() {
+        QVector<QPair<PackInfo, QString>> added;
+        QString error;
+        for (const QString& path : paths) {
+            PackInfo pack;
+            const QString name = PackSelection::installFile(path, dir, PackBook::kIconPixels, pack, &error);
+            if (!name.isEmpty())
+                added.append({pack, name});
+        }
+        QMetaObject::invokeMethod(QCoreApplication::instance(), [page, dir, added, error]() {
+            if (!page)
+                return;
+            page->adding = false;
+            if (dir == page->book.gameDir) {
+                for (const auto& [pack, name] : added)
+                    page->book.addInstalled(pack, name);
+                if (!added.isEmpty())
+                    page->change([&](PackSelection::Choice& edited) {
+                        for (const auto& [pack, name] : added)
+                            if (pack.listed)
+                                page->book.use(pack, name, edited);
+                    });
+            }
+            if (!error.isEmpty())
+                page->setProblem(error);
+            page->updateStatus();
+        }, Qt::QueuedConnection);
+    });
+}
+
+void PacksPage::dragEnterEvent(QDragEnterEvent* event) {
+    if (!shaders() && !running && !adding && !packsIn(event->mimeData()).isEmpty())
+        event->acceptProposedAction();
+}
+
+void PacksPage::dropEvent(QDropEvent* event) {
+    event->acceptProposedAction();
+    addFiles(packsIn(event->mimeData()));
+}
+
 void PacksPage::change(const std::function<void(PackSelection::Choice&)>& edit) {
     checkGame();
     if (running)
@@ -298,10 +376,15 @@ void PacksPage::setProblem(const QString& message) {
 
 void PacksPage::updateStatus() {
     list->setLocked(running || adding);
+    add->setVisible(!shaders());
+    add->setEnabled(!running && !adding);
     if (shaders())
         return status->setText(running ? QStringLiteral("Change shaders in the game while it runs.") : !problem.isEmpty() ? problem : desk.status());
     status->setText(running ? QStringLiteral("Change packs in the game while it runs.")
                     : adding ? QStringLiteral("Adding the pack...")
                     : !problem.isEmpty() ? problem
-                    : soon.shows() ? QStringLiteral("Looking for packs...") : QString());
+                    : soon.shows() ? QStringLiteral("Looking for packs...")
+                    : list->model()->rowCount() == 0 ? (search->text().trimmed().isEmpty() ? QStringLiteral("No packs. Add or drop a pack.")
+                                                                                           : QStringLiteral("No matching packs."))
+                    : QString());
 }

@@ -17,6 +17,7 @@
 #include <QImage>
 #include <QMap>
 #include <QPainter>
+#include <QRegularExpression>
 #include <QTemporaryDir>
 #include <QTextStream>
 #include <QtEndian>
@@ -414,6 +415,55 @@ static void testSelection(const QString& dir) {
     CHECK(!PackSelection::gameRunning(dir));
 }
 
+// macOS asks about these folders, so nothing looks into them by itself there. ATW_TEST_GUARDED makes the other systems do the same.
+static void testGuarded(const QString& dir) {
+    const QString home = dir + "/player", game = dir + "/player/Downloads/ATW/game";
+    qputenv("ATW_TEST_HOME", home.toUtf8());
+    const PackPlaces::Home at = PackPlaces::home();
+    const QByteArray bytes = zip({{"pack.mcmeta", meta("1")}});
+    save(at.minecraft + "/resourcepacks/Mine.zip", bytes);
+    save(home + "/Downloads/Loaded.zip", bytes);
+    save(home + "/Desktop/MultiMC/instances/One/resourcepacks/A.zip", bytes);
+    save(home + "/Documents/curseforge/minecraft/Instances/Two/resourcepacks/B.zip", bytes);
+    save(home + "/Downloads/PrismLauncher/instances/Three/resourcepacks/C.zip", bytes);
+    save(home + "/Downloadsother/resourcepacks/D.zip", bytes);
+    save(game + "/resourcepacks/Ours.zip", bytes);
+    save(at.minecraft + "/launcher_profiles.json", "{\"profiles\":{\"a\":{\"gameDir\":\"" + home.toUtf8() + "/Documents\"},\"b\":{\"gameDir\":\"" + home.toUtf8() + "/Downloadsother\"}}}");
+    QDir().mkpath(home + "/Documents/resourcepacks");
+    const auto inside = [&]() {
+        QStringList found;
+        for (const PackPlace& place : PackPlaces::all(game))
+            if (!place.folder.startsWith(game) && (place.folder + '/').contains(QRegularExpression("/player/(Downloads|Documents|Desktop)/")))
+                found << place.folder;
+        return found.size();
+    };
+#ifndef Q_OS_MACOS
+    CHECK(inside() == 5 && !PackPlaces::guarded(home + "/Downloads", at));
+#endif
+    qputenv("ATW_TEST_GUARDED", "1");
+    CHECK(inside() == 0);
+    CHECK(PackPlaces::guarded(home + "/Downloads", at) && PackPlaces::guarded(home + "/downloads/x/y", at) && PackPlaces::guarded("/Volumes/USB/packs", at));
+    CHECK(!PackPlaces::guarded(home + "/Downloadsother", at) && !PackPlaces::guarded(at.minecraft, at) && !PackPlaces::guarded(home + "/.lunarclient", at));
+    QStringList all;
+    for (const PackPlace& place : PackPlaces::all(game)) all << place.folder;
+    // Our own folder counts wherever the player put it.
+    CHECK(all.size() == 3 && all.first() == game + "/resourcepacks" && all.contains(home + "/Downloadsother/resourcepacks"));
+#ifndef Q_OS_WIN
+    CHECK(QFile::link(home + "/Documents", home + "/link") && PackPlaces::guarded(home + "/link/resourcepacks", at));
+#endif
+    qunsetenv("ATW_TEST_GUARDED");
+    qunsetenv("ATW_TEST_HOME");
+
+    // What the player chose or dropped may lie anywhere.
+    PackInfo pack;
+    QString error;
+    const QString mine = dir + "/chosen";
+    CHECK(PackSelection::installFile(home + "/Downloads/Loaded.zip", mine, 36, pack, &error) == "Loaded.zip" && pack.listed && load(mine + "/resourcepacks/Loaded.zip") == bytes);
+    save(dir + "/Holiday.zip", zip({{"photo.png", "x"}}));
+    CHECK(PackSelection::installFile(dir + "/Holiday.zip", mine, 36, pack, &error).isEmpty() && error == "Holiday.zip is not a resource pack.");
+    CHECK(PackSelection::installFile(dir + "/gone.zip", mine, 36, pack, &error).isEmpty() && QDir(mine + "/resourcepacks").entryList(QDir::Files).size() == 1);
+}
+
 static void testCatalog() {
     PackCatalog catalog;
     FoundPack a, b;
@@ -628,6 +678,7 @@ int main(int argc, char** argv) {
     testKinds(scratch.path());
     testCache(app, scratch.path());
     testSelection(scratch.path());
+    testGuarded(scratch.path());
     testCatalog();
     testBook();
     QTextStream(stdout) << (failures ? "FAILED" : "OK") << Qt::endl;

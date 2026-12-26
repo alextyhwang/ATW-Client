@@ -20,6 +20,8 @@ public:
 
     // Before anything has happened: seconds from the click to the menu.
     double whole() const { return expected; }
+    // The same when earlier starts say it, otherwise 0.
+    double usual() const { return wholes.isEmpty() ? 0 : expected; }
     // This step is reached. Counts once for each name.
     void reached(const QByteArray& step, double at);
     // Seconds from now until the menu; never quite nothing.

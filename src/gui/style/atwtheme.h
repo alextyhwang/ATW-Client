@@ -30,7 +30,7 @@ namespace Color {
     inline constexpr QRgb Label = 0x929292;
     inline constexpr QRgb Value = 0xBFBFBF;
     inline constexpr QRgb InputText = 0x6C6C6C;
-    inline constexpr QRgb InactiveText = 0x5C5C60;
+    inline constexpr QRgb InactiveText = 0xB0B0B5;
     inline constexpr QRgb ActiveText = 0xE7EDF9;
     inline constexpr QRgb Accent = 0x4779D8;
     inline constexpr QRgb AccentLight = 0x5487E4;

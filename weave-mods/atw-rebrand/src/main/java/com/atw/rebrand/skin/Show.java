@@ -44,7 +44,32 @@ public final class Show {
         return base;
     }
 
-    /** Passes the bar and what is loading on to the launcher. */
+    /** What the loading screen says without the launcher's window. */
+    static final String PLAIN = "Loading";
+    private static final long AGAIN = 100_000_000L;
+    private static String line = PLAIN;
+    private static float bar;
+    private static long read;
+
+    /** The words above the launcher's bar: a line about ATW, or why this start takes long (src/launch/startlines.cpp). Ours are the same, so nothing changes when its window goes. */
+    static String line() { ask(); return line; }
+
+    /** How full the launcher's bar is now. */
+    static float bar() { ask(); return bar; }
+
+    private static void ask() {
+        long now = System.nanoTime();
+        if (FOLDER == null || read != 0 && now - read < AGAIN) return;
+        read = now;
+        try {
+            String words = Files.readString(FOLDER.resolve("line")).trim();
+            line = Type.canDraw(words) ? words : PLAIN;
+        } catch (IOException none) { /* As before. */ }
+        try { bar = Math.max(bar, Math.min(1, Float.parseFloat(Files.readString(FOLDER.resolve("progress")).trim()))); }
+        catch (IOException | NumberFormatException none) { /* As before. */ }
+    }
+
+    /** Tells the launcher how far the game is and with what. */
     static void loading(float done, String what) {
         if (FOLDER == null || done - told < 0.004f && told >= 0 && what.equals(said)) return;
         told = done;

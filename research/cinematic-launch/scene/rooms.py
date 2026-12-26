@@ -11,9 +11,9 @@ from build import Scene,drips
 from flight import Flight,U
 ROOMS,START,LAST=4,-344,-44      # a gap every 64 blocks; the last one stands at x = -44
 GAP=(-1,27)                           # what is the same in every gap
-FINAL=(34,23,80,-105,2,74)            # the camera of the 26.4 picture
+FINAL=(30,23.4,80,-99,1.5,56)         # the camera of the 26.4 picture
 AIR='air'
-F=Flight((4000,90,4000),LAST,ROOMS,FINAL,58,18,-14,film=(0,1))      # the film has the crystals and the camp; two rooms are enough for a usual start
+F=Flight((4000,90,4000),LAST,ROOMS,FINAL,58,18,-20,reach=(17,6),end_seconds=13,film=(0,1))      # the film has the crystals and the camp; two rooms are enough for a usual start
 ph,zc,yc,cut=F.ph,F.zc,F.yc,F.cut
 
 def build():

@@ -174,7 +174,7 @@ public final class Minimap {
     }
 
     /** Off: in the tick itself. Can change while the game runs. */
-    public static boolean groundLater = Boolean.parseBoolean(System.getProperty("atw.groundLater", "true"));
+    public static boolean groundLater = Boolean.parseBoolean(System.getProperty("atw.groundLater", com.atw.modern.Atw.AFTER_TICK));
     /** The look at the ground for the last tick, at the beginning of the next frames, where nothing is being drawn yet: what is in view first, then the big map while it is only prepared. */
     private final com.atw.optimalzone.map.AfterTick pieces = new com.atw.optimalzone.map.AfterTick(0, this::lookAtGround, this::prepareBig);
     private double groundX, groundY, groundZ;
@@ -306,7 +306,10 @@ public final class Minimap {
         return big ? MapArt.bigSize((int) (Canvas.width() / unit), (int) (Canvas.height() / unit)) : MapArt.SMALL;
     }
 
-    /** With the game's own HUD. The pointer's screen (MapScreen) draws the big map itself. */
+    /** Whether the big map was drawn in this frame, so that the crosshair stays away. */
+    public boolean covers;
+
+    /** Under the game's own HUD. The pointer's screen (MapScreen) draws the big map itself. */
     public void draw(Canvas canvas, float partial) {
         this.partial = partial;
         if (Mc.screen() instanceof MapScreen) return;
@@ -324,6 +327,7 @@ public final class Minimap {
         if (world != Mc.mc().level || Mc.screen() != null && !(Mc.screen() instanceof MapScreen) && !Mc.screen().getClass().getSimpleName().equals("ChatScreen") && !Selftest.running() && !arranging) return;
         TerrainCache surface = caches[big ? BIG : SMALL];
         if (surface == null) return;
+        covers = big;
         MapChange change = inside.change();
         change.step(System.nanoTime());
         double unit = big || !linked ? unit() : LunarMap.pixels() / Canvas.scale(), width = Canvas.width() / unit, height = Canvas.height() / unit;

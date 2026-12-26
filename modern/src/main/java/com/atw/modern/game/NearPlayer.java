@@ -7,7 +7,7 @@ import net.minecraft.world.level.Level;
 /** The game asks of each player whether they are a spectator and alive before it looks how far away they are. The other way round the answer is the same. */
 public final class NearPlayer {
     /** Can change while the game runs. */
-    public static boolean distanceFirst = Boolean.parseBoolean(System.getProperty("atw.distanceFirst", "true"));
+    public static boolean distanceFirst = Boolean.parseBoolean(System.getProperty("atw.distanceFirst", com.atw.modern.Atw.AFTER_TICK));
 
     private static boolean told;
 

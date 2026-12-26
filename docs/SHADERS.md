@@ -21,6 +21,8 @@ single settings are, opens only from our buttons: "Advanced" on the page and "Ir
 **Three looks, no more**: Complementary Reimagined, the most used by far, BSL, the classic that works everywhere, and MakeUp, the most used light one, for weak computers. A new one takes the place of another. Each has
 Low, Medium and High, the pack's own presets, and the page shows only these; every single setting is behind "Advanced". A pack that is no longer among them stays in use where somebody has it, under "Your own".
 
+The launcher's list shows each look as a card with its picture (`NAME-card.jpg`), one line, and how heavy it is; the look in use has Low, Medium and High there as buttons (`PackList::levelRequested`, or the left and right arrow keys). Off and the three fit without scrolling. A package without the pictures has plain rows, and the levels only in the game.
+
 **A look is offered only where it was seen**: in a world on that version and renderer, with outlines, minimap and world marks. After looking, write it down:
 
 ```powershell

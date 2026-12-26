@@ -1,0 +1,184 @@
+"""wild.py: takes in the open, in land the game made itself or that scripts/scenes built. The picture game saves the land ("save" step), a version's way is
+planned through it, and what is added is only the hills with the passages in them and what is told by the version."""
+import gzip, os, struct
+from pathlib import Path
+import numpy as np
+from takes import BACK, LONG, Room, bent, turn, ease
+
+
+class Land:
+    def __init__(s, name, turned=False):
+        """turned: as a turned film sees it (takes.Film)."""
+        f = gzip.open(Path(os.environ['SCENES_LAB']) / f'land/{name}.land')
+        s.names = [f.read(struct.unpack('>H', f.read(2))[0]).decode().removeprefix('minecraft:') for _ in range(struct.unpack('>i', f.read(4))[0])]
+        *corner, x, y, z = struct.unpack('>6i', f.read(24))
+        s.corner = np.array(corner)
+        s.a = np.frombuffer(f.read(), '>u2').reshape(y, z, x)
+        if turned:
+            s.a, s.names, s.corner = s.a[:, ::-1, ::-1], [turn(n) for n in s.names], np.array([-corner[0] - x, corner[1], -corner[2] - z])
+        s.solid = ~s.are('air', 'cave_air', 'void_air', 'water', 'short_grass', 'tall_grass', 'fern', 'large_fern', 'leaf_litter', 'red_shrub', 'snow[', 'light', 'vine', 'pink_petals',
+                         'wildflowers', 'dandelion', 'poppy', 'azure_bluet', 'oxeye', 'cornflower', 'lily', 'allium', 'bush', 'dead_bush', 'firefly', 'sweet_berry', 'seagrass', 'kelp', 'tall_seagrass')
+        s.ground = s.solid & ~s.are('leaves', 'log', 'wood', 'bee', 'cactus', 'bamboo', 'mushroom')
+
+    def are(s, *names):
+        def like(n):
+            n = n.split('[')[0] if not any(q.endswith('[') for q in names) else n
+            return any(n == q or n.startswith(q) or ('_' + q) in n for q in names)
+        return np.array([like(n) for n in s.names])[s.a]
+
+    def height(s):
+        """The y of the highest ground in each column, by z and x."""
+        up = s.ground[::-1]
+        return np.where(up.any(0), s.ground.shape[0] - 1 - up.argmax(0), 0) + s.corner[1]
+
+    def at(s, x, z):
+        return int(s.height()[int(z - s.corner[2]), int(x - s.corner[0])])
+
+    def map(s, out, ways=(), scale=4):
+        """A picture from above, with the ways of takes over it."""
+        from PIL import Image, ImageDraw
+        h = s.height().astype(float)
+        top = s.solid[::-1].argmax(0)
+        names = s.a[::-1][top, np.arange(h.shape[0])[:, None], np.arange(h.shape[1])[None]]
+        colors = {'water': (50, 90, 200), 'red_': (190, 50, 40), 'orange_': (225, 130, 40), 'yellow_': (225, 200, 60), 'leaves': (60, 140, 60), 'grass': (110, 170, 80), 'sand': (220, 210, 150), 'snow': (240, 245, 250),
+                  'stone': (130, 130, 130), 'dirt': (130, 95, 65), 'cherry': (240, 160, 200), 'ice': (150, 190, 250), 'log': (90, 60, 40)}
+        table = np.array([next((c for k, c in colors.items() if k in n.split('[')[0]), (150, 140, 130)) for n in s.names], float)
+        water = s.are('water').any(0) & (s.are('water')[::-1].argmax(0) < top)
+        img = table[names]
+        img[water] = (50, 90, 200)
+        shade = np.clip(1 + (h - np.roll(h, 1, 1)) * .10, .6, 1.4)[..., None]
+        img = Image.fromarray(np.clip(img * shade, 0, 255).astype(np.uint8)).resize((h.shape[1] * scale, h.shape[0] * scale), 0)
+        d = ImageDraw.Draw(img)
+        for x in range(-(-s.corner[0] // 20) * 20, s.corner[0] + h.shape[1], 20):
+            d.text(((x - s.corner[0]) * scale, 0), str(x), fill=(255, 255, 255))
+        for z in range(-(-s.corner[2] // 20) * 20, s.corner[2] + h.shape[0], 20):
+            d.text((0, (z - s.corner[2]) * scale), str(z), fill=(255, 255, 255))
+        for t in ways:
+            f = np.array(t.way(4, 1))
+            xy = [((p[0] + t.home[0] - s.corner[0]) * scale, (p[2] + t.home[2] - s.corner[2]) * scale) for p in f]
+            d.line(xy, fill=(255, 255, 255), width=3)
+            for p, q in list(zip(f, xy))[::4]:
+                y = np.radians(p[3])
+                d.line((*q, q[0] - 24 * np.sin(y), q[1] + 24 * np.cos(y)), fill=(255, 0, 255), width=2)
+        img.save(out)
+
+
+def hill(look, seed=264, grass='grass_block', under='dirt', plants=(), deep=14, trees=None, bushes=('oak_leaves',), moss='moss_block'):
+    """The passage of an open take: a low rock with a cave, grown over with bushes and moss, wide enough below to stand on the land."""
+    s = Room((-BACK, -11 - deep, -19), (BACK + LONG + 1, 28 + deep, 38), seed)
+    dy, dz, ledge = bent(s)
+    n1, n2, n3 = s.noise(9, 3), s.noise(5, 2), s.noise(12, 2)
+    end = np.clip(np.minimum(s.X + BACK + 1, LONG + 1 - s.X) / 7, 0, 1) ** .5
+    wide = 6.4 + 1.6 * end + 1.8 * n3 + 1.2 * n1 + np.maximum(0, -dy - 3) * .30
+    hull = (np.abs(dz) < wide * np.sqrt(np.clip(1 - np.maximum(0, dy / (6.2 + 1.2 * end + 1.3 * n1)) ** 2.2, 0, 1))) & (dy < 9.5)
+    hull &= (s.X > -BACK + 1.2 * n1) & (s.X < LONG - 1.2 * n2 + .5)
+    hull |= (np.sqrt(dz ** 2 + dy ** 2) < 5.6)
+    look.rock(s, hull, s.noise(*look.band))
+    hole = np.sqrt((dz / (3.3 + n1 * .7 - ledge)) ** 2 + (dy / (3.7 + n2 * .8)) ** 2) < 1
+    s.put(hole, 'air')
+    s.put(hole & (dy < -2.6), look.floor)
+    s.put(hole & (dy < -1.7) & (np.abs(dz) > 2.3), look.floor)
+    outside = ~hole & (s.a == 0)
+    top = (s.a > 0) & ~hole & np.roll(outside, -1, 0) & (dy > -12)
+    for k in (1, 2):
+        s.put(np.roll(top, -k, 0) & (s.a > 0) & ~hole & (np.sqrt(dz ** 2 + dy ** 2) > 5.4), under)
+    s.put(top, grass)
+    # The sides: moss, and bushes that hang over the edge and frame the openings.
+    skin = np.zeros(s.n, bool)
+    for axis in (1, 2):
+        for k in (1, -1):
+            skin |= np.roll(outside, k, axis)
+    skin &= (s.a > 0) & ~hole & ~top
+    s.put(skin & (n1 > -.25), moss)
+    bush = np.zeros(s.n, bool)
+    for axis, k in ((0, 1), (1, 1), (1, -1), (2, 1), (2, -1)):
+        bush |= np.roll((skin | top) & (n2 > .05) & (s.r.random(s.n) < .62), k, axis)
+    bush &= (s.a == 0) & (np.sqrt(dz ** 2 + dy ** 2) > 4.6)
+    for k, name in enumerate(bushes):
+        s.put(bush & (np.floor((n3 + 1.2) * 3).astype(int) % len(bushes) == k), f'{name}[distance=1,persistent=true,waterlogged=false]')
+    up = np.roll(top, 1, 0) & (s.a == 0)
+    pick = s.r.random(s.n)
+    low = 0
+    for name, chance in plants:
+        s.put(up & (pick >= low) & (pick < low + chance), name)
+        low += chance
+    look.dress(s, np.abs(dz) + np.abs(dy) > 2.4, 2)
+    if look.glow:
+        s.put(s.is_('air') & (s.r.random(s.n) < look.many), 'light[level=%d,waterlogged=false]' % look.glow)
+    s.put((np.abs(dz) < 1.6) & (np.abs(dy) < 1.4) & (s.a > 0) & ~s.is_('light['), 'air')
+    if trees:
+        trees(s, up)
+    # Some light on the rock around the opening one flies toward, which mostly lies in its own shadow.
+    s.put((s.a == 0) & (np.abs(s.X + BACK + 1.5) < 1) & (np.sqrt(dz ** 2 + dy ** 2) > 3) & (np.sqrt(dz ** 2 + dy ** 2) < 8) & (s.r.random(s.n) < .05), 'light[level=11,waterlogged=false]')
+    return s
+
+
+def glade(s, t, land, x, z, wide, long=None):
+    """No trees in an oval of the land (its own x and z): room for what stands there."""
+    h = land.height()
+    long = long or wide
+    gx, gz = s.X + t.home[0], s.Z + t.home[2]
+    i, k = np.clip((gx - land.corner[0]).astype(int), 0, h.shape[1] - 1), np.clip((gz - land.corner[2]).astype(int), 0, h.shape[0] - 1)
+    inside = ((gx - x) / wide) ** 2 + ((gz - z) / long) ** 2 < 1
+    s.put(inside & (s.Y + t.home[1] > h[k, i]) & (s.a == 0), 'air')
+
+
+def around(t, high=46, low=30, wide=40, seed=3):
+    """An empty room for what is added to the land along a take. Cells that stay empty leave the land as it is."""
+    ends = [t.last] if t.last else [t.final[:3]]
+    xs, ys, zs = zip(*([tuple(p) for p in t.p[::200]] + [tuple(e) for e in ends]))
+    x0, x1 = -BACK - 4, int(max(xs)) + (LONG + 4 if t.last else 14)
+    if t.last:
+        x1 = int(t.last[0]) + LONG + 4
+    z0, z1 = int(min(zs)) - wide // 2, int(max(zs)) + wide // 2
+    y0, y1 = int(min(ys)) - low, int(max(ys)) + high // 2
+    return Room((x0, y0, z0), (x1 - x0, y1 - y0, z1 - z0), seed)
+
+
+def finish(s, t, gate, land, radius=2.6):
+    """The passages, the free way between them, and beside the voxel file one that puts the land back."""
+    s.paste(gate)
+    if t.last:
+        s.paste(gate, t.last)
+    far, how = s.away(t)
+    i, j, k = s.corner + t.home - land.corner
+    y, z, x = s.n
+    a, b = [max(0, -v) for v in (j, k, i)], [min(m, n - v) for m, n, v in zip(s.n, land.a.shape, (j, k, i))]
+    solid = np.zeros(s.n, bool)
+    solid[a[0]:b[0], a[1]:b[1], a[2]:b[2]] = land.solid[j + a[0]:j + b[0], k + a[1]:k + b[1], i + a[2]:i + b[2]]
+    between = (how > t.out - 1) & (how < (t.into + 1 if t.last else 1e9))
+    clear = (far < radius) & between & (solid | (s.a > 0)) & ~s.is_('air', 'light[')
+    # A tree in the way goes as a whole, and what grew on freed ground too: loose ends in the air would be seen.
+
+    def here(cells):
+        m = np.zeros(s.n, bool)
+        m[a[0]:b[0], a[1]:b[1], a[2]:b[2]] = cells[j + a[0]:j + b[0], k + a[1]:k + b[1], i + a[2]:i + b[2]]
+        return m
+
+    logs, leaves = here(land.are('log', 'wood')), here(land.are('leaves'))
+    from scipy.ndimage import label
+    from scipy.spatial import cKDTree
+    parts, _ = label(logs, np.ones((3, 3, 3)))
+    felled = np.unique(parts[logs & clear])
+    if len(felled) and logs.any():
+        gone = logs & np.isin(parts, felled[felled > 0])
+        at = np.argwhere(logs)
+        near = parts[tuple(at[cKDTree(at).query(np.argwhere(leaves))[1]].T)]
+        crown = np.zeros(s.n, bool)
+        crown[leaves] = np.isin(near, felled[felled > 0])
+        clear |= (gone | crown) & (s.a == 0)
+    s.put(clear, 'air')
+    small = here(~land.solid & ~land.are('air', 'cave_air', 'water'))
+    for _ in range(2):
+        s.put(small & (np.roll(s.is_('air'), 1, 0) | ((far < radius) & between)) & (s.a == 0), 'air')
+    back = Room(s.corner, (x, y, z), 1)
+    old = np.zeros(s.n, int)
+    old[a[0]:b[0], a[1]:b[1], a[2]:b[2]] = land.a[j + a[0]:j + b[0], k + a[1]:k + b[1], i + a[2]:i + b[2]]
+    changed = s.a > 0
+    kinds = np.unique(old[changed])
+    if len(kinds) > 254:
+        raise SystemExit('too many kinds of blocks to put back')
+    for n in kinds:
+        back.a[changed & (old == n)] = back.id(land.names[n])
+    s.back = back
+    return s

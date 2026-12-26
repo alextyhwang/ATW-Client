@@ -1,5 +1,5 @@
 //
-// Finds resource packs in the places Minecraft launchers keep them, plus Downloads. It
+// Finds resource packs in the places Minecraft launchers keep them, plus Downloads (not on the Mac, see guarded()). It
 // lists known folders only, reads new or changed packs on a few background threads and
 // remembers the rest in data/cache/packs.bin by path, size and time.
 //
@@ -38,6 +38,9 @@ struct Home {
     bool test = false;
 };
 Home home();
+// macOS asks the player when a program reads this: Downloads, Desktop, Documents, iCloud, folders of other programs, other disks. Nothing here looks there by itself;
+// what is chosen in the system's file window or dropped needs no permission. Always false on Windows and Linux.
+bool guarded(const QString& path, const Home& at);
 // The folder the game loads packs from.
 QString gameFolder(const QString& gameDir);
 // Existing pack folders, this client's first. Without a game folder, only those of others.

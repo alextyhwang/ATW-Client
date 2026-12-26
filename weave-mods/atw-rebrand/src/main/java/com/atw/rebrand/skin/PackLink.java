@@ -84,6 +84,9 @@ final class PackLink extends LauncherLink {
 
     void use(Row row) { JsonObject order = order("use"); order.addProperty("key", row.key); send(order); }
 
+    /** The system's file window, and what is chosen there is in use. */
+    void add() { send(order("add")); }
+
     void remove(Row row) { JsonObject order = order("remove"); order.addProperty("name", row.installed); send(order); }
 
     void move(Row row, int up) {

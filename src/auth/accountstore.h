@@ -2,8 +2,8 @@
 // Saved Microsoft sign-ins. The current one is in config/account.dat, every other one in
 // config/accounts/<localId>/account.dat; choosing an account swaps the files. That name is
 // what the release scripts and .gitignore look for, so all of them stay out of packages.
-// Each file stands alone. The system seals it for this computer and this user (version 1: Windows DPAPI, a Mac Keychain
-// entry, keyring.h on Linux), so nobody has to invent a password. Players who want one get version 2, encrypted with a key
+// Each file stands alone. The system seals it for this computer and this user (version 1: Windows DPAPI, with
+// a key from keyring.h on the Mac and Linux), so nobody has to invent a password. Players who want one get version 2, encrypted with a key
 // derived from their master password, which also opens on another computer.
 // Lunar's accounts.json receives only the short-lived Minecraft token. A package with more
 // versions has two Lunars and so two of these files; both always get the same.
@@ -39,7 +39,7 @@ namespace AccountStore {
         Locked,        // password-protected; call again with the master password
         WrongPassword, // the master password does not open this file
         Unavailable,   // OS secret store or account file cannot currently be read
-        Unreadable     // sealed on another PC or for another user, or damaged
+        Unreadable     // sealed on another PC, for another user or by another build on the Mac, or damaged
     };
 
     QString accountFilePath();
@@ -51,6 +51,11 @@ namespace AccountStore {
     LoadStatus open(SavedAccount& saved, QString& password, QString* error = nullptr);
     // True when account.dat is a version 2 (master password) file.
     bool isPasswordProtected();
+    // And the player wanted it. Until December 23, 2026 every sign-in had to have one, and files of that time, or made with
+    // --headless-sign-in, don't say so. A new sign-in asks for the password only then.
+    bool choseMasterPassword();
+    // Why a sign-in is Unreadable, for the player.
+    QString sealedElsewhere();
     // Non-secret display metadata only. Never decrypts or touches Keychain,
     // and does not establish that the saved sign-in can be used.
     bool savedAccountMetadata(QString* name = nullptr);

@@ -1,16 +1,20 @@
 // The launcher's own window without a screen, clicked through: what the setup offers, and the launcher that hides for the game.
-//   setup_test packs|played|line|fast|hide|crash|open|settings|mods|tiles|crown|looks|fetch|skeleton [OUT]
+//   setup_test packs|played|line|fast|hide|crash|open|settings|mods|dropped|tiles|crown|looks|fetch|skeleton [OUT]
 // hide, crash and open work on a real screen too, with QT_QPA_PLATFORM=windows, xcb, wayland or cocoa: then the made-up game's window takes the keyboard.
 #include <QAbstractButton>
 #include <QBuffer>
 #include <QApplication>
 #include <QElapsedTimer>
+#include <QDropEvent>
 #include <QKeyEvent>
+#include <QMimeData>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPushButton>
 #include <QTabBar>
 #include <QEventLoop>
+#include <QFile>
+#include <QScrollBar>
 #include <QLabel>
 #include <QLineEdit>
 #include <QTextStream>
@@ -22,7 +26,11 @@
 #include "config/config.h"
 #include "gui/mainwindow.h"
 #include "gui/mods/modabout.h"
+#include "core/packs/packselection.h"
+#include "core/shaders/shaderlooks.h"
+#include "core/versions/gameversions.h"
 #include "gui/pages/packlist.h"
+#include "gui/pages/packspage.h"
 #include "gui/pages/skinpage.h"
 #include "gui/style/atwtheme.h"
 #include "gui/widgets/fetchbutton.h"
@@ -37,6 +45,7 @@
 #include "gui/widgets/setupcards.h"
 #include "gui/widgets/skeleton.h"
 #include "gui/widgets/valuefield.h"
+#include "util/fs.h"
 #include "package.h"
 #include "person.h"
 #include "shop.h"
@@ -341,6 +350,25 @@ static void looks(const QString& out) {
     }
     Package::put(game + "options.txt", "resourcePacks:[\"Blocks\"]\nincompatibleResourcePacks:[]\n");
     Package::put("config/settings.json", "{\"version\": \"1.8.9\"}");
+    // One of our looks is in use, as a pack without content. The cards' pictures show Minecraft and are not in the repository: made up without them.
+    for (const ShaderLook& look : ShaderLooks::all()) {
+        const QString card = QStringLiteral("branding/shaders/") + look.id + QStringLiteral("-card.jpg"), real = QStringLiteral(ATW_SOURCE "/res/menu/shaders/") + look.id + QStringLiteral("-card.jpg");
+        Package::put(card, "");
+        QFile::remove(Package::path(card));
+        if (!QFile::copy(real, Package::path(card))) {
+            QImage made(320, 180, QImage::Format_RGB32);
+            made.fill(QColor::fromHsv(look.name.size() * 40 % 360, 120, 150));
+            made.save(Package::path(card));
+        }
+        if (look.id != QLatin1String("reimagined"))
+            continue;
+        const QString file = look.seen.value("1.8.9").values().constFirst().name;
+        QByteArray profiles;
+        for (int i = 0; i < 3; ++i)
+            profiles += "profile." + look.profiles[i].toLatin1() + "=SHADOW_QUALITY=" + QByteArray::number(i + 1) + "\n";
+        Package::put(game + "shaderpacks/" + file + "/shaders/shaders.properties", profiles);
+        Package::put(game + "optionsshaders.txt", "shaderPack=" + file.toUtf8() + "\n");
+    }
     MainWindow window;
     window.show();
     window.resize(608, 785);
@@ -406,6 +434,26 @@ static void looks(const QString& out) {
     rest(50);
     CHECK(!rowOf("Blocks").isValid() && !search->isVisible());
     picture("shaders");
+    // The look in use has its three levels on its card, and a click changes them.
+    PackListModel* model = static_cast<PackListModel*>(list->model());
+    const auto card = [&]() {
+        for (int i = 0; i < model->rowCount(); ++i)
+            if (model->row(i).shader && model->row(i).active)
+                return i;
+        return -1;
+    };
+    CHECK(card() >= 0 && model->row(card()).levels);
+    CHECK(list->verticalScrollBar()->maximum() == 0);       // Off and all three without scrolling
+    for (const int level : {2, 0}) {
+        const QRect row = list->visualRect(model->index(card(), 0));
+        const QPointF at(row.left() + 170 + level * 76 + 20, row.bottom() - 18);
+        for (const QEvent::Type type : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+            QMouseEvent event(type, at, list->viewport()->mapToGlobal(at), Qt::LeftButton, type == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton, Qt::NoModifier);
+            QApplication::sendEvent(list->viewport(), &event);
+        }
+        CHECK(until([&]() { return card() >= 0 && model->row(card()).level == level; }));
+        picture(level ? "shader-high" : "shader-low");
+    }
 }
 
 // The arrows get a version at once, without picking it and one after the other, and end a download again. OUT gets pictures.
@@ -748,6 +796,44 @@ static void typedValue() {
 }
 
 // A skin leaves the list by its small X or by Delete, and only that one.
+// A pack from anywhere, dropped on the Packs tab: it is in the game's folder and in use. Anything else is refused in words. With OUT a picture of the tab.
+static void dropped(const QString& out) {
+    ready();
+    Package::put("config/settings.json", "{\"version\": \"1.8.9\"}");
+    Package::put("elsewhere/Mine.zip", Package::jar("pack.mcmeta", "{\"pack\": {\"pack_format\": 1, \"description\": \"Made up\"}}"));
+    Package::put("elsewhere/Holiday.zip", Package::jar("photo.txt", "x"));
+    MainWindow window;
+    window.show();
+    QTabBar* tabs = window.findChild<QTabBar*>("mainTabBar");
+    PacksPage* page = window.findChild<PacksPage*>();
+    CHECK(tabs && page);
+    if (!tabs || !page)
+        return;
+    for (int i = 0; i < tabs->count() && !page->isVisible(); ++i) {
+        tabs->setCurrentIndex(i);
+        rest(300);
+    }
+    CHECK(page->isVisible());
+    rest(1500);     // the first look is over
+    QMimeData data;
+    data.setUrls({QUrl::fromLocalFile(FS::getPackageRoot() + "/elsewhere/Mine.zip"), QUrl::fromLocalFile(FS::getPackageRoot() + "/elsewhere/Holiday.zip")});
+    QDragEnterEvent enter(QPoint(50, 50), Qt::CopyAction, &data, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(page, &enter);
+    CHECK(enter.isAccepted());
+    QDropEvent drop(QPointF(50, 50), Qt::CopyAction, &data, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(page, &drop);
+    rest(1500);
+    const QString game = GameVersions::gameDirectory(Config::load());
+    CHECK(QFile::exists(PackPlaces::gameFolder(game) + "/Mine.zip") && !QFile::exists(PackPlaces::gameFolder(game) + "/Holiday.zip"));
+    CHECK(PackSelection::read(game).packs.contains("Mine.zip"));
+    bool said = false;
+    for (const QLabel* label : page->findChildren<QLabel*>())
+        said |= label->text() == "Holiday.zip is not a resource pack.";
+    CHECK(said);
+    if (!out.isEmpty())
+        window.grab().save(out + "/packs-added.png");
+}
+
 static void tiles() {
     LookTiles list({3, 2, 8, {16, 32}});
     list.resize(330, 300);
@@ -1012,6 +1098,8 @@ int main(int argc, char* argv[]) {
         skeleton(QString::fromLocal8Bit(argc > 2 ? argv[2] : ""));
     else if (part == QLatin1String("settings"))
         settings(), typedValue();
+    else if (part == QLatin1String("dropped"))
+        dropped(QString::fromLocal8Bit(argc > 2 ? argv[2] : ""));
     else if (part == QLatin1String("tiles"))
         tiles();
     else if (part == QLatin1String("crown"))

@@ -24,7 +24,7 @@
    "id": "makeup",
    "project": "makeup-ultra-fast-shaders",
    "name": "MakeUp Ultra Fast",
-   "line": "Moving plants, clear water, shadows on High",
+   "line": "Water and moving plants",
    "weight": "light",
    "profiles": [
     "shadowless_low",
@@ -137,7 +137,7 @@
    "id": "reimagined",
    "project": "complementary-reimagined",
    "name": "Complementary",
-   "line": "Soft light and clear water",
+   "line": "Soft light, clear water",
    "weight": "heavy",
    "profiles": [
     "LOW",
@@ -255,7 +255,7 @@
    "id": "bsl",
    "project": "bsl-shaders",
    "name": "BSL",
-   "line": "Soft light and warm colors",
+   "line": "Warm light, soft colors",
    "weight": "heavy",
    "profiles": [
     "LOW",
