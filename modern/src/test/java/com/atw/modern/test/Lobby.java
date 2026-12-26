@@ -50,7 +50,7 @@ import net.minecraft.world.scores.criteria.ObjectiveCriteria;
 /**
  * Plays the lobby of 1.8.9 (scripts/benchmarks/lobby_scene.py wrote it down) in a world on this computer: the same players at the same places in the same tick, and the
  * camera's same way. The ground is set by the game's own server; whoever is there exists only in this client, so nothing goes over a network.
- * Steps: lobby build FILE, lobby enter, lobby round NAME [ticks], lobby side a|b STEP, lobby mix even|odd|off, lobby frames FOLDER, lobby at SECOND, lobby show on|off, lobby outlines on|off, lobby record start|FILE.
+ * Steps: lobby hold on|off, lobby build FILE, lobby enter, lobby round NAME [ticks], lobby side a|b STEP, lobby mix even|odd|off, lobby frames FOLDER, lobby at SECOND, lobby show on|off, lobby outlines on|off, lobby record start|FILE.
  */
 final class Lobby {
     private static final int ROUND = 400, PLAYER = -1000, STAND = -3000, FRAME = -5000, HEIGHT = 200;
@@ -104,6 +104,7 @@ final class Lobby {
                 name = w[1].split(" ")[0];
                 say("ROUND " + name);
                 return true;
+            case "hold": hold(w[1].equals("on")); return true;
             case "end": return name == null;
             case "at": { double t = at() - Double.parseDouble(w[1]); return t >= 0 && t < .2; }
             default: throw new IllegalArgumentException(with);
@@ -299,7 +300,7 @@ final class Lobby {
 
     static void tick() {
         ticked = true;
-        if (!on || Mc.mc().level == null) return;
+        if (!on || held != 0 || Mc.mc().level == null) return;
         if (tick == 0) began = System.nanoTime();
         for (String[] w : TICKS.get(tick)) try { happens(w); } catch (Exception wrong) { say("ERROR " + String.join(" ", w) + ": " + wrong); on = false; return; }
         tick = (tick + 1) % ROUND;
@@ -368,7 +369,16 @@ final class Lobby {
 
     // ---- The camera and the frames ----
 
-    private static double at() { return (System.nanoTime() - began) / 1e9; }
+    private static double at() { return ((held != 0 ? held : System.nanoTime()) - began) / 1e9; }
+
+    /** Since when nobody and nothing moves, 0 while it does: the round's clock, everybody in it and the camera, for two pictures of the same moment. The step "pause only" stops the game's own clock. */
+    private static long held;
+
+    private static void hold(boolean on) {
+        long now = System.nanoTime();
+        if (!on && held != 0) began += now - held;
+        held = on ? now : 0;
+    }
 
     static String place() { return PARTS[Math.max(0, part())]; }
 

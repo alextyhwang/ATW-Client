@@ -48,7 +48,7 @@ def steps(out, a, rounds, extra, unseen=False):
     # The world stands still, and only the switch changes between the two pictures. The game's clock for a frame stops with it.
     if a.still:
         for part, second in zip(('stand', 'turn', 'walk', 'fight', 'list'), (2, 5, 9.3, 14, 18)):
-            play += [f'lobby at {second}; pause only; wait 3', *(f'lobby set {a.still} {value}; wait 2; snap lobby-{part}-{value}; wait 2' for value in ('true', 'false', 'true')), 'close; wait 10']
+            play += [f'lobby at {second}; lobby hold on; pause only; wait 5', *(f'lobby set {a.still} {value}; wait 2; snap lobby-{part}-{name}; wait 3' for name, value in (('on', 'true'), ('off', 'false'), ('again', 'true'))), 'close; lobby hold off; wait 5']
     return [one.strip() for step in play for one in step.split('; ')] + ['wait 20', 'mark lobby done', 'quit']
 
 
