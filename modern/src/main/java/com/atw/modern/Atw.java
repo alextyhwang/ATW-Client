@@ -38,10 +38,12 @@ public final class Atw {
         }
     }
 
-    /** Whether work of a tick that nobody waits for comes in the frames after it. By itself only on the versions it was measured on. */
+    public static final boolean MAC = System.getProperty("os.name", "").startsWith("Mac");
+
+    /** Whether work of a tick that nobody waits for comes in the frames after it. By itself only on the versions and systems it was measured on. */
     public static final String AFTER_TICK =
             //#if MC == 260401 || MC == 260300
-            "true";
+            String.valueOf(!MAC);
             //#else
             "false";
             //#endif

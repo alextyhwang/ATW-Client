@@ -16,10 +16,14 @@ public final class Skins {
     /** By the game's texture: true, false, or anything else while nobody has looked yet. */
     private static final Map<Object, Object> CLEAR = Collections.synchronizedMap(new WeakHashMap<>());
 
+    /** Only bodies ask. Else every small picture would be copied for nothing. */
+    private static final boolean wanted = "1".equals(System.getenv("ATW_COPIES_BODIES"));
+
     private Skins() {}
 
     /** A whole picture has gone to this texture. */
     public static void sent(Object texture, NativeImage picture) {
+        if (!wanted) return;
         if (picture.format() != NativeImage.Format.RGBA || (long) picture.getWidth() * picture.getHeight() > LARGEST) { CLEAR.remove(texture); return; }
         int[] points = picture.getPixelsABGR();
         Object looking = new Object();

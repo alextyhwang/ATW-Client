@@ -3,6 +3,7 @@ package com.atw.modern.crowd;
 
 import com.atw.fast.crowd.Bones;
 import com.atw.fast.crowd.CopyShader;
+import com.atw.fast.crowd.Net;
 import com.atw.fast.crowd.Runs;
 import com.atw.fast.crowd.Shelf;
 import com.atw.modern.Atw;
@@ -102,7 +103,8 @@ public final class CopiesOld {
     private static final java.util.TreeMap<String, Integer> WHY = new java.util.TreeMap<>();
     private static boolean why(String reason) { if (LOG) WHY.merge(reason, 1, Integer::sum); return false; }
 
-    private static boolean broken, reported, pack = true;
+    private static boolean reported, pack = true, closed;
+    private static final Net NET = new Net(error -> Atw.log("Copies are off, the game draws all things: " + error));
     private static int frame, taken;
     /** Between the beginning and the end of the world: only then somebody clears up after us. */
     private static boolean world;
@@ -115,7 +117,7 @@ public final class CopiesOld {
     }
 
     private static boolean take(ItemDisplayContext where, Matrix4fc m, MultiBufferSource buffers, int light, int overlay, int[] tints, List<BakedQuad> quads, RenderType type, FoilType foil) {
-        if (!on || broken || pack) return LOG && on && why(broken ? "broken" : "a shader pack");
+        if (!on || NET.broken() || pack) return LOG && on && why(NET.broken() ? "broken" : "a shader pack");
         if (where == ItemDisplayContext.GUI || where.firstPerson() || quads.isEmpty()) return why("in " + where);
         if (!games(buffers)) return why("somebody else's buffer: " + buffers.getClass().getName());
         try {
@@ -147,7 +149,7 @@ public final class CopiesOld {
             }
             if (LOG) why("rides along");
             return true;
-        } catch (RuntimeException | LinkageError error) { stop(error); return false; }
+        } catch (RuntimeException | LinkageError error) { NET.stop(error); return false; }
     }
 
     /** Whether this is drawn in this frame and by the game. Lunar records what stands still once, in a buffer of its own, and plays that back: a copy would be missing in it for good. */
@@ -168,7 +170,7 @@ public final class CopiesOld {
 
     /** The game wants the corners of this model, everybody has turned and hidden its parts. True when it rides along. */
     public static boolean take(Model<?> model, PoseStack pose, VertexConsumer out, int light, int overlay, int color) {
-        if (!on || !bodies || broken || pack || !world) return false;
+        if (!on || !bodies || NET.broken() || pack || !world) return false;
         boolean outline = out instanceof Outlined;
         VertexConsumer to = outline ? ((Outlined) out).atw$to() : out;
         // Somebody who writes elsewhere, or changes the corners on their way, is none of ours.
@@ -203,7 +205,7 @@ public final class CopiesOld {
             BONES.of(ride.bodies, look.models[0], body.parts()).add(body.m, body.seen, light, overlay, outline ? ((Outlined) out).atw$argb() : color);
             if (LOG) why("bodies ride along");
             return true;
-        } catch (RuntimeException | LinkageError error) { stop(error); return false; }
+        } catch (RuntimeException | LinkageError error) { NET.stop(error); return false; }
     }
 
     private static boolean build(Body body, RenderType type, Shelf.Look look) {
@@ -305,8 +307,11 @@ public final class CopiesOld {
         if (type != ShaderType.VERTEX || !id.getNamespace().equals("atw")) return null;
         int kind = id.getPath().startsWith(SHADERS[THING]) ? THING : id.getPath().startsWith(SHADERS[BODY]) ? BODY : -1;
         if (kind < 0) return null;
-        String path = id.getPath().substring(SHADERS[kind].length()), own = game.apply(Identifier.fromNamespaceAndPath(path.substring(0, path.indexOf('/')), path.substring(path.indexOf('/') + 1)));
-        return own == null ? null : kind == BODY ? CopyShader.bones(own, false) : CopyShader.blocks(own);
+        if (NET.broken()) return null;
+        try {
+            String path = id.getPath().substring(SHADERS[kind].length()), own = game.apply(Identifier.fromNamespaceAndPath(path.substring(0, path.indexOf('/')), path.substring(path.indexOf('/') + 1)));
+            return own == null ? null : kind == BODY ? CopyShader.bones(own, false) : CopyShader.blocks(own);
+        } catch (RuntimeException | LinkageError error) { NET.stop(error); return null; }
     }
 
     // ---- Around the game's draws ----
@@ -314,7 +319,7 @@ public final class CopiesOld {
     /** Before the game begins to draw this texture: nothing can be sent while it does. */
     public static void send(RenderType type) {
         ArrayList<Ride> rides = WAITING.get(type);
-        if (broken || rides == null || rides.isEmpty() || rides.get(rides.size() - 1).sent) return;
+        if (NET.broken() || rides == null || rides.isEmpty() || rides.get(rides.size() - 1).sent) return;
         try {
             for (Shelf.Store<VertexFormat> store : SHELF.stores()) if (store.waiting()) {
                 if (store.buffer == null || ((GpuBuffer) store.buffer).size() < store.end()) {
@@ -340,7 +345,7 @@ public final class CopiesOld {
             int from = parts.hasRemaining() ? BLOCKS.send(parts, align) : 0;
             for (ArrayList<Ride> all : WAITING.values()) for (Ride ride : all) if (!ride.sent) { ride.sent = true; ride.records = to; ride.places = BLOCKS.now; ride.from = from; }
             RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS).getBuffer(SHELF.longest() / 4 * 6);
-        } catch (RuntimeException | LinkageError error) { stop(error); }
+        } catch (RuntimeException | LinkageError error) { NET.stop(error); }
     }
 
     /** One long buffer for each of the last frames: each skin is drawn by itself, and most have only one body to send. */
@@ -393,14 +398,16 @@ public final class CopiesOld {
     /** The game's draw begins. When all it would draw are our faces without area, it gets our pipeline here and binds the rest for us: then the draw is ours, and not one more. */
     public static RenderPipeline pipeline(RenderType type, int faces) {
         whole = false;
-        ArrayList<Ride> rides = broken ? null : WAITING.get(type);
+        ArrayList<Ride> rides = NET.broken() ? null : WAITING.get(type);
         if (LOG) why("drawn: " + type.pipeline().getLocation());
         if (rides == null || rides.isEmpty()) return type.pipeline();
-        int empty = 0;
-        boolean things = false, bodies = false;
-        for (Ride ride : rides) { empty += ride.empty; things |= !ride.runs.isEmpty(); bodies |= !ride.bodies.isEmpty(); }
-        whole = empty == faces && things != bodies;
-        return whole ? WAYS.get(type.pipeline()).ours[bodies ? BODY : THING] : type.pipeline();
+        try {
+            int empty = 0;
+            boolean things = false, bodies = false;
+            for (Ride ride : rides) { empty += ride.empty; things |= !ride.runs.isEmpty(); bodies |= !ride.bodies.isEmpty(); }
+            whole = empty == faces && things != bodies;
+            return whole ? WAYS.get(type.pipeline()).ours[bodies ? BODY : THING] : type.pipeline();
+        } catch (RuntimeException | LinkageError error) { whole = false; NET.stop(error); return type.pipeline(); }
     }
 
     /** Inside the game's draw, everything is bound. True when it was ours alone; else the game draws, and {@link #after} follows. */
@@ -411,13 +418,13 @@ public final class CopiesOld {
             ArrayList<Ride> rides = WAITING.get(type);
             for (Ride ride : rides) { things(ride, pass); bodies(ride, pass); }
             rides.clear();
-        } catch (RuntimeException | LinkageError error) { stop(error); }
+        } catch (RuntimeException | LinkageError error) { NET.stop(error); }
         return true;
     }
 
     /** Right after a draw the game had corners of its own for. */
     public static void after(RenderType type, RenderPass pass) {
-        ArrayList<Ride> rides = broken ? null : WAITING.get(type);
+        ArrayList<Ride> rides = NET.broken() ? null : WAITING.get(type);
         if (rides == null || rides.isEmpty()) return;
         try {
             Way way = WAYS.get(type.pipeline());
@@ -427,7 +434,7 @@ public final class CopiesOld {
                 for (Ride ride : rides) if (kind == THING) things(ride, pass); else bodies(ride, pass);
             }
             rides.clear();
-        } catch (RuntimeException | LinkageError error) { stop(error); }
+        } catch (RuntimeException | LinkageError error) { NET.stop(error); }
     }
 
     private static void order(RenderPass pass) {
@@ -470,6 +477,20 @@ public final class CopiesOld {
 
     /** Before the world of a new frame. */
     public static void frame() {
+        if (NET.broken()) {
+            // Whatever we had is given back once, then nothing of ours is touched any more.
+            if (closed) return;
+            closed = true;
+            try { tidy(); clear(); } catch (RuntimeException | LinkageError error) { Atw.log("Copies are off, and not all was given back: " + error); }
+            return;
+        }
+        NET.run(CopiesOld::tidy);
+        // Not known whether a pack draws: then the game does everything.
+        pack = NET.ask(() -> Packs.IRIS && Shaded.pack(), true);
+        NET.run(() -> { if (SHELF.stale()) clear(); });
+    }
+
+    private static void tidy() {
         frame++;
         if (LOG && frame % 300 == 0) {
             StringBuilder all = new StringBuilder("Copies, " + SHELF.models() + " models, " + WAYS.size() + " ways");
@@ -483,8 +504,9 @@ public final class CopiesOld {
         BONES.clear();
         BLOCKS.frame();
         for (ArrayList<Ride> rides : WAITING.values()) rides.clear();
-        pack = Packs.IRIS && Shaded.pack();
-        if (!SHELF.stale()) return;
+    }
+
+    private static void clear() {
         for (Shelf.Store<VertexFormat> store : SHELF.stores()) if (store.buffer != null) ((GpuBuffer) store.buffer).close();
         SHELF.clear();
         BODIES.clear();
@@ -494,10 +516,5 @@ public final class CopiesOld {
     /** Apart, so that Iris is only touched where it is. */
     private static final class Shaded {
         static boolean pack() { return net.irisshaders.iris.Iris.getPipelineManager().getPipelineNullable() instanceof net.irisshaders.iris.pipeline.IrisRenderingPipeline; }
-    }
-
-    private static void stop(Throwable error) {
-        broken = true;
-        Atw.log("Copies are off, the game draws all things: " + error);
     }
 }
