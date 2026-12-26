@@ -96,6 +96,7 @@ PacksPage::PacksPage(Config& config, QWidget* parent) : ConfigurationPage(config
     footer->setContentsMargins(0, 0, 0, 0);
     footer->addWidget(status, 1);
     footer->addWidget(add);
+    footer->addSpacing(8);
     footer->addWidget(openFolder);
 
     QVBoxLayout* layout = new QVBoxLayout(this);

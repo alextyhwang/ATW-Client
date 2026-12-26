@@ -754,8 +754,8 @@ static void typedValue() {
 }
 
 // A skin leaves the list by its small X or by Delete, and only that one.
-// A pack from anywhere, dropped on the Packs tab: it is in the game's folder and in use. Anything else is refused in words.
-static void dropped() {
+// A pack from anywhere, dropped on the Packs tab: it is in the game's folder and in use. Anything else is refused in words. With OUT a picture of the tab.
+static void dropped(const QString& out) {
     ready();
     Package::put("config/settings.json", "{\"version\": \"1.8.9\"}");
     Package::put("elsewhere/Mine.zip", Package::jar("pack.mcmeta", "{\"pack\": {\"pack_format\": 1, \"description\": \"Made up\"}}"));
@@ -788,6 +788,8 @@ static void dropped() {
     for (const QLabel* label : page->findChildren<QLabel*>())
         said |= label->text() == "Holiday.zip is not a resource pack.";
     CHECK(said);
+    if (!out.isEmpty())
+        window.grab().save(out + "/packs-added.png");
 }
 
 static void tiles() {
@@ -1055,7 +1057,7 @@ int main(int argc, char* argv[]) {
     else if (part == QLatin1String("settings"))
         settings(), typedValue();
     else if (part == QLatin1String("dropped"))
-        dropped();
+        dropped(QString::fromLocal8Bit(argc > 2 ? argv[2] : ""));
     else if (part == QLatin1String("tiles"))
         tiles();
     else if (part == QLatin1String("crown"))
