@@ -16,13 +16,17 @@ import java.util.Arrays;
  * 64  ubyte4      color, red first
  * 68  ubyte4      block light and sky light (0 to 240), strength of the flash of a hit, {@link #SEEN_THROUGH} and other marks
  * 72  ubyte4      color it takes where the world hides it, alpha 0 for never
+ * 76  float       the ground: what lies lower is lifted up to it, {@link #NO_GROUND} for nothing
  * </pre>
  * For shapes without a texture (outlines) the bytes 48 to 60 hold the middle of the living thing as float3.
  */
 public final class Boxes {
-    public static final int INTS = 19, STRIDE = INTS * 4;
+    public static final int INTS = 20, STRIDE = INTS * 4;
     /** Marks: drawn before the whole world; no blending with what is behind; shown in front of everything; all there is of somebody. */
     public static final int SEEN_THROUGH = 1, SOLID = 2, FRONT = 4, WHOLE = 8;
+
+    /** Whoever shows through the world must not show through the ground they stand on. */
+    public static final float NO_GROUND = -1e9F;
 
     private int[] data;
     private int end;
@@ -35,7 +39,7 @@ public final class Boxes {
     public void clear() { end = 0; }
 
     /** m[at] is the part's matrix. */
-    public void add(Shape s, float[] m, int at, int slot, int texels, int color, int state, int hidden, int turn) {
+    public void add(Shape s, float[] m, int at, int slot, int texels, int color, int state, int hidden, int turn, float ground) {
         if (end == data.length) data = Arrays.copyOf(data, end * 2);
         int[] d = data;
         int i = end;
@@ -47,11 +51,12 @@ public final class Boxes {
         d[i + 16] = color;
         d[i + 17] = state;
         d[i + 18] = hidden;
+        d[i + 19] = Float.floatToRawIntBits(ground);
         end = i + INTS;
     }
 
     /** A box of an outline, without a texture: the part as it stands, all of it grown around the living thing's middle. */
-    public void plain(Shape s, float[] m, int at, float grow, float midX, float midY, float midZ, int color, int state) {
+    public void plain(Shape s, float[] m, int at, float grow, float midX, float midY, float midZ, int color, int state, float ground) {
         if (end == data.length) data = Arrays.copyOf(data, end * 2);
         int[] d = data;
         int i = end;
@@ -68,6 +73,7 @@ public final class Boxes {
         d[i + 16] = color;
         d[i + 17] = state;
         d[i + 18] = 0;
+        d[i + 19] = Float.floatToRawIntBits(ground);
         end = i + INTS;
     }
 

@@ -453,6 +453,7 @@ final class GlBoxes {
             } else once(7, 3, GL11.GL_FLOAT, false, 48);
             once(10, 4, GL11.GL_UNSIGNED_BYTE, true, 64);
             once(11, 4, GL11.GL_UNSIGNED_BYTE, false, 68);
+            once(13, 1, GL11.GL_FLOAT, false, 76);
             many(GL11.GL_QUADS, 0, Shape.CORNERS, boxes.count());
         } finally {
             for (int i = 0; i < BoxShader.ATTRIBUTES.length; i++) {

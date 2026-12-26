@@ -3,6 +3,7 @@ package com.atw.optimalzone.render;
 import com.atw.optimalzone.OptimalZoneMod;
 import com.atw.optimalzone.OverlayPlayerClassifier;
 import com.atw.optimalzone.crowd.Bodies;
+import com.atw.optimalzone.crowd.Underfoot;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.AbstractClientPlayer;
 import net.minecraft.client.model.ModelBase;
@@ -257,6 +258,7 @@ public class OccludedPlayerRenderer {
         GlStateManager.depthFunc(maskDepthFunc);
         setupHiddenModelState(false, OverlayColorResolver.fallback(), 1.0F);
         boolean compare = comparison != null && Minecraft.getMinecraft().isSingleplayer();
+        float ground = maskDepthFunc == GL11.GL_ALWAYS ? Float.NaN : ground(event, player);
         boolean batched = renderBasePlayerModelPass(event, player, OUTLINE_SCALE,
                 batch != null && (!compare || !comparison.failed), !compare);
         if (batched) {
@@ -266,6 +268,7 @@ public class OccludedPlayerRenderer {
                 m.bipedHeadwear.showModel = m.bipedBodyWear.showModel = true;
                 m.bipedLeftLegwear.showModel = m.bipedRightLegwear.showModel = true;
                 m.bipedLeftArmwear.showModel = m.bipedRightArmwear.showModel = true;
+                bare(event, ground);
                 return;
             }
             comparison.capture(false);
@@ -278,6 +281,34 @@ public class OccludedPlayerRenderer {
         GL11.glStencilFunc(GL11.GL_ALWAYS, FILL_STENCIL_REF, 0xFF);
         renderBasePlayerModelPass(event, player, NORMAL_SCALE, false, !compare);
         if (batched && compare && !comparison.failed) comparison.capture(true);
+        bare(event, ground);
+    }
+
+    /** The height of the visible ground under somebody, counted like the event's place. Not for whoever sits or lies. */
+    private static float ground(RenderLivingEvent event, EntityPlayer player) {
+        if (player.isRiding() || player.isPlayerSleeping() || player.deathTime > 0) return Float.NaN;
+        // The game draws a sneaking player lower than they stand.
+        double y = event.getY() + (player.isSneaking() ? 0.125 : 0);
+        return Underfoot.of(event.getX(), y, event.getZ());
+    }
+
+    /** Takes out of the mask what shows through the ground they stand on: where that ground is in view, whatever is hidden there lies below it. */
+    private static void bare(RenderLivingEvent event, float ground) {
+        // From below, somebody stands in front of what hides them.
+        if (!(ground < Minecraft.getMinecraft().getRenderViewEntity().getEyeHeight())) return;
+        float x = (float) event.getX(), z = (float) event.getZ();
+        GL11.glStencilFunc(GL11.GL_ALWAYS, 0, 0xFF);
+        GlStateManager.depthFunc(GL11.GL_LEQUAL);
+        GlStateManager.pushMatrix();
+        // After a pack the model is drawn nearer than it is, the ground is not.
+        if (AfterShaders.active()) AfterShaders.nearer(1);
+        GL11.glBegin(GL11.GL_QUADS);
+        GL11.glVertex3f(x - 1.25F, ground, z - 1.25F);
+        GL11.glVertex3f(x - 1.25F, ground, z + 1.25F);
+        GL11.glVertex3f(x + 1.25F, ground, z + 1.25F);
+        GL11.glVertex3f(x + 1.25F, ground, z - 1.25F);
+        GL11.glEnd();
+        GlStateManager.popMatrix();
     }
 
     private void drawStencilSilhouette(RenderLivingEvent event, EntityPlayer player, OverlayColorResolver.Color color,

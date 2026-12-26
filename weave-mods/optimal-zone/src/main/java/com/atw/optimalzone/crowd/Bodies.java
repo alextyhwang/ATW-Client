@@ -53,7 +53,8 @@ public final class Bodies {
     /** Leaves out everything but the shape of those who are wholly hidden. Only a test turns it off. */
     public static boolean skip = true;
     private static final long LOOKED = 100_000_000L, SURE = 400_000_000L;
-    private static final double MARGIN = 0.6;
+    private static final long TICK = 50_000_000L;
+    private static final double MARGIN = 0.6, STEP = 0.6;
     /** Without this, shapes behind walls come after the bodies, with a copy of the world's depth. */
     public static boolean early = RenderOptions.CROWD_EARLY;
     /** Whether it is so in this frame, and whether somebody is nothing but a shape. */
@@ -99,6 +100,9 @@ public final class Bodies {
         int limbs;
         boolean shaped;
         long looked;
+        /** The visible ground under them in the world, and until when that holds. */
+        double top;
+        long topped;
         double seenX, seenY, seenZ, eyeX, eyeY, eyeZ;
         float scale, yaw;
         byte flags;
@@ -373,6 +377,21 @@ public final class Bodies {
         return rig.hidden;
     }
 
+    /** The visible ground under somebody, counted like their own place. The world is asked once a tick, for each at a moment of their own. */
+    private static float ground(Rig rig, Later l) {
+        RenderManager view = Minecraft.getMinecraft().getRenderManager();
+        double y = l.y + (l.sneak ? 0.125 : 0);
+        if (now - rig.topped >= 0) {
+            rig.topped = now + TICK - Math.floorMod(now - rig.id * 7_919_000L, TICK);
+            rig.top = Underfoot.top(view.viewerPosX + l.x, view.viewerPosY + y, view.viewerPosZ + l.z);
+        }
+        // Whoever has jumped off since stands on nothing, and whoever fell is in something else.
+        return Underfoot.from(y, view.viewerPosY, rig.top - view.viewerPosY - y > STEP ? Double.NEGATIVE_INFINITY : rig.top);
+    }
+
+    /** How far the edge goes below the soles. The shape ends as much higher, so that behind a wall the edge still runs round it. */
+    private static float rim(Rig rig) { return (GROWN - 1) * 1.5F * rig.scale; }
+
     private static boolean near(double x, double y, double z, double far) { return x * x + y * y + z * z < far * far; }
 
     private static void build(Rig rig, Later l) {
@@ -416,10 +435,11 @@ public final class Bodies {
             if (packed) { if (marking && rig.real && (rig.unseen ? mod.shouldRenderInvisOverlay() : mod.shouldRenderChams())) shape(rig, l, parts, true, true); pack(rig, l, partial); l.body = body; l.swing = swing; l.amount = amount; l.age = age; l.head = head; l.pitch = pitch; return; }
             Clock.in(Clock.BOXES);
             int hidden = 0, marks = 0;
+            float ground = Boxes.NO_GROUND;
             if (shown) {
                 if (!rig.unseen && !first) through = true;
                 gaps |= !whole;
-                if (!rig.unseen && !flat) { OverlayColorResolver.Color color = OverlayColorResolver.colorFor((EntityPlayer) who); hidden = Boxes.color(color.red, color.green, color.blue, FILL); marks = Boxes.SEEN_THROUGH; }
+                if (!rig.unseen && !flat) { OverlayColorResolver.Color color = OverlayColorResolver.colorFor((EntityPlayer) who); hidden = Boxes.color(color.red, color.green, color.blue, FILL); marks = Boxes.SEEN_THROUGH; ground = ground(rig, l); }
                 shape(rig, l, parts, flat, whole);
             }
             if (!whole) { Clock.out(Clock.BOXES); return; }
@@ -431,8 +451,8 @@ public final class Bodies {
                 // Whoever stands so close that the eye could be inside one stays whole.
                 boolean apart = again == 0 && x * x + y * y + z * z > 9 && Direct.apart();
                 Boxes bodies = again == 1 ? frontBodies : Bodies.bodies, shines = again == 1 ? frontShines : Bodies.shines;
-                for (Piece p : rig.pieces) if (p.shine) shines.add(p.shape, poses, p.pose * Pose.SIZE, ticks, p.texels, p.color, hurt && p.flash ? red : plain, 0, p.turn);
-                else (apart && p.closed ? closed : bodies).add(p.shape, poses, p.pose * Pose.SIZE, p.slot.place(), p.texels, p.color, (hurt && p.flash ? red : plain) | (p.solid ? Boxes.SOLID << 24 : 0), hidden, p.turn);
+                for (Piece p : rig.pieces) if (p.shine) shines.add(p.shape, poses, p.pose * Pose.SIZE, ticks, p.texels, p.color, hurt && p.flash ? red : plain, 0, p.turn, ground);
+                else (apart && p.closed ? closed : bodies).add(p.shape, poses, p.pose * Pose.SIZE, p.slot.place(), p.texels, p.color, (hurt && p.flash ? red : plain) | (p.solid ? Boxes.SOLID << 24 : 0), hidden, p.turn, ground);
             }
             if (rig.hat >= 0) hang(l, rig.hat, 0, rig.brim, plain);
             // The third matrix is the right arm. Only the body itself bends down by another 0.2, what it holds does not.
@@ -470,16 +490,18 @@ public final class Bodies {
         EntityLivingBase who = rig.who;
         boolean hurt = who.hurtTime > 0;
         if (hurt && whole) flash(rig, partial);
+        float ground = 0;
         int fill = 0, edge = 0, plain = Boxes.state(l.block, l.sky, 0, 0);
         if (shown) {
             gaps |= !whole;
+            ground = ground(rig, l);
             OverlayColorResolver.Color color = OverlayColorResolver.colorFor((EntityPlayer) who), dark = color.darker();
             fill = Boxes.color(color.red, color.green, color.blue, walls == FLAT ? SHAPE : 0);
             edge = walls == EDGE_ONLY ? Boxes.color(color.red, color.green, color.blue, 1) : Boxes.color(dark.red, dark.green, dark.blue, EDGE);
         }
         float lift = LIFT - (rig.sneaks ? 0.2F : 0);
         people.person(rig.still, (float) l.x, (float) l.y + rig.scale * lift, (float) l.z, rig.scale, body, (float) l.y + rig.scale * LIFT, Boxes.state(l.block, l.sky, hurt ? 1 : 0, whole ? 0 : Boxes.WHOLE),
-                who.ticksExisted & 0xFFFF | (int) (partial * 65535) << 16, fill, edge, whole, l.x * l.x + l.y * l.y + l.z * l.z <= 9 || !Direct.apart(), shown);
+                who.ticksExisted & 0xFFFF | (int) (partial * 65535) << 16, fill, edge, ground, ground + rim(rig), whole, l.x * l.x + l.y * l.y + l.z * l.z <= 9 || !Direct.apart(), shown);
         for (int i = 0; i < rig.limbs; i++) {
             ModelRenderer p = rig.bones[i];
             people.part(p.rotationPointX * PIXEL + p.offsetX, p.rotationPointY * PIXEL + p.offsetY, p.rotationPointZ * PIXEL + p.offsetZ, p.rotateAngleX, p.rotateAngleY, p.rotateAngleZ);
@@ -514,10 +536,12 @@ public final class Bodies {
         int fill = Boxes.color(color.red, color.green, color.blue, rig.unseen ? UNSEEN_FILL : !flat ? FILL : walls == FLAT ? SHAPE : 0);
         int edge = flat && walls == EDGE_ONLY ? Boxes.color(color.red, color.green, color.blue, 1) : Boxes.color(dark.red, dark.green, dark.blue, rig.unseen ? UNSEEN_EDGE : EDGE);
         float x = (float) l.x, y = (float) l.y + rig.scale * LIFT, z = (float) l.z;
+        // The invisible are drawn over everything, the ground too.
+        float ground = rig.unseen ? Boxes.NO_GROUND : ground(rig, l), inner = rig.unseen ? ground : ground + rim(rig);
         // The first six matrices are the plain parts; around each lies its outer layer.
         for (int i = 0; i < 6; i++) for (Shape shape : shapes(parts[6 + i])) {
-            fills.plain(shape, poses, i * Pose.SIZE, 1, x, y, z, fill, state);
-            edges.plain(shape, poses, i * Pose.SIZE, GROWN, x, y, z, edge, state);
+            fills.plain(shape, poses, i * Pose.SIZE, 1, x, y, z, fill, state, inner);
+            edges.plain(shape, poses, i * Pose.SIZE, GROWN, x, y, z, edge, state, ground);
         }
     }
 

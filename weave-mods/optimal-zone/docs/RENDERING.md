@@ -76,7 +76,7 @@ shining things), `ATW_CROWD_CALM` (rare asking); `0` before the start, or `Bodie
   cloak, arrows, team and Lunar's own table ten times a second. What Lunar, a server or a pack changes about them is in it by itself.
 - **Each frame** the game's model still says how they stand (`setRotationAngles`). The graphics chip does the rest (`fast/`, `People`): the boxes somebody consists of stay in a buffer until they change, and a frame only brings one record for
   each person, the place and turn of their parts, and a list of which box belongs to whom. Skins and armor lie in one texture (`Atlas`).
-- **A record for each box** (`Boxes`, 76 bytes, with a matrix worked out here) is still how these are drawn: the invisible, whoever wears a head, whole players behind walls, everybody with a shader pack, below OpenGL 3.3, and all of them in a frame
+- **A record for each box** (`Boxes`, 80 bytes, with a matrix worked out here) is still how these are drawn: the invisible, whoever wears a head, whole players behind walls, everybody with a shader pack, below OpenGL 3.3, and all of them in a frame
   or on a driver where the new way says no. `BoxShader` and `CrowdMetal` draw both with the same code. `ATW_CROWD_PEOPLE=0`, or `Direct.people` while the game runs, for comparisons.
 - **Things in hands and blocks on the heads of stands** are caught with the arm or head at zero (`Things`): equal ones are one model and one draw. What shines is drawn over itself
   once more for each moving picture: the game has two, Lunar one that moves the other way. Any other way of shining stays with the game.
@@ -87,6 +87,9 @@ shining things), `ATW_CROWD_CALM` (rare asking); `0` before the start, or `Bodie
 - **Behind walls** (`OverlayConfig.behindWalls`, the setting of that name): a flat shape in the team's color (1, as it comes), only its edge (2), or the whole player as before (0). The shape lies on the wall's own surface, so each pixel decides:
   whole where in view, flat behind blocks, and nothing over somebody who stands before the wall. Whoever is wholly hidden (`Sight`: rays through full blocks, asked again when somebody moved) is only the shape, without armor, things and
   layers; where a gap was missed, the shape shows in it. With whole players, outlines behind other players always show; the old way did that only for whoever happened to be drawn later.
+- **Nothing of a shape lies below the ground somebody stands on** (`Underfoot`). Soles lie a little in it and a grown edge ten centimeters, 24 when they sneak, and all of that would show through it as a light slab. The shaders lift lower corners up to
+  the ground, and the shape ends as much higher as the edge is wide, so that behind a wall the edge still runs all around. What counts is how high the ground looks: soul sand and snow look higher than one stands on them. In the one-by-one way a
+  piece of ground takes these places out of the mask. The invisible are drawn over everything and keep their whole edge.
 - **Layers the game still draws itself,** once the bodies stand: capes, arrows, blocks on the heads of players, built-in things in hands (chests, heads), bows being drawn, Lunar's cosmetics and its raised skins.
 - **What the pictures say** (`Cover`, once for each texture, where the game sends it): a box that shows nothing, such as a second layer nobody painted, is left out everywhere. On our Metal library a box without a hole is drawn without
   mixing and only with the three sides toward the eye; not within three blocks, where the eye could be inside. A texture that came another way counts as unknown and is drawn whole.

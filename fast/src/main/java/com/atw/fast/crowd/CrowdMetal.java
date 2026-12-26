@@ -72,11 +72,11 @@ public final class CrowdMetal {
 
     public static final String TEXT = "struct Corner { float3 at; float4 coef; float3 normal; float2 inset; };\n" + cube()
             // Boxes, Things and LabelBank say what is where.
-            + "struct Box { packed_float4 row[3]; ushort2 place, origin; uchar4 size; ushort2 scale; uchar4 color, state, hidden; };\n"
+            + "struct Box { packed_float4 row[3]; ushort2 place, origin; uchar4 size; ushort2 scale; uchar4 color, state, hidden; float ground; };\n"
             + "struct Thing { packed_float4 row[3]; uchar4 state; };\n"
             + "struct Point { packed_float3 at; uchar4 paint; packed_float2 uv; packed_char3 normal; char none; };\n"
             + "struct Letter { packed_float2 at, uv; uchar4 tint; ushort label, kind; };\n"
-            + "static_assert(sizeof(Box)==76 && sizeof(Thing)==52 && sizeof(Point)==28 && sizeof(Letter)==24,\"a record\");\n"
+            + "static_assert(sizeof(Box)==80 && sizeof(Thing)==52 && sizeof(Point)==28 && sizeof(Letter)==24,\"a record\");\n"
             + "struct Bodies { float4 flash, way; float2 atlas; };\n"
             + "struct Names { float4 right, down; float places; };\n"
             + "static float4 project(float4 p) { return float4(p.x,-p.y,(p.z+p.w)*0.5f,p.w); }\n"
@@ -93,7 +93,7 @@ public final class CrowdMetal {
 
             + "struct ShapeOut { float4 position [[position,invariant]]; float4 color; float away; };\n"
             + "static ShapeOut shape(thread const Box& r,uint id,constant Builtin& b,texture2d<float> light,sampler s) {\n"
-            + "    float4 world=stand(r,float3(uint3(" + STRIP_X + "," + STRIP_Y + "," + STRIP_Z + ")>>id&1)); ShapeOut o; o.position=project(b.both*world); o.color=float4(r.color)/255.0f; o.color.rgb*=bright(light,s,r.state);\n"
+            + "    float4 world=stand(r,float3(uint3(" + STRIP_X + "," + STRIP_Y + "," + STRIP_Z + ")>>id&1)); world.y=max(world.y,r.ground); ShapeOut o; o.position=project(b.both*world); o.color=float4(r.color)/255.0f; o.color.rgb*=bright(light,s,r.state);\n"
             + "    o.away=abs((b.modelView*world).z); return o;\n"
             + "}\n"
             + "vertex ShapeOut shapeVertex(uint id [[vertex_id]],uint copy [[instance_id]],const device Box* boxes [[buffer(0)]],constant Builtin& b [[buffer(29)]],\n"
@@ -107,7 +107,7 @@ public final class CrowdMetal {
 
             + "struct BodyOut { float4 position [[position,invariant]]; float2 uv; float4 color; float3 bright; float flash,solid,away; };\n"
             + "static BodyOut body(thread const Box& r,uint id,constant Builtin& b,texture2d<float> light,sampler s,thread float2& texel) {\n"
-            + "    constant Corner& c=cube[id%24]; float4 world=stand(r,c.at),clip=b.both*world; BodyOut o;\n"
+            + "    constant Corner& c=cube[id%24]; float4 world=stand(r,c.at); world.y=max(world.y,r.ground); float4 clip=b.both*world; BodyOut o;\n"
             + "    clip.z-=(float(r.state.w&1)*" + BoxShader.NEAR + "f+float(r.size.w)*0.0000004f)*clip.w; o.position=project(clip);\n"
             + "    float3 n=normalize(b.normal*float3(dot(float4(r.row[0]).xyz,c.normal),dot(float4(r.row[1]).xyz,c.normal),dot(float4(r.row[2]).xyz,c.normal)));\n"
             + "    float4 tint=float4(r.color)/255.0f; o.color=float4(min(tint.rgb*lamps(n,b),1.0f),tint.a);\n"
@@ -145,21 +145,21 @@ public final class CrowdMetal {
 
             // People: the matrix the game's own code would make of how a part hangs and is turned (Pose.stand and Pose.part), then the box in it.
             + "struct Still { packed_float3 from, size, moved; ushort2 place, origin; uchar4 size8; ushort2 scale; uchar4 color, part; uint none; };\n"
-            + "struct Person { packed_float3 at; float scale; packed_float2 turn; uchar4 state; uint ticks; uchar4 fill, edge; uint first; float middle; };\n"
+            + "struct Person { packed_float3 at; float scale; packed_float2 turn; uchar4 state; uint ticks; uchar4 fill, edge; uint first; float middle, ground, inner; float2 none; };\n"
             + "struct Part { float4 at, turn; };\n"
-            + "static_assert(sizeof(Still)==64 && sizeof(Person)==48 && sizeof(Part)==32,\"a record of people\");\n"
+            + "static_assert(sizeof(Still)==64 && sizeof(Person)==64 && sizeof(Part)==32,\"a record of people\");\n"
             + "static Box person(const device Still& q,const device Person& w,const device Part* parts) {\n"
             + "    const device Part& part=parts[w.first+q.part.x]; float3 c,s=precise::sincos(part.turn.xyz,c);\n"
             + "    float3x3 turn=float3x3(float3(c.z*c.y,s.z*c.y,-s.y),float3(c.z*s.y*s.x-s.z*c.x,s.z*s.y*s.x+c.z*c.x,c.y*s.x),float3(c.z*s.y*c.x+s.z*s.x,s.z*s.y*c.x-c.z*s.x,c.y*c.x));\n"
             + "    float2 way=float2(w.turn)*w.scale; float3x3 stand=float3x3(float3(-way.x,0,way.y),float3(0,-w.scale,0),float3(way.y,0,way.x));\n"
             + "    float3x3 all=stand*turn; float3 at=stand*(part.at.xyz+float3(q.moved))+float3(w.at)+all*float3(q.from),size=float3(q.size); Box r;\n"
             + "    for (int i=0;i<3;++i) r.row[i]=float4(all[0][i]*size.x,all[1][i]*size.y,all[2][i]*size.z,at[i]);\n"
-            + "    r.place=q.place; r.origin=q.origin; r.size=q.size8; r.scale=q.scale; r.color=q.color; r.state=uchar4(w.state.xy,w.state.z&q.part.z,q.part.y); r.hidden=0; return r;\n"
+            + "    r.place=q.place; r.origin=q.origin; r.size=q.size8; r.scale=q.scale; r.color=q.color; r.state=uchar4(w.state.xy,w.state.z&q.part.z,q.part.y); r.hidden=0; r.ground=-1e9f; return r;\n"
             + "}\n"
             + "static Box outline(const device Still& q,const device Person& w,const device Part* parts,float2 p) {\n"
             + "    Box r=person(q,w,parts); float3 mid=float3(w.at[0],w.middle,w.at[2])*(1-p.x);\n"
             + "    for (int i=0;i<3;++i) r.row[i]=float4(r.row[i])*p.x+float4(0,0,0,mid[i]);\n"
-            + "    r.color=p.y>0.5f?w.edge:w.fill; r.state=w.state; return r;\n"
+            + "    r.color=p.y>0.5f?w.edge:w.fill; r.state=w.state; r.ground=p.y>0.5f?w.ground:w.inner; return r;\n"
             + "}\n"
             + "vertex ShapeOut peopleShapeVertex(uint id [[vertex_id]],uint copy [[instance_id]],const device Still* stills [[buffer(0)]],const device Person* persons [[buffer(1)]],const device Part* parts [[buffer(2)]],const device uint* pairs [[buffer(3)]],constant Builtin& b [[buffer(29)]],\n"
             + "                            constant float2& p [[buffer(30)]],texture2d<float> light [[texture(0)]],sampler s [[sampler(0)]]) {\n"

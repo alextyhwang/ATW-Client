@@ -25,12 +25,13 @@ import java.util.Arrays;
  * 32  ubyte4 x 2  color of their shape and of its edge
  * 40  uint        the first of their parts
  * 44  float       the height their edge grows around
+ * 48  float x 2   the ground for the edge of their shape and for the shape itself, as in {@link Boxes}, and two empty ones
  * a part, {@link #PART} bytes: float4 where it hangs, float4 how it is turned around x y z, both with an empty end
  * a list: a box in the lower 16 bits, a person in the upper
  * </pre>
  */
 public final class People {
-    public static final int STILL = 64, PERSON = 48, PART = 32, MOST = 1 << 16;
+    public static final int STILL = 64, PERSON = 64, PART = 32, MOST = 1 << 16;
     private static final int STILL_INTS = STILL / 4, PERSON_INTS = PERSON / 4;
 
     /** Where somebody's boxes lie. Solid ones first, then the others, those that shine, and those of the shape. */
@@ -110,14 +111,14 @@ public final class People {
     private static int bits(float value) { return Float.floatToRawIntBits(value); }
 
     /** Somebody of this frame; {@link #part} for each of their parts comes next. near: the eye could be inside one of their boxes, so all sides are drawn. */
-    public void person(Place p, float x, float y, float z, float scale, float yaw, float middle, int state, int ticks, int fill, int edge, boolean whole, boolean near, boolean shaped) {
+    public void person(Place p, float x, float y, float z, float scale, float yaw, float middle, int state, int ticks, int fill, int edge, float ground, float inner, boolean whole, boolean near, boolean shaped) {
         int i = many * PERSON_INTS;
         if (i == persons.length) persons = Arrays.copyOf(persons, i * 2);
         int[] d = persons;
         float turn = (180 - yaw) * (float) (Math.PI / 180);
         d[i] = bits(x); d[i + 1] = bits(y); d[i + 2] = bits(z); d[i + 3] = bits(scale);
         d[i + 4] = bits(Pose.cos(turn)); d[i + 5] = bits(Pose.sin(turn));
-        d[i + 6] = state; d[i + 7] = ticks; d[i + 8] = fill; d[i + 9] = edge; d[i + 10] = turned; d[i + 11] = bits(middle);
+        d[i + 6] = state; d[i + 7] = ticks; d[i + 8] = fill; d[i + 9] = edge; d[i + 10] = turned; d[i + 11] = bits(middle); d[i + 12] = bits(ground); d[i + 13] = bits(inner);
         if (whole) {
             (near ? open : solid).add(p.at, p.solid, many);
             open.add(p.at + p.solid, p.open, many);

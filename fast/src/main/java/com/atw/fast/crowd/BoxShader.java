@@ -3,7 +3,7 @@ package com.atw.fast.crowd;
 /** Draws {@link Boxes}: bodies with their textures, and the outlines of those who are hidden. GLSL 1.20 with instanced attributes, which Apple's OpenGL 2.1 has as an extension. */
 public final class BoxShader {
     /** The first four stand still ({@link Shape#mesh}), the others go forward once per box. */
-    public static final String[] ATTRIBUTES = {"corner", "coef", "normal", "inset", "row0", "row1", "row2", "place", "size", "texels", "tint", "state", "hidden"};
+    public static final String[] ATTRIBUTES = {"corner", "coef", "normal", "inset", "row0", "row1", "row2", "place", "size", "texels", "tint", "state", "hidden", "ground"};
     public static final int STILL = 4;
     /** How far a body that shows through walls comes nearer, in depth of the window: the polygon offset of 1,100,000 units it had before. */
     public static final float NEAR = 0.13113F;
@@ -13,9 +13,9 @@ public final class BoxShader {
 
     private static final String HEAD = "#version 120\n"
             + "attribute vec3 corner; attribute vec4 coef; attribute vec3 normal; attribute vec2 inset;\n"
-            + "attribute vec4 row0, row1, row2, place, size; attribute vec2 texels; attribute vec4 tint, state, hidden;\n"
+            + "attribute vec4 row0, row1, row2, place, size; attribute vec2 texels; attribute vec4 tint, state, hidden; attribute float ground;\n"
             + "uniform float round; varying float away; varying vec2 depth;\n"
-            + "vec4 stand() { vec4 c = vec4(corner, 1.0); return vec4(dot(row0, c), dot(row1, c), dot(row2, c), 1.0); }\n";
+            + "vec4 stand() { vec4 c = vec4(corner, 1.0); return vec4(dot(row0, c), max(dot(row1, c), ground), dot(row2, c), 1.0); }\n";
 
     /** Shining armor, over what was drawn just before at exactly the same depth. Its records hold the time in ticks where the atlas place stands, and the size of the model's texture as texels. */
     public static final String SHINE_VERTEX;
@@ -138,19 +138,19 @@ public final class BoxShader {
     public static String people(String text) {
         text = text.replace("#version 120", "#version 330 compatibility");
         if (!text.contains("attribute ")) return text;
-        return text.replace("attribute vec4 row0, row1, row2, place, size; attribute vec2 texels; attribute vec4 tint, state, hidden;\n", PEOPLE).replace("void main() {\n", "void main() {\n    read();\n");
+        return text.replace("attribute vec4 row0, row1, row2, place, size; attribute vec2 texels; attribute vec4 tint, state, hidden; attribute float ground;\n", PEOPLE).replace("void main() {\n", "void main() {\n    read();\n");
     }
 
     /** The attributes of {@link #people}: a fifth one, a pair of box and person. */
     public static final String[] PEOPLE_ATTRIBUTES = {"corner", "coef", "normal", "inset", "pair"};
 
     private static final String PEOPLE = "layout(location = 4) in uint pair;\n"
-            + "vec4 row0, row1, row2, place, size, tint, state, hidden; vec2 texels;\n"
+            + "vec4 row0, row1, row2, place, size, tint, state, hidden; vec2 texels; float ground;\n"
             + "uniform usamplerBuffer stills, persons, parts; uniform vec2 grown; uniform float shining;\n"
             + "vec4 bytes(uint v) { return vec4(uvec4(v, v >> 8, v >> 16, v >> 24) & 255u); }\n"
             + "vec2 halves(uint v) { return vec2(uvec2(v, v >> 16) & 65535u); }\n"
             + "void read() {\n"
-            + "    int box = int(pair & 65535u) * 4, who = int(pair >> 16) * 3;\n"
+            + "    int box = int(pair & 65535u) * 4, who = int(pair >> 16) * 4;\n"
             + "    uvec4 q0 = texelFetch(stills, box), q1 = texelFetch(stills, box + 1), q2 = texelFetch(stills, box + 2), q3 = texelFetch(stills, box + 3);\n"
             + "    uvec4 w0 = texelFetch(persons, who), w1 = texelFetch(persons, who + 1), w2 = texelFetch(persons, who + 2);\n"
             + "    int part = int(w2.z + (q3.z & 255u)) * 2;\n"
@@ -162,10 +162,11 @@ public final class BoxShader {
             + "    row0 = vec4(whole[0].x * large.x, whole[1].x * large.y, whole[2].x * large.z, to.x);\n"
             + "    row1 = vec4(whole[0].y * large.x, whole[1].y * large.y, whole[2].y * large.z, to.y);\n"
             + "    row2 = vec4(whole[0].z * large.x, whole[1].z * large.y, whole[2].z * large.z, to.z);\n"
-            + "    hidden = vec4(0.0); size = bytes(q2.w); texels = halves(q3.x); state = bytes(w1.z);\n"
+            + "    hidden = vec4(0.0); ground = -1e9; size = bytes(q2.w); texels = halves(q3.x); state = bytes(w1.z);\n"
             + "    if (grown.x > 0.0) {\n"
             + "        vec3 middle = vec3(at.x, uintBitsToFloat(w2.w), at.z) * (1.0 - grown.x);\n"
             + "        row0 = row0 * grown.x + vec4(0.0, 0.0, 0.0, middle.x); row1 = row1 * grown.x + vec4(0.0, 0.0, 0.0, middle.y); row2 = row2 * grown.x + vec4(0.0, 0.0, 0.0, middle.z);\n"
+            + "        uvec4 w3 = texelFetch(persons, who + 3); ground = uintBitsToFloat(grown.y > 0.5 ? w3.x : w3.y);\n"
             + "        place = vec4(at.x, uintBitsToFloat(w2.w), at.z, 0.0); tint = bytes(grown.y > 0.5 ? w2.y : w2.x) / 255.0;\n"
             + "    } else {\n"
             + "        vec4 own = bytes(q3.z); state = vec4(state.xy, own.z > 0.5 ? state.z : 0.0, own.y);\n"

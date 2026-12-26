@@ -23,9 +23,9 @@ class PeopleTest {
         write(people, a, 2, 1, 0, 1);
         write(people, b, 1, 1, 1, 0);
         people.begin();
-        people.person(a, 1, 2, 3, 1, 0, 2, 0, 0, 0, 0, true, false, true);
-        people.person(b, 1, 2, 3, 1, 0, 2, 0, 0, 0, 0, true, true, false);
-        people.person(a, 1, 2, 3, 1, 0, 2, 0, 0, 0, 0, false, false, true);
+        people.person(a, 1, 2, 3, 1, 0, 2, 0, 0, 0, 0, 0, 0, true, false, true);
+        people.person(b, 1, 2, 3, 1, 0, 2, 0, 0, 0, 0, 0, 0, true, true, false);
+        people.person(a, 1, 2, 3, 1, 0, 2, 0, 0, 0, 0, 0, 0, false, false, true);
         assertArrayEquals(new int[]{0, 1}, list(people.solid));
         // Who is near is drawn from all sides.
         assertArrayEquals(new int[]{2, 4 | 1 << 16, 5 | 1 << 16}, list(people.open));
