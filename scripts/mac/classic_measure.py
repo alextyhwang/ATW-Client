@@ -103,11 +103,11 @@ def stop(package):
             time.sleep(.2)
 
 
-def desktop(package, out):
+def desktop(package, out, version='1.8.9'):
     """A launch agent for the desktop session. Over SSH alone LWJGL 2 gets no display mode, and Java ends."""
     label = f'com.atw.measure.{os.getpid()}'; file = out / 'start.plist'
     file.write_bytes(plistlib.dumps({'Label': label, 'RunAtLoad': True, 'AbandonProcessGroup': True, 'LimitLoadToSessionType': 'Aqua', 'WorkingDirectory': str(package),
-        'ProgramArguments': [str(package / 'atw-launch.app/Contents/MacOS/atw-launch'), '--offline', '--game-version', '1.8.9'], 'EnvironmentVariables': {'ALSOFT_DRIVERS': 'null', 'ATW_LAUNCH_SHOW': '0'}}))
+        'ProgramArguments': [str(package / 'atw-launch.app/Contents/MacOS/atw-launch'), '--offline', '--game-version', version], 'EnvironmentVariables': {'ALSOFT_DRIVERS': 'null', 'ATW_LAUNCH_SHOW': '0'}}))
     subprocess.run(['launchctl', 'bootout', f'gui/{os.getuid()}/{label}'], capture_output=True)
     subprocess.run(['launchctl', 'bootstrap', f'gui/{os.getuid()}', str(file)], check=True)
     return lambda: subprocess.run(['launchctl', 'bootout', f'gui/{os.getuid()}/{label}'], capture_output=True)

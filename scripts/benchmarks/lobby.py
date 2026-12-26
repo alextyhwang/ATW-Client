@@ -95,7 +95,7 @@ def start(package, out, a, before):
     values = {'ALSOFT_DRIVERS': 'null', 'ATW_LAUNCH_SHOW': '0', **dict(pair.split('=', 1) for pair in before['env'])}
     if MAC:
         os.environ.update(values)
-        return mac.desktop(package, out)
+        return mac.desktop(package, out, a.game)
     program = [str(package / ('atw-launch.exe' if WINDOWS else 'atw-launch')), '--offline', '--game-version', a.game]
     if DESKTOP and not a.visible:
         script = out / 'game.cmd'

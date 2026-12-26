@@ -70,14 +70,17 @@ RawInput and NoHitDelay change how the game feels, not its frame rate or ping.
 in the settings pass a filter: on 1.8.9 what `sanitizeJvmArgs` lists, on newer versions only `-D`.
 
 
-## Things in hands and bodies on 1.21.11 and 26.4.1
+## Things in hands and bodies on 1.21.11 and 26.2 to 26.4.1
 
 What somebody holds, wears as a block, dropped or put into a frame, the bodies of players and armor stands, and the outlines of all these are written by the game corner by corner in every frame. With `crowd/Copies`
-(26.4.1) and `crowd/CopiesOld` (1.21.11) each of them lies on the graphics card once, and a frame only says where its copies are. Switches: `ATW_COPIES=0` for all, bodies are off until they are measured faster, `ATW_COPIES_BODIES=1` turns them on, or
+(26.2 to 26.4.1) and `crowd/CopiesOld` (1.21.11) each of them lies on the graphics card once, and a frame only says where its copies are. Switches: `ATW_COPIES=0` for all, bodies are off until they are measured faster, `ATW_COPIES_BODIES=1` turns them on, or
 `Copies.on` and `Copies.bodies` while the game runs.
 
 - **The game keeps its draws.** For each texture it gets one shape without area, so it binds everything as always, and inside that draw our copies follow. When it has nothing else to draw there, its draw becomes ours, so
   there are never more draws than before. Fog, light, textures and what Lunar or a mod does around a draw count for the copies too, on OpenGL, Vulkan and Metal.
+- **Only where the game draws in this frame.** Lunar records an entity that stands still once, in a buffer of its own, and plays that back. A copy would be missing in the recording, and the thing gone for as long as nobody
+  moves. So copies ride along only when the corners go into the game's own buffer (`Copies.games`, `CopiesOld.games`). To check it, compare a start with copies from the beginning with one without (`ATW_COPIES=0`), with the
+  test driver's `hands stands`: switching within one start shows the same recording twice.
 - **The shader is the game's own,** or a resource pack's, with a layer before its `main` (`CopyShader`): place, normal and light of a corner are worked out from the model and the copy's record. For things 26.4.1 gives the
   records as a buffer with one entry per copy, 1.21.11 as a uniform block.
 - **A body has one record for each of its parts** (`Bones`), in a uniform block in both versions. A corner's color says which part it belongs to. We step in where the game writes the corners (`Model.renderToBuffer`): by then
@@ -90,6 +93,7 @@ What somebody holds, wears as a block, dropped or put into a frame, the bodies o
 - **What draws twice at the same depth has to go one way.** A mob's shining eyes are its body once more, and two ways of working out a place differ in the last digit. Before other models ride along, all their layers have to.
 - **What a thing is** says its list of faces. In 26.4.1 that list never changes. In 1.21.11 whoever holds something refills a list of their own, so there the faces are compared one by one.
 - Lunar measures from the corners how much of the picture the outlines need. For each outlined copy it gets the corners of its box, as lines without area.
+- 26.2 draws the shine of enchanted things as a second pass at the same depth, so those stay with the game there. Its shaders find attributes by name, so ours have no numbers (`PLACED`).
 - `-Datw.copies.log=true` writes every 300 frames what rides along and what does not, with the reason.
 
 ## On by default in the newer versions, besides the speed mods

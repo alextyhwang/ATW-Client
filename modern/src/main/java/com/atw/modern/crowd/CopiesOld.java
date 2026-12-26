@@ -117,6 +117,7 @@ public final class CopiesOld {
     private static boolean take(ItemDisplayContext where, Matrix4fc m, MultiBufferSource buffers, int light, int overlay, int[] tints, List<BakedQuad> quads, RenderType type, FoilType foil) {
         if (!on || broken || pack) return LOG && on && why(broken ? "broken" : "a shader pack");
         if (where == ItemDisplayContext.GUI || where.firstPerson() || quads.isEmpty()) return why("in " + where);
+        if (!games(buffers)) return why("somebody else's buffer: " + buffers.getClass().getName());
         try {
             boolean outline = buffers instanceof Colored;
             RenderType own = outline ? type.outline().orElse(null) : type;
@@ -147,6 +148,12 @@ public final class CopiesOld {
             if (LOG) why("rides along");
             return true;
         } catch (RuntimeException | LinkageError error) { stop(error); return false; }
+    }
+
+    /** Whether this is drawn in this frame and by the game. Lunar records what stands still once, in a buffer of its own, and plays that back: a copy would be missing in it for good. */
+    private static boolean games(MultiBufferSource buffers) {
+        net.minecraft.client.renderer.RenderBuffers all = net.minecraft.client.Minecraft.getInstance().renderBuffers();
+        return buffers == all.bufferSource() || buffers == all.outlineBufferSource();
     }
 
     /** What rides along when the game draws this type next. */

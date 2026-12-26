@@ -153,7 +153,7 @@ def where(x, y, z, yaw, pitch): return f'{x:.3f}', f'{y + UP:.3f}', f'{z:.3f}', 
 
 def write(file):
     all_ = ['\t'.join(map(str, line)) for line in lines()]
-    Path(file).write_text('\n'.join(all_) + '\n', 'utf8', newline='\n')
+    Path(file).write_bytes(('\n'.join(all_) + '\n').encode('utf8'))
     return sum(line.startswith('do\t') for line in all_), len(all_)
 
 

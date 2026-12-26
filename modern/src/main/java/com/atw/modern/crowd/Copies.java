@@ -168,10 +168,13 @@ public final class Copies {
                 if (look.never) return false;
             }
             for (int model : look.models) if (!way(SHELF.model(model).type, THING)) return why("no way yet for " + ((TypeAccess) (Object) SHELF.model(model).type).atw$pipeline().getLocation() + " @" + Integer.toHexString(System.identityHashCode(((TypeAccess) (Object) SHELF.model(model).type).atw$pipeline())));
+            // Asked before the first copy is noted: the game then writes all of it.
+            if (look.models.length > 0 && !games(corners.apply(SHELF.model(look.models[0]).type))) return false;
             Matrix4fc m = submit.pose().pose();
             for (int number : look.models) {
                 Shelf.Model<RenderType, VertexFormat> model = SHELF.model(number);
                 VertexConsumer out = corners.apply(model.type);
+                if (!games(out)) return false;
                 Ride ride = ride();
                 if (outline) { corners(out, m, model.box); ride.empty += 4; }
                 else if (ride.runs.isEmpty()) { quad(out, POINT, submit.quads().get(0), submit.foilType()); ride.empty++; }
@@ -201,7 +204,7 @@ public final class Copies {
     /** The game wants the corners of this model, everybody has turned and hidden its parts. True when it rides along. */
     public static boolean take(Model<?> model, PoseStack pose, VertexConsumer out, int light, int overlay, int color) {
         // Somebody who writes elsewhere, or changes the corners on their way, is none of ours.
-        if (!on || !bodies || broken || pack || out != written || out != builder || !world()) return false;
+        if (!on || !bodies || broken || pack || out != written || !world() || !games(out)) return false;
         if (model.getClass() != PlayerModel.class && !(model instanceof ArmorStandModel)) return why("no body we know: " + model.getClass().getSimpleName());
         RenderType type = writtenType;
         boolean outline = type.isOutline();
@@ -404,7 +407,18 @@ public final class Copies {
     // ---- Around the game's draws ----
 
     /** The game begins or goes on with a draw's corners. */
-    public static void building(StagedVertexBuffer.Draw draw, VertexConsumer corners) { building = draw; builder = corners; }
+    public static void building(StagedVertexBuffer in, StagedVertexBuffer.Draw draw, VertexConsumer corners) { buffer = in; building = draw; builder = corners; }
+
+    /** Whether these corners are drawn in this frame and by the game. Lunar records what stands still once, in a buffer of its own, and plays that back: a copy would be missing in it for good. */
+    private static boolean games(VertexConsumer corners) {
+        if (corners != builder) return why("corners for " + corners.getClass().getName());
+        return buffer == ((BufferAccess) Minecraft.getInstance().gameRenderer.featureRenderDispatcher()).atw$buffer() || why("somebody else's buffer");
+    }
+
+    /** For the buffer the game draws the world's things and bodies from. */
+    public interface BufferAccess { StagedVertexBuffer atw$buffer(); }
+
+    private static StagedVertexBuffer buffer;
 
     /** Before the game sends its corners, and before any drawing. */
     public static void send() {

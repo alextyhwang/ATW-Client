@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(StagedVertexBuffer.class)
 public class CopyBufferMixin {
     @Inject(method = "getVertexBuilder", at = @At("RETURN"))
-    private void atw$building(StagedVertexBuffer.Draw draw, CallbackInfoReturnable<VertexConsumer> info) { Copies.building(draw, info.getReturnValue()); }
+    private void atw$building(StagedVertexBuffer.Draw draw, CallbackInfoReturnable<VertexConsumer> info) { Copies.building((StagedVertexBuffer) (Object) this, draw, info.getReturnValue()); }
 
     @Inject(method = "upload", at = @At("HEAD"))
     private void atw$send(CallbackInfo info) { Copies.send(); }
