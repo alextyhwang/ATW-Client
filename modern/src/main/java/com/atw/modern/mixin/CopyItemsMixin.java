@@ -1,4 +1,4 @@
-//#only MC == 260401
+//#only MC >= 260300
 package com.atw.modern.mixin;
 
 import com.atw.modern.crowd.Copies;

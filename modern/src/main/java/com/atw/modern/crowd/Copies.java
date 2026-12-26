@@ -1,4 +1,4 @@
-//#only MC == 260401
+//#only MC >= 260300
 package com.atw.modern.crowd;
 
 import com.atw.fast.crowd.Bones;
@@ -7,7 +7,11 @@ import com.atw.fast.crowd.Runs;
 import com.atw.fast.crowd.Shelf;
 import com.atw.modern.Atw;
 import com.atw.modern.shaders.Packs;
+//#if MC >= 260400
 import com.mojang.blaze3d.pipeline.RenderPipeline;
+//#else
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+//#endif
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
@@ -15,7 +19,11 @@ import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.QuadInstance;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+//#if MC >= 260400
 import com.mojang.blaze3d.vertex.VertexFormat;
+//#else
+import com.mojang.renderpearl.api.vertex.VertexFormat;
+//#endif
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
@@ -269,7 +277,12 @@ public final class Copies {
                 for (BakedQuad quad : submit.quads()) {
                     if (type(quad, submit.foilType(), outline) != type) continue;
                     int tint = quad.materialInfo().tintIndex();
-                    FLAT.setColor(outline || !quad.materialInfo().isTinted() || tint < 0 || tint >= look.tints().length ? -1 : look.tints()[tint]);
+                    int color = outline || !quad.materialInfo().isTinted() || tint < 0 || tint >= look.tints().length ? -1 : look.tints()[tint];
+                    //#if MC >= 260400
+                    FLAT.setColor(color);
+                    //#else
+                    for (int c = 0; c < 4; c++) FLAT.setColor(c, color);
+                    //#endif
                     quad(out, STRAIGHT, quad, outline ? FoilType.NONE : submit.foilType());
                     for (int c = 0; c < 4; c++) for (int k = 0; k < 3; k++) {
                         float at = quad.position(c).get(k);
@@ -441,7 +454,7 @@ public final class Copies {
             if (way == null) return theirs;
             for (int kind = 0; kind < 2; kind++) if (way.asked[kind] && way.ours[kind] == null) {
                 way.ours[kind] = copies(own, kind);
-                way.good[kind] = RenderSystem.getCompiledPipelineNullable(way.ours[kind], pass.activeSubpass()) != null;
+                way.good[kind] = compiled(way.ours[kind], pass) != null;
                 if (!way.good[kind]) Atw.log("Copies: " + own.getLocation() + " stays with the game" + (kind == BODY ? " for bodies" : ""));
             }
             Ride ride = info == nextInfo ? next : null;
@@ -454,8 +467,16 @@ public final class Copies {
 
     private static boolean whole;
 
+    private static CompiledRenderPipeline compiled(RenderPipeline ours, RenderPass pass) {
+        //#if MC >= 260400
+        return RenderSystem.getCompiledPipelineNullable(ours, pass.activeSubpass());
+        //#else
+        return RenderSystem.getCompiledPipelineNullable(ours);
+        //#endif
+    }
+
     private static CompiledRenderPipeline compiled(Way way, int kind, RenderPipeline own, RenderPass pass) {
-        CompiledRenderPipeline ours = RenderSystem.getCompiledPipelineNullable(way.ours[kind], pass.activeSubpass());
+        CompiledRenderPipeline ours = compiled(way.ours[kind], pass);
         if (ours == null) throw new IllegalStateException("no pipeline for " + own.getLocation());
         return ours;
     }

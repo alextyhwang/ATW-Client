@@ -1,8 +1,12 @@
-//#only MC == 260401
+//#only MC >= 260300
 package com.atw.modern.mixin;
 
 import com.atw.modern.crowd.Copies;
+//#if MC >= 260400
 import com.mojang.blaze3d.pipeline.RenderPipeline;
+//#else
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+//#endif
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import net.minecraft.client.renderer.StagedVertexBuffer;

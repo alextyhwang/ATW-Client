@@ -1,4 +1,4 @@
-//#only MC == 260401 || MC == 12111
+//#only MC >= 260300 || MC == 12111
 package com.atw.modern.mixin;
 
 import net.minecraft.resources.Identifier;
