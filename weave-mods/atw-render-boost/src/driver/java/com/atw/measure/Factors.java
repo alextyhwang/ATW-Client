@@ -62,8 +62,12 @@ public final class Factors {
                 name = null;
                 return;
             }
-            // New ones after that, still long before the next tick.
-            if (since == 13) { bits = RANDOM.nextInt(1 << fields.length); for (int i = 0; i < fields.length; i++) fields[i].setBoolean(null, (bits >> i & 1) == 1); }
+            // Pick the next setting immediately after a tick frame. The old frame
+            // has already been recorded with the setting that ran its tick, and
+            // the new setting now stays in force until the next tick. Waiting for
+            // thirteen non-tick frames missed on the 260 FPS cap, where a tick is
+            // only about twelve frames away.
+            if (since == 0) { bits = RANDOM.nextInt(1 << fields.length); for (int i = 0; i < fields.length; i++) fields[i].setBoolean(null, (bits >> i & 1) == 1); }
         } catch (Exception wrong) { name = null; Measure.say("ERROR factors " + wrong); }
         last = System.nanoTime();
     }
