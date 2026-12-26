@@ -244,17 +244,23 @@ QMap<QString, QString> ShaderFiles::profile(const QByteArray& properties, const 
 }
 
 QStringList ShaderFiles::profiles(const QString& pack) const {
-    QStringList found{QString(), QString(), QString()};
     const ShaderLook* look = ShaderLooks::ofFile(pack);
-    QStringList wanted{QStringLiteral("low"), QStringLiteral("medium"), QStringLiteral("high")};
+    const auto lines = profileLines(propertiesOf(folder() + QLatin1Char('/') + pack));
+    // The names packs give their three levels, for the player's own.
+    QVector<QStringList> known{{QStringLiteral("low"), QStringLiteral("medium"), QStringLiteral("high")}, {QStringLiteral("fast"), QStringLiteral("fancy"), QStringLiteral("fabulous")}};
     if (look && look->profiles.size() == 3)
-        wanted = look->profiles.join(QLatin1Char('\n')).toLower().split(QLatin1Char('\n'));
-    for (const auto& [name, words] : profileLines(propertiesOf(folder() + QLatin1Char('/') + pack))) {
-        const int level = int(wanted.indexOf(QString::fromLatin1(name).toLower()));
-        if (level >= 0)
-            found[level] = QString::fromLatin1(name);
+        known = {look->profiles.join(QLatin1Char('\n')).toLower().split(QLatin1Char('\n'))};
+    for (const QStringList& wanted : std::as_const(known)) {
+        QStringList found{QString(), QString(), QString()};
+        for (const auto& [name, words] : lines) {
+            const int level = int(wanted.indexOf(QString::fromLatin1(name).toLower()));
+            if (level >= 0)
+                found[level] = QString::fromLatin1(name);
+        }
+        if (!found.contains(QString()))
+            return found;
     }
-    return found.contains(QString()) ? QStringList() : found;
+    return {};
 }
 
 bool ShaderFiles::setProfile(const QString& pack, const QString& name) const {
