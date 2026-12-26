@@ -421,6 +421,8 @@ public final class Driver implements Runnable {
                     default: Atw.minimap.zoom(with);
                 }
                 break;
+            case "tags": for (var one : fakes) Atw.tags.put(new LevelTag(one.getUUID(), "&7[&a212*&7] ", "&f4.21")); break;
+            case "pearl": me.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ENDER_PEARL)); break;
             case "tag": Atw.tags.put(new LevelTag(fakes.get(0).getUUID(), "&7[&a212*&7] ", "&f4.21")); break;
             case "packs": say("packs " + PackList.chosen()); break;
             case "state":
@@ -793,7 +795,7 @@ public final class Driver implements Runnable {
 
     private static KeyMapping key(String name) {
         var o = Mc.mc().options;
-        return name.equals("use") ? o.keyUse : name.equals("forward") ? o.keyUp : name.equals("attack") ? o.keyAttack : o.keyJump;
+        return name.equals("use") ? o.keyUse : name.equals("forward") ? o.keyUp : name.equals("attack") ? o.keyAttack : name.equals("list") ? o.keyPlayerList : o.keyJump;
     }
 
     /** The game's own picture into screenshots. Without a name it gets the time. */
