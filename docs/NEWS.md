@@ -4,6 +4,13 @@ The launcher shows the lines of a build once, right after it updated itself to i
 [whole scene](MOTION.md#update-scene). `scripts/versions/small.py` puts the lines on the server and makes no package without them. One to three lines for each system, at most 40 letters each, for people who only play: what they get, not how it was done. A line that begins with
 `[windows]` or `[mac linux]` is only for these.
 
+## v17
+
+- [windows] Far more FPS in crowds since 26.2
+- [mac linux] Aim marks no longer lag
+- New flights for 26.4.1 and 26.2
+- Shaders have pictures and levels
+
 ## v16
 
 - [mac] No more master password question
