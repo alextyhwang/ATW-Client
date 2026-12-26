@@ -1609,11 +1609,14 @@ void LaunchShow::paintLoading(QPainter& painter, double t) {
         fill(left, up + (kTrack + 2) * s, trackWide() * s, 28 * s, QColor(255, 255, 255, 0x20));
         fill(left, up + kTrack * s, trackWide() * s, 28 * s, QColor(0x12, 0x12, 0x16));
         painter.setOpacity(1);
-        QLinearGradient wordsFade(0, up + (kTrack - 34) * s, 0, up + (kTrack + 6) * s);
-        wordsFade.setColorAt(0, QColor(0x12, 0x12, 0x16, 0x00));
-        wordsFade.setColorAt(.55, QColor(0x12, 0x12, 0x16, 0xD0));
-        wordsFade.setColorAt(1, QColor(0x12, 0x12, 0x16, 0xF0));
-        painter.fillRect(QRectF(left, up + (kTrack - 34) * s, trackWide() * s, 40 * s), wordsFade);
+        // Behind the words, or they are lost where the flight is bright. It comes with them, ends at the bar, and the game draws the same (Loading.java).
+        QLinearGradient shade(0, up + (kTrack - 34) * s, 0, up + kTrack * s);
+        shade.setColorAt(0, QColor(0x12, 0x12, 0x16, 0));
+        shade.setColorAt(22 / 34., QColor(0x12, 0x12, 0x16, 0xD0));
+        shade.setColorAt(1, QColor(0x12, 0x12, 0x16, 0xE5));
+        painter.setOpacity(track);
+        painter.fillRect(snapped(QRectF(left, up + (kTrack - 34) * s, trackWide() * s, 34 * s)), shade);
+        painter.setOpacity(1);
         const int size = typeSize();
         const QString percent = QString::number(qRound(progress * 100)) + QLatin1Char('%');
         const float top = up + kWords * s, end = left + trackWide() * s - std::ceil(wordsWidth(percent, size) / (2 * s) - .01f) * 2 * s;

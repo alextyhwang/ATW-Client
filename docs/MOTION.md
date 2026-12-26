@@ -84,7 +84,7 @@ the letters of LAUNCH break into squares and become the title, and the button be
 | Speed mods are downloaded, or the sign-in has no answer for 4 s | the megabytes, or who is waited for | the same |
 
 - **Our own steps are never shown.** `doing` and the words in `at` are only for `StartGuess`.
-- The loading line stays at the track's left edge and the percentage at its right edge, so changing from 9% to 10% never moves either side. A translucent dark fade rises from the track behind both lines and ends below them, keeping the pixel letters readable over the flight without a solid box.
+- The loading line stays at the track's left edge and the percentage at its right edge, so changing from 9% to 10% never moves either side. A dark fade rises from the track behind both and keeps them readable where the flight is bright. It comes in with the track, and launcher and game draw the same one, or it would jump when the game takes over.
 - A line is true for this version and for what the player has set: `Need` names the switch or key it depends on, and it is left out when that was changed. It is one sentence of at most 45 letters
   that somebody understands who never played. No basics of Minecraft, nothing many servers forbid, no jokes.
 - A line comes again only after all others were there. One that was not on the screen for 2.5 s counts as not seen, so the next start has it again (`lines` in `data/tmp/launch-show`).
