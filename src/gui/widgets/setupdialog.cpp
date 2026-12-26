@@ -13,6 +13,7 @@
 #include <QPainter>
 #include <QPushButton>
 #include <QScreen>
+#include <QTimer>
 #include <QStyle>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -114,7 +115,17 @@ void SetupDialog::showEvent(QShowEvent* event) {
     // A question of atw-launch, which has no icon otherwise: the player must find it again, and may be somewhere else now.
     if (!parentWidget()) {
         MacDesktop::showInDock(true);
-        MacDesktop::inFront() ? MacDesktop::comeForward() : MacDesktop::callForPlayer();
+        // Whoever is in front now decides. macOS forgets the wish while it gives the program its icon, and the window would lie behind the launcher: so again right after.
+        if (MacDesktop::inFront()) {
+            MacDesktop::comeForward();
+            for (const int moment : {100, 400})
+                QTimer::singleShot(moment, this, []() {
+                    if (MacDesktop::inFront())
+                        MacDesktop::comeForward();
+                });
+        } else {
+            MacDesktop::callForPlayer();
+        }
     }
 #endif
 }
