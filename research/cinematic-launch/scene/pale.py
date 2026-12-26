@@ -2,7 +2,8 @@
 another part of the garden, and out to the picture's own view. See takes.py for what it understands."""
 import numpy as np
 from sets import Look, forest, inside, into, join, passage
-from takes import BACK, LONG, Film, Take
+from takes import BACK, LONG, Film, Take, bent
+from wild import overgrow
 
 GARDEN = (4000, 90, 5800)      # where pale.vox of scripts/scenes stands
 LENS = 62
@@ -34,7 +35,13 @@ def dress(s, clear, much):
 
 
 LOOK = Look(rock, 'pale_moss_block', dress, (), glow=11, many=.045)
-GATE = lambda: passage(LOOK, 1214)
+
+
+def GATE():
+    s = passage(LOOK, 1214)
+    dy, dz, _ = bent(s)
+    n = s.noise(9, 3)
+    return overgrow(s, .95, ('pale_oak_leaves',), n, n, np.sqrt(dy ** 2 + dz ** 2) < 4.4)
 
 
 def garden(t):
@@ -66,7 +73,7 @@ def stream(t):
 
 
 def out(t):
-    return join(into(t, LOOK, GARDEN, -30, wide=20), t, GATE())
+    return join(into(t, LOOK, GARDEN, 8, wide=20, water='pale_moss_block'), t, GATE())
 
 
 def build(name, t):
@@ -75,9 +82,9 @@ def build(name, t):
 
 AT = (3962, 101, 5846)
 FILM = Film('1.21.4', -4, LENS, [
-    Take('a', (8000, 180, 7000), 13, [(30, 0, 2.5), (40, 0, 2.5), (50, .3, 0), (60, .3, -2)], last=(76, 0, -4), looks=[(.25, 6, -6), (.55, -12, -8), (.8, 0, -5)]),
+    Take('a', (8000, 180, 7000), 13, [(32, 0, 4), (46, .2, 3), (60, .3, 0)], last=(76, 0, -4), looks=[(.25, 6, -6), (.55, -12, -8), (.8, 0, -5)]),
     Take('b', (8000, 180, 7300), 13, [(30, .2, 4), (40, 0, 7.5), (50, 0, 8.5), (60, 0, 7)], last=(76, 0, 0), looks=[(.25, 12, -5), (.55, -20, -6), (.8, -8, -4)]),
-    Take('e', AT, 11, [(30, .6, 2)], final=(GARDEN[0] + 5 - AT[0], GARDEN[1] + 12.4 - AT[1], GARDEN[2] + 45.5 - AT[2], -86, -11, 78)),
+    Take('e', AT, 11, [], final=(GARDEN[0] + 5 - AT[0], GARDEN[1] + 12.4 - AT[1], GARDEN[2] + 45.5 - AT[2], -86, -11, 78)),
 ], build)
 
 if __name__ == '__main__':
