@@ -722,7 +722,9 @@ API void glDrawElements(GLenum m,GLsizei n,GLenum t,const GLvoid* p) { if (n<=0)
     arrays(m,0,int(o.size()),1,nullptr,nullptr,0,&o); }
 API void glCopyBufferSubData(GLenum a,GLenum b,GLintptr from,GLintptr to,GLsizeiptr n) { ready(); auto& x=buffers[a==GL_COPY_READ_BUFFER?copyFrom:a==GL_ELEMENT_ARRAY_BUFFER?elementBuffer:c.vbo]; auto& y=buffers[b==GL_COPY_WRITE_BUFFER?copyTo:b==GL_ELEMENT_ARRAY_BUFFER?elementBuffer:c.vbo]; if (!x.b||!y.b||n<=0) return;
     // In order with this frame's draws, and through memory in between, as the ranges of one buffer may overlap.
-    auto q=frame.room(n,256); bool first=x.used!=frame.number&&y.used!=frame.number; Move m{}; m.fromBuffer=x.b; m.from=from; m.toBuffer=q.b; m.to=q.at; m.bytes=n; frame.move(m,first); Move k{}; k.fromBuffer=q.b; k.from=q.at; k.toBuffer=y.b; k.to=to; k.bytes=n; frame.move(k,first); x.used=std::max<uint64_t>(x.used,1); y.used=std::max<uint64_t>(y.used,1); }
+    auto q=frame.room(n,256); bool first=x.used!=frame.number&&y.used!=frame.number; Move m{}; m.fromBuffer=x.b; m.from=from; m.toBuffer=q.b; m.to=q.at; m.bytes=n; frame.move(m,first); Move k{}; k.fromBuffer=q.b; k.from=q.at; k.toBuffer=y.b; k.to=to; k.bytes=n; frame.move(k,first); 
+    // What comes later in this frame, to either of them, has to stay behind this copy: a write that went to the front of the frame would be copied over.
+    x.used=std::max<uint64_t>(x.used,first?1:frame.number); y.used=std::max<uint64_t>(y.used,first?1:frame.number); }
 API GLboolean glIsBuffer(GLuint b) { return buffers.count(b); }
 API void glGenBuffers(GLsizei n,GLuint* o) { for (int i=0;i<n;++i) { o[i]=bufferNumbers.take(); buffers[o[i]]; } }
 API void glDeleteBuffers(GLsizei n,const GLuint* o) { for (int i=0;i<n;++i) { auto f=buffers.find(o[i]); if (f==buffers.end()) continue; if (f->second.b) frame.keep.push_back(f->second.b); buffers.erase(f); bufferNumbers.give(o[i]); if (c.vbo==o[i]) c.vbo=0; if (elementBuffer==o[i]) elementBuffer=0; } }
