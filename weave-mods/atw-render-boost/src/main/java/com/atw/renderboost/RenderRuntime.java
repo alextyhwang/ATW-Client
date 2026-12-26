@@ -227,6 +227,7 @@ public final class RenderRuntime {
 
     public static void frameEnd() {
         lastWorkNs = System.nanoTime() - frameStarted;
+        LateStart.end();
         NameProbeRuntime.frameEnd(frameStarted + lastWorkNs);
         exportNameProbe();
         lastHudNs = hudNs;

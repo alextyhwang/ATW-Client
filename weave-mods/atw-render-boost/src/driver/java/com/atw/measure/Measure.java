@@ -144,6 +144,7 @@ public final class Measure implements Runnable {
             // Without showing frames, as hidden desktops hold that back: at most two wait for the graphics chip.
             case "show": Frames.hidden = w[1].equals("off"); break;
             case "side": mix.get(w[1].charAt(0) - 'a').add(rest.substring(2)); break;
+            case "turns": turnLasts = Double.parseDouble(w[1]); break;
             case "mix": mixing = !w[1].equals("off"); parts = w[1].equals("parts"); turned = w[1].equals("even") ? 0 : 1; mixed = -1; break;
             // The next round notes what the chip does.
             case "chip": Chip.start(); break;
@@ -267,14 +268,17 @@ public final class Measure implements Runnable {
     /** Two lists of steps that take turns every half second, and in the next round the other way round. With "parts" each further list has its turn after one of the first. */
     private final List<List<String>> mix = java.util.stream.Stream.generate(ArrayList<String>::new).limit(16).collect(java.util.stream.Collectors.toList());
     private boolean parts;
+    /** Seconds of one turn. */
+    private double turnLasts = .5;
     private int place = -1, passed;
     private boolean mixing;
     private int turned, mixed = -1;
 
     private void mix(Minecraft game) {
-        int now = (int) (Lobby.at() * 2) + turned & 1;
+        double clock = Lobby.round() ? Lobby.at() : System.nanoTime() / 1e9;
+        int now = (int) (clock / turnLasts) + turned & 1;
         if (parts) {
-            int at = (int) (Lobby.at() * 2), sides = 0;
+            int at = (int) (clock / turnLasts), sides = 0;
             for (List<String> side : mix) if (!side.isEmpty()) sides++;
             if (at != place) { place = at; passed++; }
             now = passed % 2 == 0 || sides < 2 ? 0 : 1 + passed / 2 % (sides - 1);
