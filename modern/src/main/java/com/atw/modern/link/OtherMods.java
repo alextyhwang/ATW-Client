@@ -92,7 +92,7 @@ public final class OtherMods {
             try {
                 Screen screen = settings.apply(before);
                 if (screen == null) return false;
-                Mc.open(screen);
+                com.atw.modern.menu.Menus.openAsked(screen);
                 return true;
             } catch (Throwable broken) {
                 Atw.log("Settings of " + id + " did not open: " + broken);

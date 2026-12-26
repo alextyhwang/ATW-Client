@@ -95,7 +95,7 @@ final class GameShaders implements ShaderEngine {
 
     @Override public void openSettings() throws Exception {
         Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
-        Mc.open((Screen) api.getMethod("openMainIrisScreenObj", Object.class).invoke(api.getMethod("getInstance").invoke(null), Mc.screen()));
+        com.atw.modern.menu.Menus.openAsked((Screen) api.getMethod("openMainIrisScreenObj", Object.class).invoke(api.getMethod("getInstance").invoke(null), Mc.screen()));
     }
 
     @Override public boolean inWorld() { return Mc.mc().level != null && Mc.mc().player != null; }

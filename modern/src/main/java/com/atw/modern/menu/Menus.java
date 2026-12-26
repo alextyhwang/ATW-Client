@@ -24,6 +24,9 @@ public final class Menus {
     /** Set when our page cannot be used, so that Minecraft's own may open. */
     public static boolean packsFailed;
 
+    /** Set while a button of ours asks for Iris' own screen, where a pack's single settings are. */
+    private static boolean asked;
+
     private Menus() {}
 
     public static boolean plain() {
@@ -108,8 +111,24 @@ public final class Menus {
             ModsWindow.openPacks(Mc.screen());
             return Mc.screen();
         }
+        // Iris' key, and its entry on Sodium's page. The class moved to another package, but kept its name.
+        if (!asked && iris(screen) && !iris(Mc.screen())) {
+            ModsWindow.openShaders(Mc.screen());
+            return Mc.screen();
+        }
         if (screen instanceof PauseScreen && screen != original && Mc.mc().level != null && screen.getTitle().getString().equals(net.minecraft.client.resources.language.I18n.get("menu.game"))) return com.atw.modern.link.Bridge.ready() ? editor() : new PauseMenu();
         return screen;
+    }
+
+    private static boolean iris(Screen screen) {
+        return screen != null && screen.getClass().getName().endsWith(".iris.gui.screen.ShaderPackScreen");
+    }
+
+    /** For our buttons that lead to a mod's own screen, Iris' too. */
+    public static void openAsked(Screen screen) {
+        asked = true;
+        try { Mc.open(screen); }
+        finally { asked = false; }
     }
 
     /** Presses the last button of Minecraft's game menu, because leaving a world is its work. It shows only if that button cannot be found. */
