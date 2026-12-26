@@ -69,6 +69,9 @@ public final class Copies {
     /** The same for bodies alone. */
     public static boolean bodies = "1".equals(System.getenv("ATW_COPIES_BODIES"));
 
+    /** Whether player and armor-stand outlines use the per-part body copy path while bodies stay with the game. */
+    public static boolean bodyOutlines = "1".equals(System.getenv("ATW_COPIES_BODY_OUTLINES"));
+
     /** What rides along with one of the game's draws. */
     public static final class Ride {
         final ArrayList<Runs.Run> runs = new ArrayList<>();
@@ -215,10 +218,10 @@ public final class Copies {
     /** The game wants the corners of this model, everybody has turned and hidden its parts. True when it rides along. */
     public static boolean take(Model<?> model, PoseStack pose, VertexConsumer out, int light, int overlay, int color) {
         // Somebody who writes elsewhere, or changes the corners on their way, is none of ours.
-        if (!on || !bodies || NET.broken() || pack || out != written || !world()) return false;
+        boolean outline = writtenType != null && writtenType.isOutline();
+        if (!on || (!bodies && !(bodyOutlines && outline)) || NET.broken() || pack || out != written || !world()) return false;
         if (model.getClass() != PlayerModel.class && !(model instanceof ArmorStandModel)) return why("no body we know: " + model.getClass().getSimpleName());
         RenderType type = writtenType;
-        boolean outline = type.isOutline();
         try {
             if (!games(out)) return false;
             if (type.primitiveTopology() != PrimitiveTopology.QUADS) return false;
