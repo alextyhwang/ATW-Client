@@ -9,7 +9,7 @@ The camera slides: one tilt, one lens like a real camera's, never a roll, slow t
 
 1. **Places.** `NAME.py` says what the version brought and where the camera goes. `takes.py` has the way, the passage and the commands (`blocks`, `way`, `look`, `check`); `sets.py` has places that more than one
    version uses (passage, hall with columns, old forest, the way into a cave of `scripts/scenes`), and `wild.py` takes in land the game made (saved with the mod's `save` step; every take leaves a `-back.vox` that puts
-   the land back). `sulfur.py` (26.2) is the example for built places, `autumn.py` (26.3) for land. The ending comes to rest where the version's still picture was taken.
+   the land back). `sulfur.py` (26.2) is the example for built places, `autumn.py` (26.3) for land. **The ending comes to rest on exactly the camera of the menu picture the version had** (place, yaw, pitch and lens from `scripts/scenes/steps`), with the same animals in the same places: Alex likes those pictures. The flight's own lens is narrower (56 to 64 degrees) and opens during the ending.
 2. **Look.** `NAME.py blocks`, `check` (nothing nearer than about 1.4 blocks, turns below 30 degrees a second), `look FOLDER 1`. `steps.py FOLDER` makes the picture game's steps out of `FOLDER/plan.json`: `open`, `base-TAKE`,
    `look-TAKE` (one small picture for each second) and `film-TAKE`. Judge the light of the whole way, not single good pictures: no second of plain dark wall.
 3. **Film.** `NAME.py way FOLDER 60 4`, then the `film-` steps: 240 pictures for each second, about 18 a second on an RTX 4070. The caller holds the game place, and gives it back between takes when somebody waits.

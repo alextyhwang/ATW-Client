@@ -99,11 +99,11 @@ class Take:
     def place(s, q):
         return np.array([np.interp(q, s.s, s.p[:, k]) for k in range(3)])
 
-    def poses(s, qs, ks):
+    def poses(s, qs, ks, ls=None):
         o, g = [], s.final or (0, 0, 0, 0, s.film.tilt, s.film.lens)
-        for q, k in zip(qs, ks):
+        for q, k, l in zip(qs, ks, ks if ls is None else ls):
             y, p = np.interp(q, s.along, s.yaw) + np.interp(q, s.along, s.aside), np.interp(q, s.along, s.tilt)
-            o.append(np.array([*s.place(q), g[3] + ((y - g[3] + 180) % 360 - 180) * (1 - k), p + (g[4] - p) * k, 0, s.film.lens + (g[5] - s.film.lens) * k]))
+            o.append(np.array([*s.place(q), g[3] + ((y - g[3] + 180) % 360 - 180) * (1 - k), p + (g[4] - p) * k, 0, s.film.lens + (g[5] - s.film.lens) * l]))
         return o
 
     def way(s, rate, sub):
@@ -117,7 +117,8 @@ class Take:
             whole = lambda v: np.concatenate([[0], np.cumsum(((v[1:] + v[:-1]) / 2))]) * s.seconds / (n - 1)
             one, two = whole(SPEED * (1 - more) * shape), whole(more * shape)
             q = one + two * (s.end - s.begin - one[-1]) / two[-1]
-            e = s.poses(s.begin + q, ease((q / q[-1] - .2) / .8))
+            # The menu's pictures have a wider lens than the flight. It opens over most of the way, while the camera still moves, so that nobody notices.
+            e = s.poses(s.begin + q, ease((q / q[-1] - .2) / .8), ease((t - .22) / .78))
             e[-1] = np.array([*s.final[:5], 0, s.final[5]])
             return e
         t = np.arange(n) / n * s.seconds
