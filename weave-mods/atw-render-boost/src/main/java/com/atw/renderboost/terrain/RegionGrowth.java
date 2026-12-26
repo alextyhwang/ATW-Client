@@ -32,7 +32,7 @@ public final class RegionGrowth {
     /** Sixteen corners of 28 bytes are seven times the 64 bytes that processors and graphics cards read and write at once. */
     static final int SEAM = 16;
 
-    /** Where each growth waits for the card it is a late frame, so a buffer doubles there and grows half as often. */
+    /** Where each growth waits for the card it is a late frame, so a buffer doubles there and grows half as often. Only when {@link RegionGaps} adds no further ones. */
     static boolean doubles = wait;
 
     private RegionGrowth() {}
@@ -52,7 +52,7 @@ public final class RegionGrowth {
     public static boolean grow(VboRegion region, int needed) {
         if (!on || MacOptions.mac()) return false;
         long began = System.nanoTime();
-        int old = region.glBufferId, used = exact ? used(region) : region.capacity, room = room(region.capacity, needed);
+        int old = region.glBufferId, used = exact ? used(region) : region.capacity, room = used == 0 ? Math.max(LEAST, needed) : room(region.capacity, needed);
         int fresh = GL15.glGenBuffers();
         GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, fresh);
         GL15.glBufferData(GL15.GL_ARRAY_BUFFER, (long) room * region.vertexBytes, GL15.GL_STATIC_DRAW);

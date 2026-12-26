@@ -9,6 +9,20 @@ import org.junit.jupiter.api.Test;
 class RegionGapsTest {
     private static final long LATER = RegionGaps.REST;
 
+    @Test void anAreaBeginsWithWhatAreasNeededLately() {
+        Arrays.fill(RegionGaps.lately, 0);
+        assertEquals(RegionGaps.START, RegionGaps.begin(1));
+        for (int held : new int[]{300_000, 18_000, 200_000}) RegionGaps.learn(1, held);
+        assertEquals(200_000, RegionGaps.begin(1), 25_000);
+        assertEquals(RegionGaps.START, RegionGaps.begin(0));
+        assertEquals(0, RegionGaps.begin(3), "water keeps its small buffer until some was seen");
+        for (int i = 0; i < 20; i++) RegionGaps.learn(1, 900);
+        assertEquals(RegionGrowth.LEAST, RegionGaps.begin(1));
+        RegionGaps.learn(1, 5_000_000);
+        assertEquals(RegionGaps.MOST, RegionGaps.begin(1));
+        Arrays.fill(RegionGaps.lately, 0);
+    }
+
     @Test void aGapRestsBeforeItIsUsed() {
         RegionGaps gaps = RegionGaps.empty();
         gaps.free(100, 40, 5);

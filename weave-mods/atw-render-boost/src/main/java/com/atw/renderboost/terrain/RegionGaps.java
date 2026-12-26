@@ -18,8 +18,9 @@ import org.lwjgl.opengl.GL15;
  * from, and where the graphics card may still be reading for a draw. With Mesa on Vulkan that order is not kept, and a piece ends up with corners of another:
  * holes in the ground and long streaks, until it is built again. Here no piece moves. A gap waits a moment before it is used, until nothing reads it any more.
  *
- * When a region is full, its area gets a further one, twice as large, and nothing is copied. A larger buffer in its place ({@link RegionGrowth}) would have to wait
- * until the graphics card is done with everything. The price is one draw more for each.
+ * With Mesa on Vulkan a full region gets a further one beside it, and nothing is copied. A larger buffer in its place ({@link RegionGrowth}) would have to wait
+ * until the graphics card is done with everything. The price is one draw more for each in every frame. So an area begins with a buffer as large as areas needed
+ * lately. Where nothing has to wait, a region grows in place.
  */
 public final class RegionGaps {
     /** Not final, so that a test can compare within one game. */
@@ -35,13 +36,20 @@ public final class RegionGaps {
     public static long furtherGenerated, furtherDeleted;
 
     /** Not final, so that a test can compare within one game: further regions, or a larger one. */
-    public static boolean further = !"false".equals(System.getProperty("atw.ground.further"));
+    public static boolean further = Boolean.parseBoolean(System.getProperty("atw.ground.further", String.valueOf(RegionGrowth.wait)));
     private static volatile boolean pieces, chains;
     /** Whose corners are being sent, and what the next region that asks becomes. */
     private static RegionPiece sent;
     private static VboRange sentTo;
     private static RegionGaps linking;
     public static long links;
+
+    /** Corners the first buffer of an area has room for, as long as nothing is known, and at most. */
+    static final int START = 1 << 18, MOST = 3 << 18;
+    /** For each layer: what areas held lately, nearly the most of them. */
+    static final int[] lately = new int[4];
+    /** What all buffers of this area hold, and the most it was. Only the first one counts. */
+    private int holds, held;
 
     /** Free places from front to back, none inside another. */
     private final List<long[]> gaps = new ArrayList<>();
@@ -64,6 +72,7 @@ public final class RegionGaps {
         if (!(known instanceof RegionGaps)) return;
         RegionGaps gaps = (RegionGaps) known;
         if (gaps.first != gaps) return;
+        if (chains && gaps.held > 0) learn(((RegionMaker) (Object) gaps.region).atw$layer(), gaps.held);
         RegionGaps one = gaps.next;
         gaps.next = null;
         for (; one != null; one = one.next) {
@@ -121,8 +130,7 @@ public final class RegionGaps {
             else if (size > 0) {
                 atEnd++;
                 RegionGrowth.before(region);
-                // The two layers every area has a lot of.
-                if (chains && further && region.positionTop == 0 && ((RegionMaker) (Object) region).atw$layer() < 2) region.checkVboSize(RegionGrowth.LEAST);
+                if (chains && further && first == this && region.positionTop == 0) region.checkVboSize(begin(((RegionMaker) (Object) region).atw$layer()));
                 to = region.positionTop;
                 region.positionTop += size;
                 if (region.positionTop > region.capacity) {
@@ -137,6 +145,7 @@ public final class RegionGaps {
         size = Math.max(size, 0);
         range.setSize(size);
         region.sizeUsed += size - had;
+        first.holds(size - had);
         // Also when nothing is left: many sides of a piece go when its neighbor appears.
         if (watcher != null) watcher.accept(range, data);
         if (size == 0) return;
@@ -161,20 +170,31 @@ public final class RegionGaps {
         range.setPosition(-1);
         range.setSize(0);
         region.sizeUsed -= had;
+        first.holds(-had);
         VboRange place = piece.atw$to(to.region);
         sentTo = place;
         to.write(to.region, data, place, now);
         return true;
     }
 
-    /** One more region behind this one. */
+    private void holds(int more) { held = Math.max(held, holds += more); }
+
+    /** A single large area counts for a while, so that most areas get along with one buffer. */
+    static void learn(int layer, int held) { lately[layer] = Math.max(held, (int) (lately[layer] * 3L / 4)); }
+
+    /** Every area has a lot of the first two layers. Of the others, water most of all, many have little. */
+    static int begin(int layer) { return lately[layer] == 0 ? layer < 2 ? START : 0 : Math.max(RegionGrowth.LEAST, Math.min(MOST, lately[layer])); }
+
+    /** One more region behind this one, as large as all until now together. */
     private RegionGaps link(int size) {
         RegionGaps more = new RegionGaps();
         more.region = ((RegionMaker) (Object) region).atw$more();
         more.first = first;
         linking = more;
         try { more.region.compactRanges(0); } finally { linking = null; }
-        more.region.checkVboSize(Math.max(size, Math.max(RegionGrowth.LEAST, region.capacity * 2)));
+        int all = 0;
+        for (RegionGaps one = first; one != null; one = one.next) all += one.region.capacity;
+        more.region.checkVboSize(Math.max(size, Math.max(RegionGrowth.LEAST, Math.min(MOST, all))));
         furtherGenerated++;
         links++;
         return next = more;

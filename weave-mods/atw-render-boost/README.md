@@ -111,14 +111,16 @@ makes one draw a region possible with a shader pack, for the shadow map and for 
 
 ### A full region gets another beside it
 
-When neither a gap nor the end of a region has room, its area gets a further buffer, twice as large as the last (`RegionGaps`). Nothing is copied, so nothing can get lost and nothing waits for the graphics card. A piece looks
-through all buffers of its area before one is added. Each is one draw more, and only an empty buffer still grows in place.
+With Mesa on Vulkan a growing region waits for the graphics card, 2 to 80 ms, and that is a late frame. So there, when neither a gap nor the end of a region has room, its area gets a further buffer (`RegionGaps`). Nothing is copied, so
+nothing can get lost and nothing waits. A piece looks through all buffers of its area before one is added. A further one is as large as all before it together.
 
+- Each buffer is one draw more in every frame: with three or four for an area about 0.03 of 0.36 ms on the RTX 4070. So an area begins with as much room as areas needed lately (`lately`), and with 262,144 corners before anything is known. That
+  takes a third more of the card's memory than one buffer for each area (91 instead of 68 MB in a landscape at 12 chunks).
+- Where nothing waits there is nothing to win: on the Intel laptop it cost 0.04 ms a frame. There, and on a Mac, a region grows in place. `-Datw.ground.further=true` or `false` decides otherwise.
 - Only where `Ground` draws: it collects pieces by buffer, while OptiFine begins a draw at each change from one buffer to another.
 - Water and stained glass have to be drawn from far to near. So there `Ground` goes back to a buffer in a new draw as soon as a piece of another one lay between. Otherwise colors behind glass are wrong; OptiFine's own draw (`Ground.on` off)
   shows how it has to look, on the same buffers.
 - `RegionGapsHook` lets a piece move to another region and throws the further ones away with the first.
-- Not on a Mac. `-Datw.ground.further=false`: one buffer for each area, which grows as below.
 
 ### Triangles under a shader pack
 
@@ -137,7 +139,7 @@ through the card, and its neighbor directly. Both share 64 bytes at the seam, an
 - `RegionGrowth` copies only up to where pieces really lie, so everything new goes the direct way. With Mesa on Vulkan it also waits for the copy.
 - New pieces begin at a multiple of 64 bytes, which is every 16 corners.
 - A region grows to 32,768 corners at first, not in five small steps. That halves how often it happens.
-- With Mesa on Vulkan each growth is a wait of 2 to 20 ms, so a region doubles there and starts at 65,536 corners: 10 growths instead of 22 after a turn to new ground, for about a fifth more of the card's memory by calculation.
+- With Mesa on Vulkan each growth is a wait of 2 to 20 ms, so there an area gets [further buffers](#a-full-region-gets-another-beside-it). Where that is off, a region doubles and starts at 65,536 corners: 10 growths instead of 22 after a turn to new ground.
 - Waiting *before* the copy does not help: it is what comes after it that gets lost.
 
 ### Sides without holes
