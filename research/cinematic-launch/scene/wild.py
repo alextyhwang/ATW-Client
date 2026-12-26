@@ -127,7 +127,18 @@ def hill(look, seed=264, grass='grass_block', under='dirt', plants=(), deep=14, 
             for q in range(n := int(s.r.integers(2, 8))):
                 if s.at(x, y - q, z) == 0:
                     s.one(x, y - q, z, strands[q == n - 1])
-    return overgrow(s, face, bushes, n1 + .5 * n2, n3, hole) if face else s
+    return whole(overgrow(s, face, bushes, n1 + .5 * n2, n3, hole) if face else s)
+
+
+def whole(s):
+    """Without what hangs beside a hill in the air, such as a few leaves."""
+    from scipy.ndimage import label
+    body = (s.a > 0) & ~s.is_('air', 'light[')
+    parts, _ = label(body, np.ones((3, 3, 3)))
+    size = np.bincount(parts.ravel())
+    size[0] = 0
+    s.a[body & (parts != size.argmax())] = 0
+    return s
 
 
 def overgrow(s, face, bushes, thick, patch, hole):
