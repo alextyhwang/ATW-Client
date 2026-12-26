@@ -55,7 +55,7 @@ atw_test(shaders SOURCES ${CORE} ${ATW_AUTH_UI_SOURCES} res.qrc ${ATW_MENU_PICTU
 atw_test(pace SOURCES ${CORE} ${ATW_AUTH_UI_SOURCES} res.qrc ${ATW_MENU_PICTURES} res/sounds.qrc)
 target_compile_definitions(pace_test PRIVATE ATW_PACKAGE_MODE)
 atw_test(startwords SOURCES ${CORE} ${ATW_AUTH_UI_SOURCES} res.qrc ${ATW_MENU_PICTURES} res/sounds.qrc)
-target_compile_definitions(startwords_test PRIVATE ATW_PACKAGE_MODE)
+target_compile_definitions(startwords_test PRIVATE ATW_PACKAGE_MODE ATW_SOURCE="${CMAKE_SOURCE_DIR}")
 # The saved sign-in, its master password and atw-launch's own check, with the real dialogs. It makes a package folder of its own.
 atw_test(accounts SOURCES ${CORE} ${ATW_AUTH_UI_SOURCES} src/auth/accountsession.cpp src/auth/accountsession.h src/auth/accountgate.cpp src/auth/accountgate.h
          res.qrc ${ATW_MENU_PICTURES} res/sounds.qrc PARTS old store session gate dialog pipe)
@@ -105,7 +105,7 @@ foreach(PART packs played line fast hide crash open settings mods tiles crown lo
     set_tests_properties(setup${PART} PROPERTIES TIMEOUT 120
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QPA_PLATFORM_PLUGIN_PATH=${Qt6_DIR}/../../../plugins/platforms")
 endforeach()
-foreach(PART toggle remembers keys offline off late landing unanswered quick world other quit closed silent esc bar)
+foreach(PART toggle remembers keys offline off late landing unanswered quick world other quit closed silent esc bar words reasons slow)
     add_test(NAME show${PART} COMMAND show_test ${PART})
     set_tests_properties(show${PART} PROPERTIES TIMEOUT 120
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QPA_PLATFORM_PLUGIN_PATH=${Qt6_DIR}/../../../plugins/platforms")

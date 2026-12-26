@@ -171,6 +171,8 @@ set(ATW_CORE_SOURCES
         src/launch/filmplayer.h
         src/launch/startwords.cpp
         src/launch/startwords.h
+        src/launch/startlines.cpp
+        src/launch/startlines.h
         src/util/uisounds.cpp
         src/util/uisounds.h
         src/config/config.cpp

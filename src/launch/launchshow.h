@@ -24,6 +24,7 @@
 #include <memory>
 
 #include "launch/film.h"
+#include "launch/startlines.h"
 #include "launch/startguess.h"
 
 class Config;
@@ -49,10 +50,13 @@ public:
     // Files the launcher, this window and the game leave for each other:
     //   pid       the game's process            progress  how full our bar is
     //   stop      a question needs the screen   go        the question was answered
-    //   at        the game's own bar and words  drawn     its menu is on screen
+    //   at        how far the game is, and its step  drawn     its menu is on screen
     //   gone      this window is out of the way quit      the player chose Quit
     //   over      its last picture is kept (closefade.h), so it may end
-    //   doing     what the starting program does before the game, in the player's words
+    //   doing     the step the starting program is at before the game, for the guess of when the menu comes
+    //   why       why it takes longer than usual, for the player; empty when it does not
+    //   line      the words above our bar, which the game's own loading screen has too
+    //   lines     stays: which lines about ATW the last starts had (startlines.h)
     //   film      how the flight went, or why there was none
     // Space on the loading screen of 1.8.9 (Join.java):
     //   front     on the Mac: the game gets the keyboard next, so it needs its icon in the Dock
@@ -124,8 +128,18 @@ private:
     void step();
     void watch();
     void appear();
-    void say(const QString& words);
-    void patience();
+    // Words that fade out and in when they change.
+    struct Words {
+        QString text, next;
+        QElapsedTimer since;
+        bool goes = false;
+        double seen() const;
+        bool moves() const;
+        void say(const QString& words, bool atOnce = false);
+        void step();
+    };
+    QString nextLine();
+    void speak();
     void sing();
     double squares() const;
     // Straight into Hypixel: the line that offers it, and the way there behind this window.
@@ -134,9 +148,6 @@ private:
     bool awaitsGame() const;
     void toggleJoin();
     void setJoins(bool on);
-    void aim();
-    // Where the bar belongs when the game's number is this.
-    double aimed(double counted) const { return aimShown + (counted - aimFrom) / std::max(.001, 1 - aimFrom) * (aimEnd - aimShown); }
     void joinGoesOn(const QByteArray& drawn, bool quit);
     void giveKeyboard();
     double offerSeen() const;
@@ -148,6 +159,7 @@ private:
     void lay(bool all);
     void layer(int layer, const QRectF& where, const std::function<void(QPainter&)>& paint);
     double remaining(double t) const;
+    double toGo(double t) const;
     void land();
     void follow(const QRect& inside);
     void keepOrder();
@@ -188,14 +200,19 @@ private:
     std::future<Art> pending;
     Art art;
     QImage world;           // the background so far
-    double progress = 0, shownProgress = 0, written = 0, told = 0, usual = 20;
-    QString message, task;  // what stands there, and the step it is about
+    double progress = 0, shownProgress = 0, written = 0;
+    Words above, below;         // the bar
+    QString why, explained;     // what atw-launch says now, and what stands there of it
+    QElapsedTimer reasoned;     // since then
+    std::future<StartLines::Turn> coming;
+    StartLines::Turn turn;
+    StartLines::Line line;      // the one about ATW
     const QString gameVersion;
     QByteArray seconds;     // the file that says how long this version took last time
     bool longStart = false; // the first of a newer version: Lunar prepares it and every mod for minutes
     QRect shape;
 
-    QElapsedTimer clock, leaving, lastWatch, lastStep, lastNote, elsewhere, brought, stepSince, lastTold, other;
+    QElapsedTimer clock, leaving, lastWatch, lastStep, lastNote, elsewhere, brought, other;
     QSize otherSize;        // of the game's window, while it is not ours
     class Desk;
     std::unique_ptr<Desk> desk;
@@ -207,7 +224,6 @@ private:
     QElapsedTimer sinceNote;
     const char* stoodIn = "";
     double stood = 0, stoodAt = 0;
-    double takenAt = 0;                 // the game's number when it began to tell one
     StartGuess guess;                   // when the menu will be there
     // The player's wish, whether it can still be changed, and how long the way from the menu into the world takes: last time, and now.
     bool joins = false, joining = false, joinedLast = false, pressed = false, spaceDown = true;
@@ -221,8 +237,6 @@ private:
     QElapsedTimer offered, joinTime, asked;     // asked: since the game could last read a new answer
     bool menuFirst = false;             // its menu was there before a yes, so the camera lands there
     double shownOffer = 0;
-    // Where the bar goes from the moment Space was pressed: from here, with the game's number then, to there when its menu is ready.
-    double aimFrom = 0, aimShown = 0, aimEnd = 1;
     FilmPlan route;
     Film film;
     QString noFilm;         // why it did not play, or stopped

@@ -334,6 +334,7 @@ bool FilmPlayer::film() {
             pace.hurry();
         const double before = pace.at();
         pace.step(dt);
+        lands = pace.lands();
         // Too far from the spawn: the game itself comes next, from any picture. Never so to the menu: two views do not fade into each other.
         const bool enough = seen && pace.tooFar();
         if (pace.jumps() != jumps) {
