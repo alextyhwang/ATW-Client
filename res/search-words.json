@@ -155,6 +155,7 @@
     "zoom": "optifine zoom, magnify, spyglass, scope, binoculars, closer"
   },
   "settings": {
+    "atw.metal": "renderer, graphics, fps, faster, performance",
     "atw/clientMarks": "lunar, client logo, client icon, who uses, nametag icon",
     "options.fov": "field of view, camera angle, view angle, wide, vision",
     "options.fovEffectScale": "dynamic fov, sprint fov, speed fov, bow zoom, motion sickness",
