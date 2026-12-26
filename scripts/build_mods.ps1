@@ -14,6 +14,9 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+if ($ChangedOnly -and $Install) {
+    throw '-ChangedOnly cannot be combined with -Install. Build the selected modules fully before installing.'
+}
 $repositoryRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $JavaHome = (Resolve-Path -LiteralPath $JavaHome).Path
 if (!$GradleUserHome) {
@@ -51,14 +54,26 @@ $outputs = @{
     'atw-audio-follow' = 'ATWAudioFollow-0.1.0-atw-weave1.4.1.jar'
 }
 if ($ChangedOnly) {
+    function Get-GitChangedFiles([string[]]$GitArguments) {
+        $result = @(& git -C $repositoryRoot -c core.quotepath=false @GitArguments 2>&1)
+        if ($LASTEXITCODE) {
+            throw "Could not inspect changed files with git ($LASTEXITCODE): $($result -join ' ')"
+        }
+        return $result | ForEach-Object { $_.ToString().Replace('\', '/') }
+    }
     $changedFiles = @(
-        & git -C $repositoryRoot diff --name-only
-        & git -C $repositoryRoot diff --cached --name-only
-        & git -C $repositoryRoot ls-files --others --exclude-standard
-    ) | ForEach-Object { $_.Replace('\', '/') }
+        Get-GitChangedFiles @('diff', '--name-only', '--no-renames')
+        Get-GitChangedFiles @('diff', '--cached', '--name-only', '--no-renames')
+        Get-GitChangedFiles @('ls-files', '--others', '--exclude-standard')
+    )
     $Modules = @($Modules | Where-Object {
         $prefix = "weave-mods/$($_)/"
-        $changedFiles | Where-Object { $_.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) }
+        $module = $_
+        if ($module -eq 'atw-rebrand') {
+            $true
+        } else {
+            $changedFiles | Where-Object { $_.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) }
+        }
     } | Select-Object -Unique)
     if (!$Modules.Count) {
         Write-Output 'ChangedOnly: no selected mod sources changed; nothing to build.'

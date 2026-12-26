@@ -128,8 +128,10 @@ cmake --build cmake-build-weave141 --config Release
 
 For an iterative edit to one or more mods, add `-ChangedOnly` to build only
 selected modules with changed working-tree, staged, or untracked files. The
-default still builds the complete canonical module set for release and clean
-qualification runs.
+branding module is always included when selected because it also packages
+shared resources under `res/`. This mode cannot be combined with `-Install`.
+The default still builds the complete canonical module set for release and
+clean qualification runs.
 
 Add your own Qt and compiler generator options when configuring a fresh tree.
 
