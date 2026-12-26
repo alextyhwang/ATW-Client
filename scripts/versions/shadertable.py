@@ -8,9 +8,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 LOOKS = json.loads((ROOT / "res/shader-looks.json").read_text("utf-8"))["looks"]
 VERSIONS = ["1.8.9"] + sorted(json.loads((ROOT / "scripts/versions/versions.json").read_text("utf-8")), key=lambda v: [int(p) for p in v.split(".")])
-SHORT = {"mellow": "Me", "makeup": "Ma", "reimagined": "Re", "unbound": "Un", "bsl": "BSL"}
+SHORT = {"makeup": "Ma", "reimagined": "Re", "bsl": "BSL"}
 # Seen to fail, from docs/SHADERS.md: (version, renderer) and the looks. Everything else that is missing was not looked at.
-BROKEN = {("1.16.5", "opengl"): {"makeup", "mellow"}, ("1.17.1", "opengl"): {"makeup", "mellow"}, ("1.16.5", "apple"): set(SHORT)}
+BROKEN = {("1.16.5", "opengl"): {"makeup"}, ("1.17.1", "opengl"): {"makeup"}, ("1.16.5", "apple"): set(SHORT)}
 
 
 def number(version):

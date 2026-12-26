@@ -149,12 +149,12 @@ static void words(const QString& dir) {
                 return row.note + "|" + desk.status();
         return QString();
     };
-    CHECK(note(laptop, "unbound") == "Too heavy here|" && note(strong, "unbound") == "Heavy|" && note(strong, "mellow") == "Light|");
+    CHECK(note(laptop, "bsl") == "Too heavy here|" && note(strong, "bsl") == "Heavy|");
     // The first one after Off is the best for this computer.
     CHECK(note(laptop, "makeup") == "Best here|" && note(laptop, "reimagined") == "Too heavy here|" && note(strong, "reimagined") == "Best here|" && note(strong, "makeup") == "Light|");
     ShaderDesk order(strong);
     order.open("1.21.11", dir, "opengl", QString(), true);
-    CHECK(order.rows().value(1).key == "reimagined" && order.rows().size() == 6 && order.rows().first().active);
+    CHECK(order.rows().value(1).key == "reimagined" && order.rows().size() == 4 && order.rows().first().active);
     order.open("1.8.9", dir, "apple", QString(), true);
     CHECK(order.rows().value(1).key == "makeup" && order.rows().value(1).note == "Best here" && order.rows().value(2).key == "bsl" && order.rows().value(3).kind != ShaderRow::Kind::Look);
     // The level a look starts with follows the memory of the card and the main screen's pixels a second.
@@ -164,7 +164,7 @@ static void words(const QString& dir) {
         return desk.firstLevel(ShaderLooks::ofFile(file));
     };
     const char* const heavy = "BSL_v10.1.10.zip";
-    const char* const light = "Mellow v3.5.1.zip";
+    const char* const light = "MakeUp-UltraFast-9.6b.zip";
     const double small = 1.92 * 1.08, middle = 2.56 * 1.44, large = 3.84 * 2.16;
     CHECK(first(12000, 0, 0, heavy) == 2 && first(12000, middle, 144, heavy) == 2 && first(12000, large, 60, heavy) == 2 && first(12000, large, 80, heavy) == 1 && first(12000, large, 144, heavy) == 0);
     CHECK(first(12000, middle, 240, heavy) == 2 && first(12000, middle, 240, light) == 2);       // 144 is enough on a faster screen
@@ -174,14 +174,14 @@ static void words(const QString& dir) {
     CHECK(note(screen(8000, large, 60), "reimagined") == "Best here|" && note(screen(8000, large, 144), "makeup") == "Best here|");
     // A look's own names for Low, Medium and High.
     const ShaderFiles files("1.21.11", dir);
-    QDir().mkpath(dir + "/shaderpacks/Mellow v3.5.1.zip/shaders");
-    put(dir + "/shaderpacks/Mellow v3.5.1.zip/shaders/shaders.properties", "profile.FAST=!BLOOM\nprofile.FANCY=BLOOM\nprofile.FABULOUS=BLOOM TAA\n");
-    CHECK(files.profiles("Mellow v3.5.1.zip") == (QStringList{"FAST", "FANCY", "FABULOUS"}));
+    QDir().mkpath(dir + "/shaderpacks/Three levels.zip/shaders");
+    put(dir + "/shaderpacks/Three levels.zip/shaders/shaders.properties", "profile.FAST=!BLOOM\nprofile.FANCY=BLOOM\nprofile.FABULOUS=BLOOM TAA\n");
+    CHECK(files.profiles("Three levels.zip") == (QStringList{"FAST", "FANCY", "FABULOUS"}));
     // A heavy look that is slow on Low: the light one is offered.
     ShaderDesk slow(laptop);
     slow.open("1.21.11", dir, "opengl", "BSL_v10.1.10.zip", true);
     slow.measured(30);
-    CHECK(slow.offer().action == ShaderOffer::Action::Look && slow.offer().button == "Use Mellow");
+    CHECK(slow.offer().action == ShaderOffer::Action::Look && slow.offer().button == "Use MakeUp Ultra Fast");
 }
 
 static void desk(const QString& dir) {
@@ -315,20 +315,20 @@ static void included(const QString& dir) {
     CHECK(!store.busy() && !QFile::exists(dir + "/looks/later.zip"));
 
     // A click with the pack in the store: there at once, without internet, and only in this version's folder.
-    const ShaderLook* mellow = ShaderLooks::ofFile("Mellow v3.5.1.zip");
-    CHECK(mellow && LookStore::offered("1.21.11", dir + "/game").size() == 5 && LookStore::offered("no such version", dir + "/game").isEmpty());
+    const ShaderLook* look = ShaderLooks::ofFile("MakeUp-UltraFast-9.6b.zip");
+    CHECK(look && LookStore::offered("1.21.11", dir + "/game").size() == 3 && LookStore::offered("no such version", dir + "/game").isEmpty());
     GraphicsCard strong;
     strong.megabytes = 12000;
     const QByteArray pack = qgetenv("ATW_LOOK_PACK").isEmpty() ? QByteArray() : readAll(QString::fromLocal8Bit(qgetenv("ATW_LOOK_PACK")));
-    if (!pack.isEmpty() && mellow) {     // the real file, which is not ours to pass on
-        LookStore::keep(dir + "/looks", *mellow->file("1.21.11", "opengl"), pack);
+    if (!pack.isEmpty() && look) {     // the real file, which is not ours to pass on
+        LookStore::keep(dir + "/looks", *look->file("1.21.11", "opengl"), pack);
         ShaderDesk desk(strong, nullptr, dir + "/looks");
         QStringList loads;
         QObject::connect(&desk, &ShaderDesk::load, [&loads](const QString& name) { loads << name; });
         desk.open("1.21.11", dir + "/game", "opengl", QString(), true);
         CHECK(!QFile::exists(dir + "/game/shaderpacks"));       // nothing before the click
-        desk.use("mellow");
-        CHECK(loads == QStringList{"Mellow v3.5.1.zip"} && !desk.busy() && desk.level() == 2 && QFile::exists(dir + "/game/shaderpacks/Mellow v3.5.1.zip"));
+        desk.use("makeup");
+        CHECK(loads == QStringList{"MakeUp-UltraFast-9.6b.zip"} && !desk.busy() && desk.level() == 2 && QFile::exists(dir + "/game/shaderpacks/MakeUp-UltraFast-9.6b.zip"));
     }
 }
 

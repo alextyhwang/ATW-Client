@@ -622,7 +622,7 @@ if (EXISTS "${CMAKE_SOURCE_DIR}/res/menu/scenes")
 endif ()
 # The shader looks in the same places, for the game's Shaders page; likewise.
 if (EXISTS "${CMAKE_SOURCE_DIR}/res/menu/shaders")
-    file(COPY ${CMAKE_SOURCE_DIR}/res/menu/shaders DESTINATION ${CMAKE_BINARY_DIR}/branding)
+    file(COPY ${CMAKE_SOURCE_DIR}/res/menu/shaders DESTINATION ${CMAKE_BINARY_DIR}/branding PATTERN "mellow-*" EXCLUDE PATTERN "unbound-*" EXCLUDE)
 endif ()
 # What the mods look like in the game, for both Mods pages; likewise.
 if (EXISTS "${CMAKE_SOURCE_DIR}/res/menu/mods")
