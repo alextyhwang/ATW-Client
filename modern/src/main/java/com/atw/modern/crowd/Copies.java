@@ -71,9 +71,6 @@ public final class Copies {
     /** The same for bodies alone. */
     public static boolean bodies = "1".equals(System.getenv("ATW_COPIES_BODIES"));
 
-    /** Whether player and armor-stand outlines use a box copy instead of the game's second model draw. */
-    public static boolean bodyOutlines = "1".equals(System.getenv("ATW_COPIES_BODY_OUTLINES"));
-
     /** What rides along with one of the game's draws. */
     public static final class Ride {
         final ArrayList<Runs.Run> runs = new ArrayList<>();
@@ -102,7 +99,6 @@ public final class Copies {
     private static final Shelf<RenderType, VertexFormat> SHELF = new Shelf<>();
     private static final String OUTLINE = "outline";
     private static final Map<RenderPipeline, Way> WAYS = new IdentityHashMap<>();
-    private static final Map<RenderType, Integer> OUTLINE_BOXES = new IdentityHashMap<>();
     private static final int[] NONE = {};
     private static final Runs RUNS = new Runs();
     private static final Bones BONES = new Bones();
@@ -221,7 +217,7 @@ public final class Copies {
     /** The game wants the corners of this model, everybody has turned and hidden its parts. True when it rides along. */
     public static boolean take(Model<?> model, PoseStack pose, VertexConsumer out, int light, int overlay, int color) {
         // Somebody who writes elsewhere, or changes the corners on their way, is none of ours.
-        if (!on || (!bodies && !(bodyOutlines && writtenType != null && writtenType.isOutline())) || NET.broken() || pack || out != written || !world()) return false;
+        if (!on || !bodies || NET.broken() || pack || out != written || !world()) return false;
         if (model.getClass() != PlayerModel.class && !(model instanceof ArmorStandModel)) return why("no body we know: " + model.getClass().getSimpleName());
         RenderType type = writtenType;
         boolean outline = type.isOutline();
@@ -240,7 +236,6 @@ public final class Copies {
                 if (body == null) return false;
             }
             if (!body.same()) { BODIES.put(model.root(), null); return why("a model somebody changes"); }
-            if (outline && bodyOutlines) return outlineBox(body, type, pose, out, light, overlay, color);
             Shelf.Look look = SHELF.look(model.root(), type.format(), NONE);
             if (look.never) return false;
             if (look.models == null && !build(body, type, look)) return false;
@@ -271,45 +266,6 @@ public final class Copies {
     }
 
     private static final float[] AROUND = new float[6];
-    private static final float[] UNIT_BOX = {-1, -1, -1, 1, 1, 1};
-
-    /** Records one transformed box for an outline. The outline shader still applies the game's depth and color rules. */
-    private static boolean outlineBox(Body body, RenderType type, PoseStack pose, VertexConsumer out, int light, int overlay, int color) {
-        if (!games(out) || type.primitiveTopology() != PrimitiveTopology.QUADS || !way(type, THING)) return false;
-        if (!body.stand(pose.last().pose())) return true;
-        body.around(AROUND);
-        int model = outlineBox(type);
-        if (model < 0) return false;
-        Ride ride = ride();
-        Runs.Run run = RUNS.of(ride.runs, model);
-        int at = run.add(light, overlay, rgba(color));
-        float x = (AROUND[0] + AROUND[3]) * 0.5F, y = (AROUND[1] + AROUND[4]) * 0.5F, z = (AROUND[2] + AROUND[5]) * 0.5F;
-        run.row(at, (AROUND[3] - AROUND[0]) * 0.5F, 0, 0, x);
-        run.row(at + 4, 0, (AROUND[4] - AROUND[1]) * 0.5F, 0, y);
-        run.row(at + 8, 0, 0, (AROUND[5] - AROUND[2]) * 0.5F, z);
-        ride.empty += 4;
-        if (LOG) why("body outline box");
-        return true;
-    }
-
-    /** One unit box per outline render type, shared by every player and armor stand. */
-    private static int outlineBox(RenderType type) {
-        Integer old = OUTLINE_BOXES.get(type);
-        if (old != null) return old;
-        try (ByteBufferBuilder room = new ByteBufferBuilder(1 << 12)) {
-            BufferBuilder made = new BufferBuilder(room, PrimitiveTopology.QUADS, type.format());
-            corners(made, STRAIGHT.pose(), UNIT_BOX);
-            try (MeshData mesh = made.buildOrThrow()) {
-                if (mesh.vertexBuffer().remaining() != mesh.drawState().vertexCount() * type.format().getVertexSize()) return -1;
-                int number = SHELF.put(type, type.format(), type.format().getVertexSize(), mesh.vertexBuffer(), UNIT_BOX);
-                if (number >= 0) OUTLINE_BOXES.put(type, number);
-                return number;
-            }
-        } catch (RuntimeException | LinkageError error) {
-            NET.stop(error);
-            return -1;
-        }
-    }
 
     private static boolean build(Body body, RenderType type, Shelf.Look look) {
         look.never = true;
@@ -711,7 +667,6 @@ public final class Copies {
     private static void clear() {
         for (Shelf.Store<VertexFormat> store : SHELF.stores()) if (store.buffer != null) ((GpuBuffer) store.buffer).close();
         SHELF.clear();
-        OUTLINE_BOXES.clear();
         BODIES.clear();
     }
 
