@@ -214,6 +214,7 @@ public final class Scenes implements ClientModInitializer {
                 break;
             case "find": find(mc.level, mc.player.blockPosition(), w[0], Integer.parseInt(w[1])); break;
             case "stamp": stamp(Path.of(w[0]), Integer.parseInt(w[1]), Integer.parseInt(w[2]), Integer.parseInt(w[3])); break;
+            case "save": save(Path.of(w[0]), Integer.parseInt(w[1]), Integer.parseInt(w[2]), Integer.parseInt(w[3]), Integer.parseInt(w[4]), Integer.parseInt(w[5]), Integer.parseInt(w[6])); break;
             case "peaks": peaks(Integer.parseInt(w[0]), Integer.parseInt(w[1]), Integer.parseInt(w[2]), Integer.parseInt(w[3])); break;
             case "quit": mc.stop(); break;
             default: server(what + (with.isEmpty() ? "" : " " + with));
@@ -384,6 +385,33 @@ public final class Scenes implements ClientModInitializer {
                 say("stamp " + file.getFileName() + " " + set);
             } catch (Throwable t) {
                 say("ERROR stamp " + t);
+            } finally {
+                busy = false;
+            }
+        });
+    }
+
+    /** save FILE X Y Z SX SY SZ: the land there, for planning a way through it: like a stamp's file, with two bytes per block. */
+    private static void save(Path file, int x0, int y0, int z0, int sx, int sy, int sz) {
+        var server = Minecraft.getInstance().getSingleplayerServer();
+        busy = true;
+        server.execute(() -> {
+            try {
+                var level = server.getPlayerList().getPlayers().get(0).level();
+                var ids = new java.util.LinkedHashMap<net.minecraft.world.level.block.state.BlockState, Integer>();
+                var cells = java.nio.ByteBuffer.allocate(sx * sy * sz * 2);
+                var at = new BlockPos.MutableBlockPos();
+                for (int y = 0; y < sy; y++) for (int z = 0; z < sz; z++) for (int x = 0; x < sx; x++)
+                    cells.putShort((short) (int) ids.computeIfAbsent(level.getBlockState(at.set(x0 + x, y0 + y, z0 + z)), key -> ids.size()));
+                try (var out = new java.io.DataOutputStream(new java.util.zip.GZIPOutputStream(Files.newOutputStream(file)))) {
+                    out.writeInt(ids.size());
+                    for (var state : ids.keySet()) out.writeUTF(net.minecraft.commands.arguments.blocks.BlockStateParser.serialize(state));
+                    for (int n : new int[] {x0, y0, z0, sx, sy, sz}) out.writeInt(n);
+                    out.write(cells.array());
+                }
+                say("save " + file.getFileName() + " kinds " + ids.size());
+            } catch (Throwable t) {
+                say("ERROR save " + t);
             } finally {
                 busy = false;
             }
