@@ -433,13 +433,7 @@ public class Canvas {
         else Minecraft.getInstance().getTextureManager().bind((ResourceLocation) id);
         //#endif
         //#if MC >= 12100
-        BufferBuilder out = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, format);
-        for (int i = 0; i < batch.corners; i++) {
-            var corner = out.addVertex(pose, batch.at[4 * i], batch.at[4 * i + 1], 0);
-            if (id != null) corner = corner.setUv(batch.at[4 * i + 2], batch.at[4 * i + 3]);
-            corner.setColor(batch.colors[i]);
-        }
-        BufferUploader.drawWithShader(out.buildOrThrow());
+        Corners.draw(pose, batch, id != null);
         //#else
         BufferBuilder out = Tesselator.getInstance().getBuilder();
         //#if MC >= 11700
@@ -447,12 +441,7 @@ public class Canvas {
         //#else
         out.begin(7, format);
         //#endif
-        for (int i = 0; i < batch.corners; i++) {
-            var corner = out.vertex(pose, batch.at[4 * i], batch.at[4 * i + 1], 0);
-            if (id != null) corner = corner.uv(batch.at[4 * i + 2], batch.at[4 * i + 3]);
-            int c = batch.colors[i];
-            corner.color(c >> 16 & 255, c >> 8 & 255, c & 255, c >>> 24).endVertex();
-        }
+        Corners.write(out, pose, batch, id != null);
         //#if MC >= 11900
         BufferUploader.drawWithShader(out.end());
         //#else
@@ -548,12 +537,10 @@ public class Canvas {
         var pose = g.last().pose();
         //#endif
         //#if MC >= 12100
-        var out = com.mojang.blaze3d.vertex.Tesselator.getInstance().begin(com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX_COLOR);
-        for (int i = 0; i < batch.corners; i++) out.addVertex(pose, batch.at[4 * i], batch.at[4 * i + 1], 0).setUv(batch.at[4 * i + 2], batch.at[4 * i + 3]).setColor(batch.colors[i]);
         //#else
         BufferBuilder out = Tesselator.getInstance().getBuilder();
         out.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-        for (int i = 0; i < batch.corners; i++) out.vertex(pose, batch.at[4 * i], batch.at[4 * i + 1], 0).uv(batch.at[4 * i + 2], batch.at[4 * i + 3]).color(255, 255, 255, batch.colors[i] >>> 24).endVertex();
+        Corners.write(out, pose, batch, true);
         //#endif
         com.mojang.blaze3d.systems.RenderSystem.enableBlend();
         com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
@@ -566,11 +553,8 @@ public class Canvas {
         //#endif
         com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(0, (ResourceLocation) columns);
         com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(1, (ResourceLocation) spans);
-        com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(2, (ResourceLocation) numbers);
-        //#if MC >= 12102
-        com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(out.buildOrThrow());
-        //#elif MC >= 12100
-        BufferUploader.drawWithShader(out.buildOrThrow());
+        //#if MC >= 12100
+        Corners.draw(pose, batch, true);
         //#elif MC >= 11900
         BufferUploader.drawWithShader(out.end());
         //#else

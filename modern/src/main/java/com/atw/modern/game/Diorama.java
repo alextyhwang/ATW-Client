@@ -54,7 +54,7 @@ public final class Diorama {
     private static Boolean works;
 
     public Diorama(String map) {
-        //#if MC >= 11700
+        //#if MC >= 12105
         numbers = new Sheet(map + "_numbers", 16, 1);
         //#else
         numbers = null;
@@ -89,7 +89,7 @@ public final class Diorama {
     }
 
     private void send(Canvas canvas, Batch shape, TerrainCache cache, MapProjection view, double x, double feet, double z, float partial, double sin, double cos) {
-        //#if MC >= 11700
+        //#if MC >= 12105
         cache.look(view, x, feet, z, partial, sin, cos, frame);
         boolean same = sent;
         for (int i = 0; i < frame.length; i++) {
@@ -102,6 +102,11 @@ public final class Diorama {
         if (!same) numbers.upload(0, 0, frame.length, 1);
         sent = true;
         canvas.diorama(shape, ((Sheet) cache.surfaceSheet()).id(), ((Sheet) cache.spanSheet()).id(), numbers.id());
+        //#elif MC >= 11700
+        // A texture for the numbers would be sent in nearly every frame while the graphics card still reads the last one.
+        cache.look(view, x, feet, z, partial, sin, cos, frame);
+        for (int i = 0; i < 3; i++) program.safeGetUniform("Look" + i).set(frame[4 * i], frame[4 * i + 1], frame[4 * i + 2], frame[4 * i + 3]);
+        canvas.diorama(shape, ((Sheet) cache.surfaceSheet()).id(), ((Sheet) cache.spanSheet()).id(), null);
         //#else
         canvas.diorama(shape, SHADER, cache, view, x, feet, z, partial, sin, cos);
         //#endif
@@ -136,18 +141,22 @@ public final class Diorama {
         var linked = net.minecraft.client.renderer.CompiledShaderProgram.link(vertexShader, fragmentShader, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX_COLOR);
         java.util.List<Float> one = java.util.List.of(1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f);
         linked.setupUniforms(java.util.List.of(new net.minecraft.client.renderer.ShaderProgramConfig.Uniform("ModelViewMat", "matrix4x4", 16, one),
-                new net.minecraft.client.renderer.ShaderProgramConfig.Uniform("ProjMat", "matrix4x4", 16, one)),
-                java.util.List.of(new net.minecraft.client.renderer.ShaderProgramConfig.Sampler("Sampler0"), new net.minecraft.client.renderer.ShaderProgramConfig.Sampler("Sampler1"),
-                        new net.minecraft.client.renderer.ShaderProgramConfig.Sampler("Sampler2")));
+                new net.minecraft.client.renderer.ShaderProgramConfig.Uniform("ProjMat", "matrix4x4", 16, one),
+                new net.minecraft.client.renderer.ShaderProgramConfig.Uniform("Look0", "float", 4, java.util.List.of(0f, 0f, 0f, 0f)),
+                new net.minecraft.client.renderer.ShaderProgramConfig.Uniform("Look1", "float", 4, java.util.List.of(0f, 0f, 0f, 0f)),
+                new net.minecraft.client.renderer.ShaderProgramConfig.Uniform("Look2", "float", 4, java.util.List.of(0f, 0f, 0f, 0f))),
+                java.util.List.of(new net.minecraft.client.renderer.ShaderProgramConfig.Sampler("Sampler0"), new net.minecraft.client.renderer.ShaderProgramConfig.Sampler("Sampler1")));
         program = linked;
         return true;
     }
     //#else
     static net.minecraft.client.renderer.ShaderInstance program;
     private static final String SETUP = "{\"blend\":{\"func\":\"add\",\"srcrgb\":\"srcalpha\",\"dstrgb\":\"1-srcalpha\"},\"vertex\":\"position_tex_color\",\"fragment\":\"atw_diorama\","
-            + "\"attributes\":[\"Position\",\"UV0\",\"Color\"],\"samplers\":[{\"name\":\"Sampler0\"},{\"name\":\"Sampler1\"},{\"name\":\"Sampler2\"}],\"uniforms\":["
+            + "\"attributes\":[\"Position\",\"UV0\",\"Color\"],\"samplers\":[{\"name\":\"Sampler0\"},{\"name\":\"Sampler1\"}],\"uniforms\":["
             + "{\"name\":\"ModelViewMat\",\"type\":\"matrix4x4\",\"count\":16,\"values\":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},"
-            + "{\"name\":\"ProjMat\",\"type\":\"matrix4x4\",\"count\":16,\"values\":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]}]}";
+            + "{\"name\":\"ProjMat\",\"type\":\"matrix4x4\",\"count\":16,\"values\":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},"
+            + "{\"name\":\"Look0\",\"type\":\"float\",\"count\":4,\"values\":[0,0,0,0]},{\"name\":\"Look1\",\"type\":\"float\",\"count\":4,\"values\":[0,0,0,0]},"
+            + "{\"name\":\"Look2\",\"type\":\"float\",\"count\":4,\"values\":[0,0,0,0]}]}";
 
     private static boolean prepare() throws Exception {
         if (program != null) return true;
