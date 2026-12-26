@@ -202,18 +202,7 @@ public final class TerrainCache {
     }
 
     /** Looks at some places around the player and sends what changed. Never longer than nanos, apart from the last place. */
-    public void tick(Object currentWorld, Ground from, double x, double feet, double z, int indoorY, long nanos, int most) { tick(currentWorld, from, x, feet, z, indoorY, nanos, most, 1); }
-
-    /** What is left of a look that comes in parts. */
-    private int partsLeft, partSamples;
-    private long partNanos;
-
-    /**
-     * The same in up to that many parts, of which this is the first and {@link #more} the others. Only while everything in view is known and stands still: then the places are looked at again
-     * one after the other, and nobody sees which come first. What they have changed is sent with the last part.
-     */
-    public void tick(Object currentWorld, Ground from, double x, double feet, double z, int indoorY, long nanos, int most, int parts) {
-        partsLeft = 0;
+    public void tick(Object currentWorld, Ground from, double x, double feet, double z, int indoorY, long nanos, int most) {
         long start = System.nanoTime();
         work.samples = work.changed = work.uploadedPixels = work.rectangles = work.fullUploads = 0;
         prepare(currentWorld, from, x, feet, z);
@@ -227,16 +216,11 @@ public final class TerrainCache {
         int before = waiting;
         long prepared = System.nanoTime();
         work.limit = sampleLimit(most);
-        if (parts > 1 && !moved && !needsFullUpload && waiting == 0 && relightCursor >= valid.length && cutRefresh.isEmpty() && nearRefresh.isEmpty() && work.limit >= 8 * parts) {
-            partsLeft = parts - 1;
-            partNanos = nanos / parts;
-            partSamples = work.limit / parts;
-            sample(prepared + partNanos, partSamples);
-        } else sample(prepared + nanos, work.limit);
+        sample(prepared + nanos, work.limit);
         follow(feet);
         long sampled = System.nanoTime();
         // Not while the player moves: what wraps around to the far edge has to go at once.
-        work.held = partsLeft > 0 || filling && !moved && !needsFullUpload && ++sinceSent < SEND_EVERY;
+        work.held = filling && !moved && !needsFullUpload && ++sinceSent < SEND_EVERY;
         if (!work.held) {
             sinceSent = 0;
             flush();
@@ -249,26 +233,6 @@ public final class TerrainCache {
         work.totalNanos = end - start;
         work.idleTier = idleTier();
         if (TRACE && before > 0) log.accept(String.format(java.util.Locale.ROOT, "[Map trace] %s waiting=%d unseen=%d samples=%d total=%.2fms upload=%.2fms", name, waiting, unseen(), work.samples, work.totalNanos / 1e6, work.uploadNanos / 1e6));
-    }
-
-    /** Whether the last look has parts to come. Until then its numbers in work are not complete. */
-    public boolean unfinished() { return partsLeft > 0 && !failed; }
-
-    /** The next part of a look. False when there is none. */
-    public boolean more() {
-        if (partsLeft == 0 || failed) return false;
-        partsLeft--;
-        long start = System.nanoTime();
-        int before = work.samples, changed = work.changed;
-        sample(start + partNanos, before + partSamples);
-        long sampled = System.nanoTime();
-        if (partsLeft == 0) flush();
-        if (work.changed > changed || work.uploadedPixels > 0) stableTicks = 0;
-        long end = System.nanoTime();
-        work.sampleNanos += sampled - start;
-        work.uploadNanos += end - sampled;
-        work.totalNanos += end - start;
-        return true;
     }
 
     private int unseen() {

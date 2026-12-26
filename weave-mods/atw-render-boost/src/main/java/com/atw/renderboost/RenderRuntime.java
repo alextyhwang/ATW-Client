@@ -181,7 +181,6 @@ public final class RenderRuntime {
     public static void frameStart() {
         renderThread = Thread.currentThread();
         Animations.frame();
-        com.atw.renderboost.tick.Later.frame();
         NameParseRuntime.frame(renderThread, NameParseRuntime.requested ? Minecraft.getMinecraft().theWorld : null);
         NameEncodingRuntime.frame(renderThread, NameEncodingRuntime.requested ? Minecraft.getMinecraft().theWorld : null);
         ForwardHoverRuntime.frame(renderThread, ForwardHoverRuntime.requested ? Minecraft.getMinecraft().theWorld : null);
