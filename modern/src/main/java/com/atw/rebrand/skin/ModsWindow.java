@@ -50,6 +50,8 @@ public final class ModsWindow extends AtwScreen {
 
     public static void openPacks(Screen parent) { open(parent, PACKS); }
 
+    public static void openShaders(Screen parent) { open(parent, SHADERS); }
+
     public static void openSkin(Screen parent) { open(parent, SKIN); }
 
     /** The shared Packs page asks this from Minecraft's options on 1.8.9; {@link com.atw.modern.menu.Menus} does it here. */

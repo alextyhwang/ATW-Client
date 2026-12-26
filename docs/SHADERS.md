@@ -13,6 +13,9 @@ is in [SHARED_PAGES.md](SHARED_PAGES.md#shaders).
 | `Shaders`, `ShaderLink`, `ShadersPage`, `ShaderPreview`, `ShaderTry`, `ShaderPictures` in ATW Rebrand | loading a pack in the game, watching over it, the pages and their pictures; shared by all versions |
 | `GameShaders`, one in ATW Rebrand and one in `modern/` | OptiFine and Iris behind the interface `ShaderEngine`, by reflection |
 
+**Every way to choose shaders leads to our page**, with and without a look: Iris' key (I from 26.2, O before) and its entry on Sodium's page as well (`Menus.instead`). Iris' own screen, where each pack's
+single settings are, opens only from our buttons: "All settings" on the page and "Iris's own page" in the Settings tab (`Menus.openAsked`).
+
 ## Offer a look
 
 **A look is offered only where it was seen**: in a world on that version and renderer, with outlines, minimap and world marks. After looking, write it down:
