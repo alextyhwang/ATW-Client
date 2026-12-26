@@ -8,6 +8,7 @@ param(
     [string]$PackageBuildDir,
     [string[]]$Tasks = @('build'),
     [switch]$Offline,
+    [switch]$ChangedOnly,
     [switch]$ValidateOnly,
     [switch]$Install
 )
@@ -48,6 +49,22 @@ $outputs = @{
     'atw-safe-walk' = 'ATWSafeWalk-0.1.0.jar'
     # Optional: select explicitly with -Modules atw-audio-follow.
     'atw-audio-follow' = 'ATWAudioFollow-0.1.0-atw-weave1.4.1.jar'
+}
+if ($ChangedOnly) {
+    $changedFiles = @(
+        & git -C $repositoryRoot diff --name-only
+        & git -C $repositoryRoot diff --cached --name-only
+        & git -C $repositoryRoot ls-files --others --exclude-standard
+    ) | ForEach-Object { $_.Replace('\', '/') }
+    $Modules = @($Modules | Where-Object {
+        $prefix = "weave-mods/$($_)/"
+        $changedFiles | Where-Object { $_.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) }
+    } | Select-Object -Unique)
+    if (!$Modules.Count) {
+        Write-Output 'ChangedOnly: no selected mod sources changed; nothing to build.'
+        return
+    }
+    Write-Output "ChangedOnly: building $($Modules -join ', ')"
 }
 foreach ($module in $Modules) {
     $moduleRoot = Join-Path $repositoryRoot "weave-mods/$module"
