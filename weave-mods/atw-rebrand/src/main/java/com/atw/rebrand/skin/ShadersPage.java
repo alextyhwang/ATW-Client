@@ -112,7 +112,7 @@ public final class ShadersPage {
         Page.rect(Room.left, Room.top, Room.width, Room.BAR, 0xFF1B1B1E);
         float left = Room.left + 8, right = Room.right - 8;
         if (Shaders.ENGINE.present()) {
-            Page.button("All settings", left, Room.top + 8, 146, 32, Surface.Size.SMALL, Type.NOTE, false, "shaders.settings", button -> settings());
+            Page.button("Advanced", left, Room.top + 8, 146, 32, Surface.Size.SMALL, Type.NOTE, false, "shaders.settings", button -> settings());
             left += 146 + 12;
             Page.button("Open folder", left, Room.top + 8, 146, 32, Surface.Size.SMALL, Type.NOTE, false, "shaders.folder", button -> { if (state != null) PacksPage.openFolder(new java.io.File(state.folder())); });
             left += 146 + 20;

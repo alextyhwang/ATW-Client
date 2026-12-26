@@ -14,28 +14,31 @@ is in [SHARED_PAGES.md](SHARED_PAGES.md#shaders).
 | `GameShaders`, one in ATW Rebrand and one in `modern/` | OptiFine and Iris behind the interface `ShaderEngine`, by reflection |
 
 **Every way to choose shaders leads to our page**, with and without a look: Iris' key (I from 26.2, O before) and its entry on Sodium's page as well (`Menus.instead`). Iris' own screen, where each pack's
-single settings are, opens only from our buttons: "All settings" on the page and "Iris's own page" in the Settings tab (`Menus.openAsked`).
+single settings are, opens only from our buttons: "Advanced" on the page and "Iris's own page" in the Settings tab (`Menus.openAsked`).
 
 ## Offer a look
+
+**Three looks, no more**: Complementary Reimagined, the most used by far, BSL, the classic that works everywhere, and MakeUp, the most used light one, for weak computers. A new one takes the place of another. Each has
+Low, Medium and High, the pack's own presets, and the page shows only these; every single setting is behind "Advanced". A pack that is no longer among them stays in use where somebody has it, under "Your own".
 
 **A look is offered only where it was seen**: in a world on that version and renderer, with outlines, minimap and world marks. After looking, write it down:
 
 ```powershell
 python scripts/versions/shaderlooks.py files                                                    # the packs' newest files
-python scripts/versions/shaderlooks.py seen 26.4.1 vulkan mellow makeup reimagined unbound bsl  # replaces what was written: name every look that works
+python scripts/versions/shaderlooks.py seen 26.4.1 vulkan makeup reimagined bsl  # replaces what was written: name every look that works
 ```
 
 - `light` means 60 FPS and more on Low on a laptop with Intel Iris Xe at 1920 x 1080, `heavy` less than that.
-  [Measured](archive/VERSIONS_MEASUREMENTS_2026-12.md#what-the-shader-looks-cost-on-a-laptop) there on Low, with 150 to 240 FPS without a look: Mellow 85 to 121,
-  MakeUp 79 to 89, BSL 33 to 39, both Complementary 24 to 33.
+  [Measured](archive/VERSIONS_MEASUREMENTS_2026-12.md#what-the-shader-looks-cost-on-a-laptop) there on Low, with 150 to 240 FPS without a look: MakeUp 79 to 89,
+  BSL 33 to 39, Complementary 24 to 33.
 - Packs come from Modrinth to the player's own computer, checked by SHA-512. They are never in our package or on our server: most may not be passed on.
-- The launcher gets them by itself (`LookStore`, about 5 MB): the ones offered on the versions that are here, 20 seconds after it opens and after a version arrived, without a
+- The launcher gets them by itself (`LookStore`, about 2 MB): the ones offered on the versions that are here, 20 seconds after it opens and after a version arrived, without a
   word and never beside the download of a version. A click copies one into that version's `shaderpacks`, so it starts at once and works without internet. One the player
   deletes, there or in `data/looks`, stays away until its look is clicked. A newer file in the list replaces the older one. What is not there yet is downloaded with the click.
 - Low, Medium and High are profiles of the packs. `ShaderFiles::setProfile` writes one into `<pack>.txt`, which Iris and OptiFine both read. The first click
   chooses one for this computer (`ShaderDesk::firstLevel`), after that only the player changes it. The look the page shows first, "Best here", is `ShaderDesk::best`:
 
-| Computer | Best here | Complementary, Unbound, BSL | MakeUp, Mellow |
+| Computer | Best here | Complementary, BSL | MakeUp |
 | --- | --- | --- | --- |
 | Weak: less than 3 GB of graphics memory | MakeUp | Low | Low |
 | Middle: less than 6 GB | Complementary | Low | High |
@@ -89,14 +92,12 @@ RTX 4070, Vulkan, 2560x1440, full size, High, with nothing else running:
 
 | | Average / 1% low | Chip's time for a frame |
 | --- | --- | --- |
-| Mellow | 628 / 239 | 1.6 ms |
 | MakeUp | 230 / 193 | 4.4 ms |
 | BSL | 227 / 145 | 4.4 ms |
 | Complementary Reimagined | 203 / 175 | 4.9 ms |
-| Complementary Unbound | 189 / 142 | 5.3 ms |
 
-So a screen with 144 Hz gets its frames there on High, and nothing has to be drawn smaller; Unbound had 142 and 157 in two rounds. On Medium: MakeUp 534 / 299, BSL 285 / 184, Reimagined 229 / 171, Unbound 217 / 185. On
-Low: BSL 353 / 120, Reimagined 302 / 187, Unbound 293 / 223.
+So a screen with 144 Hz gets its frames there on High, and nothing has to be drawn smaller. On Medium: MakeUp 534 / 299, BSL 285 / 184, Reimagined 229 / 171. On
+Low: BSL 353 / 120, Reimagined 302 / 187.
 
 **Names, signs, floating words and outlines are drawn at the screen's own size**, after the pack has finished (`FullSize` in `modern/`, 26.4.1). So they stay sharp when the world is drawn smaller, and names are no longer
 faint. Words take the depth of the pack's solid world and of the hand, so they stand behind walls, players and the hand, and can be read in water. Lunar puts its names into Minecraft's list itself, so they are caught at the
@@ -112,12 +113,12 @@ Measure with `try_packs.py`: `cost` for every look and level with the chip's tim
 
 ## Known failures
 
-- MakeUp has wrong colors on 1.16.5 and is white on 1.17.1. Mellow stays black on 1.16.5 and does nothing on 1.17.1.
+- MakeUp has wrong colors on 1.16.5 and is white on 1.17.1.
 - BSL works on 1.16.5 with NVIDIA, not with Mesa on Linux, where the page turns it off again.
-- Mac: all five were seen on 26.4.1 (Metal and MoltenVK), 1.21.11 and 1.20.1 (Apple's OpenGL). On 1.16.5 none works ("Buffer blending is not supported on this platform"). The
+- Mac: all three were seen on 26.4.1 (Metal and MoltenVK), 1.21.11 and 1.20.1 (Apple's OpenGL). On 1.16.5 none works ("Buffer blending is not supported on this platform"). The
   other versions were not looked at there, so they offer none.
 - Mac, 26.3 and 26.4.1 with Apple's OpenGL: packs are drawn, but the game crashed in Apple's driver (`GLEngine`) as soon as another pack or level was chosen, on both. So no look is offered there.
-- Mac, 1.8.9: Apple's OpenGL knows GLSL 1.20 only. Both Complementary (1.30) and Mellow (4.00) cannot work. BSL and MakeUp have single newer words, which `PackWords` in Render Boost
+- Mac, 1.8.9: Apple's OpenGL knows GLSL 1.20 only. Complementary (1.30) cannot work. BSL and MakeUp have single newer words, which `PackWords` in Render Boost
   changes on the way to the driver; without it players were black. `scripts/mac/shaders/apple_glsl.c` tells without a window whether a pack's finished shaders compile. On an M3 Pro
   in a window of 2400 x 1560: 175 FPS without, BSL 70 to 76 and MakeUp 67 on Low, 58 and 56 on High. Changing packs did not crash. In the Nether they were compiled, not looked at.
 - Mesa refuses programs of BSL that name an extension in the middle of a shader. The launcher sets `allow_glsl_extension_directive_midshader=true`.
