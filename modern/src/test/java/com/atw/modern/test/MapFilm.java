@@ -14,6 +14,9 @@ public final class MapFilm {
     private static String name;
     private static float yaw, pitch;
 
+    /** See KeptMixin. */
+    public static boolean kept, inside;
+
     private MapFilm() {}
 
     static boolean running() { return left > 0 || name != null; }
