@@ -22,6 +22,8 @@ word one to two seconds earlier.
 
 ## Native Metal
 
+C, 2026-12-26. Iris pass-merge experiment on M3 Pro, 26.4.1, Complementary Reimagined Medium, 2560×1440 requested and 2864×1610 Metal target. The baseline chip profile was 4.372 ms for the main color pass, 1.263 ms for the color-plus-depth pass, 0.859 ms for the 1024×1024 shadow pass, then 0.056 and 0.053 ms small passes. Keeping the Iris encoder parked for same-attachment merge was built as a candidate. Clean single-start checks at the same fixed world, time and camera measured 136.8 FPS baseline and 137.4 FPS candidate, with p50 frame times of 7.233 and 7.121 ms. The change was below the 3% threshold and was dropped. The candidate was not accepted for picture comparison. BSL and MakeUp were not run with the rejected candidate.
+
 ### Our own OpenGL on Metal
 
 C, 2026-12-25. [Our library](../src/mac/atwgl/README.md) in the running game against Apple's OpenGL: 40 players, 30 named stands, motion blur, map and outlines on, 12 chunks. Average FPS / 1% low, two seconds a round. Two starts each: Apple,
