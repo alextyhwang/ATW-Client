@@ -34,6 +34,47 @@ public final class Batch {
         bottom = Math.max(bottom, y);
     }
 
+    /** Corners kept to be added again elsewhere, with what they take up. */
+    public record Part(float[] at, int[] colors, float left, float top, float right, float bottom) {}
+
+    public int size() { return corners; }
+
+    /** Takes out all corners from this one on. What the batch takes up may stay larger than it is; the next clear ends that. */
+    public Part cut(int from) {
+        float l = Float.MAX_VALUE, t = Float.MAX_VALUE, r = -Float.MAX_VALUE, b = -Float.MAX_VALUE;
+        for (int i = from; i < corners; i++) {
+            l = Math.min(l, at[4 * i]);
+            r = Math.max(r, at[4 * i]);
+            t = Math.min(t, at[4 * i + 1]);
+            b = Math.max(b, at[4 * i + 1]);
+        }
+        Part part = new Part(java.util.Arrays.copyOfRange(at, 4 * from, 4 * corners), java.util.Arrays.copyOfRange(colors, from, corners), l, t, r, b);
+        corners = from;
+        return part;
+    }
+
+    public void add(Part part, float x, float y) {
+        int more = part.colors.length;
+        if (more == 0) return;
+        while (corners + more > colors.length) {
+            at = java.util.Arrays.copyOf(at, at.length * 2);
+            colors = java.util.Arrays.copyOf(colors, colors.length * 2);
+        }
+        System.arraycopy(part.colors, 0, colors, corners, more);
+        float[] from = part.at;
+        for (int i = 0, to = 4 * corners; i < from.length; i += 4, to += 4) {
+            at[to] = from[i] + x;
+            at[to + 1] = from[i + 1] + y;
+            at[to + 2] = from[i + 2];
+            at[to + 3] = from[i + 3];
+        }
+        corners += more;
+        left = Math.min(left, part.left + x);
+        right = Math.max(right, part.right + x);
+        top = Math.min(top, part.top + y);
+        bottom = Math.max(bottom, part.bottom + y);
+    }
+
     /** Colors go left top, right top, right bottom, left bottom. */
     public void quad(float x1, float y1, float x2, float y2, int a, int b, int c, int d) {
         corner(x1, y1, 0, 0, a);

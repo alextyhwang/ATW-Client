@@ -49,6 +49,7 @@ public final class Diorama {
     private static final String NAME = "core/diorama";
     private final Sheet numbers;
     private final float[] frame = new float[12];
+    private boolean sent;
     /** One answer for both maps, so a computer without support reads about it once. */
     private static Boolean works;
 
@@ -90,12 +91,16 @@ public final class Diorama {
     private void send(Canvas canvas, Batch shape, TerrainCache cache, MapProjection view, double x, double feet, double z, float partial, double sin, double cos) {
         //#if MC >= 11700
         cache.look(view, x, feet, z, partial, sin, cos, frame);
+        boolean same = sent;
         for (int i = 0; i < frame.length; i++) {
             // As diorama.fsh reads it. The turn and the slope are small, so they go enlarged.
             long fixed = Math.round((frame[i] * (i < 2 || i == 3 ? 4096.0 : 1) + 32768) * 65536);
-            numbers.data()[i] = (int) (fixed & 255) << 24 | (int) (fixed >> 8 & 0xFFFFFF);
+            int number = (int) (fixed & 255) << 24 | (int) (fixed >> 8 & 0xFFFFFF);
+            same &= numbers.data()[i] == number;
+            numbers.data()[i] = number;
         }
-        numbers.upload(0, 0, frame.length, 1);
+        if (!same) numbers.upload(0, 0, frame.length, 1);
+        sent = true;
         canvas.diorama(shape, ((Sheet) cache.surfaceSheet()).id(), ((Sheet) cache.spanSheet()).id(), numbers.id());
         //#else
         canvas.diorama(shape, SHADER, cache, view, x, feet, z, partial, sin, cos);

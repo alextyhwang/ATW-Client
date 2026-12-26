@@ -389,6 +389,7 @@ public final class Driver implements Runnable {
                 break;
             case "big": Atw.minimap.big = !Atw.minimap.big; break;
             case "mapdraws": MapFilm.count(Integer.parseInt(with)); wait = 1; break;
+            case "kept": MapFilm.kept = with.equals("on"); break;
             case "mapfilm": MapFilm.film(with); wait = 1; break;
             case "mapcost": {
                 // The map's tick once more, timed: what it costs while the player rests, whatever the frame rate is held at.
