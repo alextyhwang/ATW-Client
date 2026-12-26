@@ -63,7 +63,7 @@ def build(name, t):
     s = around(t)
     if name == 'b':
         glade(s, t, land, -972, 1950, 13, 10)
-    return finish(s, t, hill(LOOK, 263, plants=PLANTS, deep=18, trees=trees, bushes=('orange_poplar_leaves', 'red_poplar_leaves', 'yellow_poplar_leaves'), moss='rooted_dirt'), land)
+    return finish(s, t, hill(LOOK, 263, plants=PLANTS, deep=18, trees=trees, bushes=('orange_poplar_leaves', 'red_poplar_leaves', 'yellow_poplar_leaves'), moss='moss_block', cover=1, face=.95), land)
 
 
 AT = (-1064, 86, 1984)
