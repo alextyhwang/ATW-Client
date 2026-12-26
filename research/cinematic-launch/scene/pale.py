@@ -1,8 +1,8 @@
 """pale.py: the flight for 1.21.4, The Garden Awakens: through the pale garden of its menu picture itself, past creakings between the trunks, along a stream in
 another part of the garden, and out to the picture's own view. See takes.py for what it understands."""
 import numpy as np
-from sets import Look, forest, inside, into, join, passage
-from takes import BACK, LONG, Film, Take, bent
+from sets import Look, brook, forest, inside, into, join, passage
+from takes import Film, Take, bent
 from wild import overgrow
 
 GARDEN = (4000, 90, 5800)      # where pale.vox of scripts/scenes stands
@@ -53,16 +53,7 @@ def stream(t):
     """Another part: old trees around a shallow stream that catches the sky."""
     s = forest(t, LOOK, 'pale_oak_log', ['pale_oak_leaves'], 'pale_moss_block', strands=MOSS, thick=2, tall=(15, 23), gap=9.5, seed=1214, roof=.50,
                flowers=[('pale_moss_carpet[bottom=true]', .20), ('short_grass', .08), ('open_eyeblossom', .08)])
-    wz = np.interp(s.X[0, 0], t.p[:, 0], t.p[:, 2])[None, None]
-    bed = np.abs(s.Z - wz - 1.5 - 1.6 * np.sin(s.X / 9)) < 2.7 + .8 * s.noise(9, 2)
-    ground = s.is_('pale_moss_block', 'dirt')
-    skin = ground & ~np.roll(ground, -1, 0)
-    level = int(np.median(s.Y[skin & bed & (s.X > LONG) & (s.X < t.last[0] - BACK)]))
-    wet = bed & (s.X > LONG + 5) & (s.X < t.last[0] - BACK - 5)
-    s.put(wet & (s.Y > level - 1) & (s.Y < level + 7) & ~s.is_('pale_oak'), 'air')
-    s.put(wet & (s.Y <= level - 1) & (s.Y > level - 3), 'water')
-    s.put(wet & (s.Y == level - 3), 'pale_moss_block')
-    s.put(wet & (s.Y == level - 3) & (s.r.random(s.n) < .10), 'sea_lantern')
+    brook(s, t, 'pale_moss_block', 'pale_moss_block', rooted=('pale_oak',))
     hearts = np.argwhere(s.is_('pale_oak_log'))
     s.r.shuffle(hearts)
     for y, z, x in hearts[:26]:

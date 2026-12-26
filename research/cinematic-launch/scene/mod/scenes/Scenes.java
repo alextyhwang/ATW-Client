@@ -243,11 +243,14 @@ public final class Scenes implements ClientModInitializer {
             String kind = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath();
             boolean fish = kind.contains("fish"), slow = kind.contains("nautilus") || kind.contains("squid") || kind.contains("turtle");
             if (!fish && !slow) {
-                // On land they stay where they are and look around, each in its own time.
+                // On land they stay where they are and look around, each in its own time. A flight ends with every head as the menu's round begins.
                 if (e instanceof net.minecraft.world.entity.Mob m && e != me) {
-                    double pace = round > 0 ? once * (1 + e.getId() % 2) : 0.55 + 0.25 * Math.sin(own(e));
-                    float turn = (float) (26 * Math.sin(pace * now + own(e)) + 8 * Math.sin((round > 0 ? 3 * once : 1.9) * now + 2 * own(e))), nod = (float) (7 * Math.sin((round > 0 ? 2 * once : 1.1) * now + 3 * own(e)));
-                    m.yHeadRot = m.yHeadRotO = m.getYRot() + turn;
+                    double pace = round > 0 ? once : 2 * Math.PI / 24, at = round > 0 ? now : now - (film.size() - 1) / filmRate, mine = own(e), twice = 1 + (e.getBlockX() & 1);
+                    float turn = (float) (26 * Math.sin(twice * pace * at + mine) + 8 * Math.sin(3 * pace * at + 2 * mine)), nod = (float) (7 * Math.sin(2 * pace * at + 3 * mine));
+                    float stands = STANDS.computeIfAbsent(e.getUUID(), id -> m.getYRot());
+                    m.setYRot(stands);
+                    m.yRotO = m.yBodyRot = m.yBodyRotO = stands;
+                    m.yHeadRot = m.yHeadRotO = stands + turn;
                     m.setXRot(nod);
                     m.xRotO = nod;
                 }
@@ -317,11 +320,13 @@ public final class Scenes implements ClientModInitializer {
         }
     }
     private static double own(net.minecraft.world.entity.Entity e) {
-        return e.getId() * 1.7;
+        return e.getX() * 0.7 + e.getZ() * 1.3;      // where it stands: its number is another one in every session
     }
 
     private static double filmRate = 240;
+    private static final java.util.Map<java.util.UUID, Float> STANDS = new java.util.HashMap<>();
     private static boolean alive;
+    public static boolean alive() { return alive; }
     /** Seconds after which a loop begins again, or 0. */
     private static double round, lead;
 

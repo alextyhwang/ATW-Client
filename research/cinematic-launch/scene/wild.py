@@ -63,9 +63,15 @@ class Land:
         img.save(out)
 
 
-def hill(look, seed=264, grass='grass_block', under='dirt', plants=(), deep=14, trees=None, bushes=('oak_leaves',), moss='moss_block', cover=.62, face=0.):
+def leafy(name):
+    return f'{name}[distance=1,persistent=true,waterlogged=false]' if name.endswith('leaves') else name
+
+
+def hill(look, seed=264, grass='grass_block', under='dirt', plants=(), deep=14, trees=None, bushes=('oak_leaves',), moss='moss_block', cover=.62, face=0., hang=0, front=.05, strands=None):
     """The passage of an open take: a low rock with a cave, grown over with bushes and moss, wide enough below to stand on the land. cover: how much of its sides is
-    grown over. face: from 0 to 1, how thick leaves hang over the two ends, which one flies toward: bare rock there is a dull wall."""
+    grown over. face: from 0 to 1, how thick leaves hang over the two ends, which one flies toward: bare rock there is a dull wall. hang: an island
+    in the air instead, that reaches so many blocks down in a few points. front: how much light there is on the end one flies toward. strands: (upper, tip):
+    what hangs from under an island."""
     s = Room((-BACK, -11 - deep, -19), (BACK + LONG + 1, 28 + deep, 38), seed)
     dy, dz, ledge = bent(s)
     n1, n2, n3 = s.noise(9, 3), s.noise(5, 2), s.noise(12, 2)
@@ -73,6 +79,10 @@ def hill(look, seed=264, grass='grass_block', under='dirt', plants=(), deep=14, 
     wide = 6.4 + 1.6 * end + 1.8 * n3 + 1.2 * n1 + np.maximum(0, -dy - 3) * .30
     hull = (np.abs(dz) < wide * np.sqrt(np.clip(1 - np.maximum(0, dy / (6.2 + 1.2 * end + 1.3 * n1)) ** 2.2, 0, 1))) & (dy < 9.5)
     hull &= (s.X > -BACK + 1.2 * n1) & (s.X < LONG - 1.2 * n2 + .5)
+    if hang:
+        mid, half = (LONG - BACK) / 2, (LONG + BACK) / 2
+        down = np.clip(1 - ((s.X - mid) / half) ** 2, 0, 1) * np.clip(1 - (np.abs(dz) / 10) ** 1.5, 0, 1) * np.clip(.8 + .6 * n1 + .5 * n2, .1, 1.3)
+        hull = (hull | ((np.abs(dz) < wide) & (dy < 0) & (s.X > -BACK + 1.2 * n1) & (s.X < LONG))) & (dy > -5 - (hang - 5) * down) & (np.abs(dz) < (8.5 + 1.5 * n3) * np.clip(1 + (dy + 3) / hang * .7, .2, 1))
     hull |= (np.sqrt(dz ** 2 + dy ** 2) < 5.6)
     look.rock(s, hull, s.noise(*look.band))
     hole = np.sqrt((dz / (3.3 + n1 * .7 - ledge)) ** 2 + (dy / (3.7 + n2 * .8)) ** 2) < 1
@@ -96,7 +106,7 @@ def hill(look, seed=264, grass='grass_block', under='dirt', plants=(), deep=14, 
         bush |= np.roll((skin | top) & (n2 > .05) & (s.r.random(s.n) < cover), k, axis)
     bush &= (s.a == 0) & (np.sqrt(dz ** 2 + dy ** 2) > 4.6)
     for k, name in enumerate(bushes):
-        s.put(bush & (np.floor((n3 + 1.2) * 3).astype(int) % len(bushes) == k), f'{name}[distance=1,persistent=true,waterlogged=false]')
+        s.put(bush & (np.floor((n3 + 1.2) * 3).astype(int) % len(bushes) == k), leafy(name))
     up = np.roll(top, 1, 0) & (s.a == 0)
     pick = s.r.random(s.n)
     low = 0
@@ -110,8 +120,25 @@ def hill(look, seed=264, grass='grass_block', under='dirt', plants=(), deep=14, 
     if trees:
         trees(s, up)
     # Some light on the rock around the opening one flies toward, which mostly lies in its own shadow.
-    s.put((s.a == 0) & (np.abs(s.X + BACK + 1.5) < 1) & (np.sqrt(dz ** 2 + dy ** 2) > 3) & (np.sqrt(dz ** 2 + dy ** 2) < 8) & (s.r.random(s.n) < .05), 'light[level=11,waterlogged=false]')
-    return overgrow(s, face, bushes, n1 + .5 * n2, n3, hole) if face else s
+    s.put((s.a == 0) & (np.abs(s.X + BACK + 1.5) < 1) & (np.sqrt(dz ** 2 + dy ** 2) > 3) & (np.sqrt(dz ** 2 + dy ** 2) < 8) & (s.r.random(s.n) < front), 'light[level=11,waterlogged=false]')
+    if strands:
+        below = np.roll(s.a > 0, -1, 0) & (s.a == 0) & ~np.roll(s.is_('light[', 'air'), -1, 0) & (dy < -4) & (s.r.random(s.n) < .10)
+        for y, z, x in np.argwhere(below):
+            for q in range(n := int(s.r.integers(2, 8))):
+                if s.at(x, y - q, z) == 0:
+                    s.one(x, y - q, z, strands[q == n - 1])
+    return whole(overgrow(s, face, bushes, n1 + .5 * n2, n3, hole) if face else s)
+
+
+def whole(s):
+    """Without what hangs beside a hill in the air, such as a few leaves."""
+    from scipy.ndimage import label
+    body = (s.a > 0) & ~s.is_('air', 'light[')
+    parts, _ = label(body, np.ones((3, 3, 3)))
+    size = np.bincount(parts.ravel())
+    size[0] = 0
+    s.a[body & (parts != size.argmax())] = 0
+    return s
 
 
 def overgrow(s, face, bushes, thick, patch, hole):
@@ -129,7 +156,7 @@ def overgrow(s, face, bushes, thick, patch, hole):
         for k in range(3):
             grown = np.roll(front, out * (k + 1), 2) & empty & (ring > 4.3 + .5 * k) & (big.r.random(big.n) < face * (1 - .3 * k)) & (wider(thick) > -.9 + .5 * k)
             for i, name in enumerate(bushes):
-                big.put(grown & (tone == i), f'{name}[distance=1,persistent=true,waterlogged=false]')
+                big.put(grown & (tone == i), leafy(name))
     big.paste(s)
     return big
 
@@ -142,6 +169,16 @@ def glade(s, t, land, x, z, wide, long=None):
     i, k = np.clip((gx - land.corner[0]).astype(int), 0, h.shape[1] - 1), np.clip((gz - land.corner[2]).astype(int), 0, h.shape[0] - 1)
     inside = ((gx - x) / wide) ** 2 + ((gz - z) / long) ** 2 < 1
     s.put(inside & (s.Y + t.home[1] > h[k, i]) & (s.a == 0), 'air')
+
+
+def lit(s, t, land, x0, x1, share=.03, level=10, wide=9):
+    """Light over the ground beside the way between two x of the land, where it lies in the dark."""
+    h = land.height()
+    gx, gz = s.X + t.home[0], s.Z + t.home[2]
+    i, k = np.clip((gx - land.corner[0]).astype(int), 0, h.shape[1] - 1), np.clip((gz - land.corner[2]).astype(int), 0, h.shape[0] - 1)
+    over = s.Y + t.home[1] - h[k, i]
+    far, _ = s.away(t)
+    s.put((s.a == 0) & (gx > x0) & (gx < x1) & (over > 1) & (over < 4) & (far < wide) & (far > 2) & (s.r.random(s.n) < share), f'light[level={level},waterlogged=false]')
 
 
 def around(t, high=46, low=30, wide=40, seed=3):
@@ -180,13 +217,15 @@ def finish(s, t, gate, land, radius=2.6):
     from scipy.ndimage import label
     from scipy.spatial import cKDTree
     parts, _ = label(logs, np.ones((3, 3, 3)))
-    felled = np.unique(parts[logs & clear])
+    felled = np.unique(parts[logs & (clear | ((s.a > 0) & ~s.is_('air', 'light[')))])
     if len(felled) and logs.any():
         gone = logs & np.isin(parts, felled[felled > 0])
         at = np.argwhere(logs)
         near = parts[tuple(at[cKDTree(at).query(np.argwhere(leaves))[1]].T)]
         crown = np.zeros(s.n, bool)
         crown[leaves] = np.isin(near, felled[felled > 0])
+        # Leaves that no trunk holds, where somebody made room before.
+        crown[leaves] |= cKDTree(at).query(np.argwhere(leaves))[0] > 8
         clear |= (gone | crown) & (s.a == 0)
     s.put(clear, 'air')
     small = here(~land.solid & ~land.are('air', 'cave_air', 'water'))
