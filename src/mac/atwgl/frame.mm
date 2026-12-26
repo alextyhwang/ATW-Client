@@ -40,7 +40,8 @@ void watchOver() {
 void Frame::start() {
     dev=MTLCreateSystemDefaultDevice(); queue=[dev newCommandQueue];
     if (!dev || !queue) fail("no Metal device");
-    if (const char* o=getenv("ATW_GL_OFF")) better=~uint32_t(atoi(o)); writer=dispatch_queue_create("atw.metal.writer",dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL,QOS_CLASS_USER_INTERACTIVE,0)); for (auto& s:slots) { s.free=dispatch_semaphore_create(0); dispatch_semaphore_signal(s.free); } // from 0: one that is let go below its first value ends the program dispatch_semaphore_wait(slots[0].free,DISPATCH_TIME_FOREVER);
+    if (const char* o=getenv("ATW_GL_OFF")) better=~uint32_t(atoi(o)); writer=dispatch_queue_create("atw.metal.writer",dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL,QOS_CLASS_USER_INTERACTIVE,0)); for (auto& s:slots) { s.free=dispatch_semaphore_create(0); dispatch_semaphore_signal(s.free); } // from 0: one that is let go below its first value ends the program
+    dispatch_semaphore_wait(slots[0].free,DISPATCH_TIME_FOREVER); // the first frame's own place: without this, every third frame writes into memory the chip still reads
     atexit([] { dispatch_sync(frame.writer,^{}); frame.over=true; });
     uint16_t all[3*254]; for (int i=0;i<254;++i) { all[i*3]=0; all[i*3+1]=i+1; all[i*3+2]=i+2; }
     fans=[dev newBufferWithBytes:all length:sizeof all options:MTLResourceStorageModeShared];
@@ -120,7 +121,7 @@ void Frame::encode(id<MTLRenderCommandEncoder> e,const Pass& p,const Job& j) {
         if (x1<=x0 || y1<=y0) continue;
         if (!last || last->pipeline!=d.pipeline) [e setRenderPipelineState:d.pipeline];
         if (!last || last->depth!=d.depth) [e setDepthStencilState:d.depth];
-        if (!last || last->reference!=d.reference) [e setStencilReferenceValue:d.reference];
+        if (!last || last->reference!=d.reference || last->referenceBack!=d.referenceBack) [e setStencilFrontReferenceValue:d.reference backReferenceValue:d.referenceBack];
         if (!last || last->cull!=d.cull) [e setCullMode:d.cull==0?MTLCullModeNone:d.cull==1?MTLCullModeBack:MTLCullModeFront];
         if (!last || last->bias!=d.bias || last->slope!=d.slope) [e setDepthBias:d.bias slopeScale:d.slope clamp:0];
         if (!last || last->behind!=d.behind || memcmp(last->view,d.view,sizeof d.view)) [e setViewport:{double(d.view[0]),double(d.view[1]),double(d.view[2]),double(d.view[3]),d.behind?1.0:0.0,1}];
