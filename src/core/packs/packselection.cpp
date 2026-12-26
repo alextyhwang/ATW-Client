@@ -347,6 +347,18 @@ QString PackSelection::install(const PackInfo& pack, const QString& gameDir, QSt
     return fail(QStringLiteral("Couldn't add the pack. The disk may be full."));
 }
 
+QString PackSelection::installFile(const QString& path, const QString& gameDir, int iconPixels, PackInfo& pack, QString* error) {
+    pack = {};
+    pack.path = QDir::cleanPath(QDir::fromNativeSeparators(path));
+    if (PackReader::stat(pack))
+        PackReader::read(pack, iconPixels);
+    if (pack.state == PackInfo::State::Ready)
+        return install(pack, gameDir, error);
+    if (error)
+        *error = (pack.state == PackInfo::State::Damaged ? QStringLiteral("%1 is damaged.") : QStringLiteral("%1 is not a resource pack.")).arg(QFileInfo(path).fileName());
+    return {};
+}
+
 void PackSelection::applyDefault(const QString& gameDir) {
     if (read(gameDir).made)
         return;

@@ -262,16 +262,22 @@ CFMutableDictionaryRef item() {
     return about;
 }
 
-// While one of these is there, a request that needs the player's consent fails instead of showing a window.
-struct Quiet {
-    Boolean before = true;
+}
+
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"      // the new way is for Keychain items with an entitlement
-    Quiet() { SecKeychainGetUserInteractionAllowed(&before); SecKeychainSetUserInteractionAllowed(false); }
-    ~Quiet() { SecKeychainSetUserInteractionAllowed(before); }
-#pragma clang diagnostic pop
-};
+Keyring::Quiet::Quiet() {
+    SecKeychainGetUserInteractionAllowed(&before);
+    SecKeychainSetUserInteractionAllowed(false);
 }
+
+Keyring::Quiet::~Quiet() { SecKeychainSetUserInteractionAllowed(before); }
+
+bool Keyring::unlocked() {
+    SecKeychainStatus status = 0;
+    return SecKeychainGetStatus(nullptr, &status) == errSecSuccess && (status & kSecUnlockStateStatus);
+}
+#pragma clang diagnostic pop
 
 QByteArray Keyring::key(bool make, QString* error) {
     static QByteArray known;

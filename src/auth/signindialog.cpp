@@ -78,10 +78,13 @@ static bool openSaved(QString& password, bool& keep, QWidget* parent) {
 }
 
 bool signInAccount(const QString& clientId, QWidget* parent, const QString& known, const QString& notice) {
-    // An account with a master password is followed by more under the same one. If it was forgotten, the system protects the new one.
+    // An account with a master password is followed by more under the same one. If it was forgotten, the system protects the new one, and also if
+    // nobody knows it here and nothing says that the player ever wanted one: then there is no question about it.
     QString password = known;
     bool keep = false;
-    if (AccountStore::isPasswordProtected() && !openSaved(password, keep, parent))
+    AccountStore::SavedAccount saved;
+    if (AccountStore::isPasswordProtected() && (AccountStore::choseMasterPassword() || AccountStore::open(saved, password) == AccountStore::LoadStatus::Ok)
+            && !openSaved(password, keep, parent))
         return false;
     SignInDialog dialog(clientId, false, notice, parent);
     if (AccountStore::isPasswordProtected() && !password.isEmpty())

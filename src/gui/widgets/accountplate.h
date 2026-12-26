@@ -38,6 +38,10 @@ public:
     void promptSignInIfSignedOut();
     // Microsoft sign-in for one more account, or again for one in the list.
     void signIn();
+#ifdef Q_OS_MACOS
+    // Without a word about the master password of the one that is here.
+    void signInAnew() { startAccountProgram(true); }
+#endif
     // Somebody signed in on a page of the first start.
     void signedInElsewhere();
     enum class Unlocked { No, Yes, Offline };

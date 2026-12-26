@@ -64,6 +64,7 @@ The popular ones (`packshop.*`) come from Modrinth's `/v2/search`, `/v2/projects
 instance folders of other launchers that the Packs tab knows (`PackPlaces`). It opens options, server lists, `level.dat`, Lunar's profile list and the launchers' own lists of profiles.
 
 - **It never opens a file with accounts or tokens. Nothing found is sent anywhere or logged.**
+- On the Mac it leaves out what macOS would ask about, such as an instance in Documents ([which](MAC_BUILD.md#what-macos-asks-about)).
 - Lunar and Badlion often play in `.minecraft`, so each folder counts once, servers once by address, packs once by name.
 - `programicons.*` reads the logos from the installed programs. They belong to others: never put one into the repository or a package. Without one there is a small drawing of ours.
 

@@ -255,14 +255,16 @@ public final class PacksPage {
         ModsWindow.searchIcon(Room.left + Room.INSET);
         // A click anywhere else on the page ends typing.
         Page.area(Room.left, Room.top, Room.width, Room.end - Room.top, button -> search.focus(false));
-        Page.area(Room.left + 8, Room.top, 330, Room.BAR, button -> search.focus(true));
+        float end = Room.right - 8 - 146 - 10 - 72 - (waiting || applying > 0 ? 110 : 0), typed = Math.min(330, end - Room.left - 16);
+        Page.area(Room.left + 8, Room.top, typed, Room.BAR, button -> search.focus(true));
         if (search.text().isEmpty() && !search.focused()) Page.line(state == null ? "Search" : state.hint(), Room.left + Room.INSET + 34, Room.middle, Type.BAR, 0xFFACACB7);
-        else search.draw(Room.left + Room.INSET + 34, Page.top(Room.middle, Type.BAR), 280, Type.BAR, false);
+        else search.draw(Room.left + Room.INSET + 34, Page.top(Room.middle, Type.BAR), typed - 50, Type.BAR, false);
 
         Page.button("Open folder", Room.right - 8 - 146, Room.top + 8, 146, BUTTON, Surface.Size.SMALL, Type.NOTE, false, "packs.folder", button -> openFolder(repository().getDirResourcepacks()));
+        button("Add", Room.right - 8 - 146 - 10 - 72, Room.top + 8, 72, false, state != null && !LINK.failed() && !state.busy() && applying == 0, LINK::add);
         String note = applying > 0 ? "Loading your packs..." : waiting ? "" : state == null ? "Looking for packs..." : state.status();
-        if (waiting || applying > 0) button("Apply", Room.right - 8 - 146 - 10 - 100, Room.top + 8, 100, true, applying == 0 && !state.busy(), () -> applying = 1);
-        float end = Room.right - 8 - 146 - 18 - (waiting || applying > 0 ? 112 : 0);
+        if (waiting || applying > 0) button("Apply", end, Room.top + 8, 100, true, applying == 0 && !state.busy(), () -> applying = 1);
+        end -= 8;
         if (!note.isEmpty() && !LINK.failed()) {
             note = Page.fit(note, Type.NOTE, end - Room.left - 368);
             Page.line(note, end - Page.width(note, Type.NOTE), Room.middle, Type.NOTE, Surface.QUIET);

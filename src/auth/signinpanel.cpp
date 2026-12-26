@@ -81,8 +81,11 @@ SignInPanel::SignInPanel(const QString& clientId, QWidget* parent)
 
     connect(primary, &QPushButton::clicked, this, [this]() {
         switch (now) {
-        case State::Idle:
-        case State::Failed: return start();
+        case State::Failed:
+            if (unsaved.refreshToken.isEmpty())
+                return start();
+            return take(MinecraftAccount(unsaved));     // only the saving failed
+        case State::Idle: return start();
         case State::Waiting: return openPage();
         case State::Done:
             goOn->stop();
@@ -146,6 +149,7 @@ void SignInPanel::openPage() {
 }
 
 void SignInPanel::start() {
+    unsaved = {};
     goOn->stop();
     turn(State::Preparing, QStringLiteral("One moment"));
     auth->startDeviceLogin();
@@ -153,6 +157,7 @@ void SignInPanel::start() {
 
 void SignInPanel::cancel() {
     auth->cancel();
+    unsaved = {};
     goOn->stop();
     turn(State::Idle, {});
 }
@@ -191,18 +196,10 @@ void SignInPanel::take(const MinecraftAccount& account) {
     // Without a master password the system protects it. A failed file write must never sign out an existing account.
     AccountStore::SavedAccount entry{QString(), clientId, account};
     QString error;
-    bool done = AccountStore::add(entry, password, &error);
-    if (!done && password.isEmpty()) {
-        // This computer has no place for secrets, or it is locked. A password of the player's own does without.
-        AccountStore::log(QStringLiteral("The system could not protect the sign-in: ") + error);
-        PasswordDialog dialog(PasswordDialog::Mode::Create, false, window());
-        if (dialog.exec() == QDialog::Accepted) {
-            password = dialog.password();
-            remember = dialog.remember();
-            done = AccountStore::add(entry, password, &error);
-        }
-    }
-    if (!done) {
+    unsaved = {};
+    if (!AccountStore::add(entry, password, &error)) {
+        // The place for secrets may be locked. Nobody has to invent a password for that, or go to Microsoft again.
+        unsaved = account;
         AccountStore::log(QStringLiteral("Sign-in could not be saved: ") + error);
         noMinecraft = false;
         return turn(State::Failed, QStringLiteral("You are signed in, but it could not be saved. ") + error);

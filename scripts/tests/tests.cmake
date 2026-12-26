@@ -58,7 +58,11 @@ atw_test(startwords SOURCES ${CORE} ${ATW_AUTH_UI_SOURCES} res.qrc ${ATW_MENU_PI
 target_compile_definitions(startwords_test PRIVATE ATW_PACKAGE_MODE)
 # The saved sign-in, its master password and atw-launch's own check, with the real dialogs. It makes a package folder of its own.
 atw_test(accounts SOURCES ${CORE} ${ATW_AUTH_UI_SOURCES} src/auth/accountsession.cpp src/auth/accountsession.h src/auth/accountgate.cpp src/auth/accountgate.h
-         res.qrc ${ATW_MENU_PICTURES} res/sounds.qrc PARTS old store session gate dialog pipe)
+         res.qrc ${ATW_MENU_PICTURES} res/sounds.qrc PARTS old store session gate anew dialog pipe)
+if(APPLE)
+    add_test(NAME accountskeychain COMMAND accounts_test keychain WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+    set_tests_properties(accountskeychain PROPERTIES TIMEOUT 120 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()
 target_compile_definitions(accounts_test PRIVATE ATW_PACKAGE_MODE)
 
 # The launcher's own window without a screen: its objects, with a made-up store. Each program has a folder of its own as its package.
@@ -100,7 +104,7 @@ set_target_properties(setup_look PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BI
 add_dependencies(setup_test setup_look)
 add_custom_command(TARGET show_test POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:setup_game> $<TARGET_FILE_DIR:show_test>)
 add_dependencies(show_test setup_game)
-foreach(PART packs played line fast hide crash open settings mods tiles crown looks fetch skeleton)
+foreach(PART packs played line fast hide crash open settings mods dropped tiles crown looks fetch skeleton)
     add_test(NAME setup${PART} COMMAND setup_test ${PART})
     set_tests_properties(setup${PART} PROPERTIES TIMEOUT 120
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QPA_PLATFORM_PLUGIN_PATH=${Qt6_DIR}/../../../plugins/platforms")

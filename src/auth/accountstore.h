@@ -39,7 +39,7 @@ namespace AccountStore {
         Locked,        // password-protected; call again with the master password
         WrongPassword, // the master password does not open this file
         Unavailable,   // OS secret store or account file cannot currently be read
-        Unreadable     // sealed on another PC or for another user, or damaged
+        Unreadable     // sealed on another PC, for another user or by another build on the Mac, or damaged
     };
 
     QString accountFilePath();
@@ -51,6 +51,11 @@ namespace AccountStore {
     LoadStatus open(SavedAccount& saved, QString& password, QString* error = nullptr);
     // True when account.dat is a version 2 (master password) file.
     bool isPasswordProtected();
+    // And the player wanted it. Until December 23, 2026 every sign-in had to have one, and files of that time, or made with
+    // --headless-sign-in, don't say so. A new sign-in asks for the password only then.
+    bool choseMasterPassword();
+    // Why a sign-in is Unreadable, for the player.
+    QString sealedElsewhere();
     // Non-secret display metadata only. Never decrypts or touches Keychain,
     // and does not establish that the saved sign-in can be used.
     bool savedAccountMetadata(QString* name = nullptr);

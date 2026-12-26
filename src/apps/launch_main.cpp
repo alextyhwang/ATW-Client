@@ -36,6 +36,7 @@
 #include "core/versions/gameversions.h"
 #include "core/versions/versionstore.h"
 #include "core/mods/weavemods.h"
+#include "core/packs/packbook.h"
 #include "core/packs/packservice.h"
 #include "core/shaders/shaderfiles.h"
 #include "core/shaders/shaderservice.h"
@@ -52,6 +53,7 @@
 #include "util/fs.h"
 #include "util/gamewindow.h"
 #include "util/javahost.h"
+#include "util/lineservice.h"
 #include "util/linuxdesktop.h"
 #include "util/macdesktop.h"
 #include "util/processes.h"
@@ -177,11 +179,35 @@ int chooseSkin() {
         QStandardPaths::writableLocation(QStandardPaths::DownloadLocation), QStringLiteral("Skins (*.png)"));
     if (file.isEmpty())
         return 1;
+    QString readable = file;
+#ifdef Q_OS_MACOS
+    // What was chosen here may be read by this program, and macOS would ask about the game. So it gets a copy.
+    const QString folder = FS::combinePaths(FS::getPackageRoot(), QStringLiteral("data/tmp/chosen-skin"));
+    QDir(folder).removeRecursively();
+    const QString copy = folder + QLatin1Char('/') + QFileInfo(file).fileName();
+    if (QDir().mkpath(folder) && QFile::copy(file, copy))
+        readable = copy;
+#endif
 #ifdef Q_OS_WIN
     _setmode(_fileno(stdout), _O_BINARY);
 #endif
-    const QByteArray path = QDir::toNativeSeparators(file).toUtf8();
+    const QByteArray path = QDir::toNativeSeparators(readable).toUtf8();
     return fwrite(path.constData(), 1, size_t(path.size()), stdout) == size_t(path.size()) && fflush(stdout) == 0 ? 0 : 1;
+}
+
+// The same for the Packs page of all games. Adds what was chosen to the game's folder and prints a line of JSON for each: its name there, or what is wrong.
+int choosePacks(const QString& gameDir) {
+    QWidget owner;
+    placeOverGame(owner, QSize(1200, 720));
+    const QStringList files = QFileDialog::getOpenFileNames(&owner, QStringLiteral("Add resource packs"),
+        QStandardPaths::writableLocation(QStandardPaths::DownloadLocation), QStringLiteral("Resource packs (*.zip)"));
+    for (const QString& file : files) {
+        PackInfo pack;
+        QString error;
+        const QString name = PackSelection::installFile(file, gameDir, PackBook::kIconPixels, pack, &error);
+        LineService::send({{"name", name}, {"error", error}});
+    }
+    return files.isEmpty() ? 1 : 0;
 }
 
 void logLine(const QString& line) {
@@ -834,16 +860,21 @@ int main(int argc, char *argv[]) {
     QCommandLineOption chooseSkinOption("choose-skin", QStringLiteral("Show the system's file window for a skin and print the chosen path"));
     chooseSkinOption.setFlags(QCommandLineOption::HiddenFromHelp);
     parser.addOption(chooseSkinOption);
+    QCommandLineOption choosePacksOption("choose-packs", QStringLiteral("Show the system's file window for resource packs and add them to a game folder"), QStringLiteral("folder"));
+    choosePacksOption.setFlags(QCommandLineOption::HiddenFromHelp);
+    parser.addOption(choosePacksOption);
     QCommandLineOption fromGameOption("from-game", QStringLiteral("Show the sign-in window over the running game"));
     fromGameOption.setFlags(QCommandLineOption::HiddenFromHelp);
     parser.addOption(fromGameOption);
 
     parser.process(app);
 
-    if (parser.isSet(chooseSkinOption) || parser.isSet(fromGameOption))
+    if (parser.isSet(chooseSkinOption) || parser.isSet(choosePacksOption) || parser.isSet(fromGameOption))
         leaveGameEnvironment();
     if (parser.isSet(chooseSkinOption))
         return chooseSkin();
+    if (parser.isSet(choosePacksOption))
+        return choosePacks(parser.value(choosePacksOption));
 
     if (parser.isSet(importOption))
         return importAccount(app, parser.value(importOption));

@@ -6,7 +6,9 @@
 #include <QDir>
 #include <QFile>
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QJsonObject>
+#include <QProcess>
 #include <QSet>
 #include <QThreadPool>
 
@@ -37,6 +39,8 @@ public:
             tell();
         } else if (what == QLatin1String("use")) {
             use(order["key"].toString());
+        } else if (what == QLatin1String("add")) {
+            choose();
         } else if (what == QLatin1String("remove")) {
             PackBook::remove(book.choice, name);
             tell();
@@ -111,6 +115,42 @@ private:
             break;
         }
         tell();
+    }
+
+    // This program has no window, so another one asks. It adds the files too: on the Mac what is chosen there may be read only by who asked.
+    void choose() {
+        if (chooser || book.gameDir.isEmpty())
+            return;
+        chooser = new QProcess(this);
+        chooser->setStandardErrorFile(QProcess::nullDevice());
+        const auto over = [this, dir = book.gameDir]() {
+            if (!chooser)
+                return;
+            problem.clear();
+            while (chooser->canReadLine()) {
+                const QJsonObject said = QJsonDocument::fromJson(chooser->readLine()).object();
+                const QString name = said["name"].toString();
+                PackInfo pack;
+                pack.path = PackPlaces::gameFolder(dir) + QLatin1Char('/') + name;
+                if (name.isEmpty()) {
+                    problem = said["error"].toString();
+                } else if (dir == book.gameDir && PackReader::stat(pack)) {
+                    PackReader::read(pack, PackBook::kIconPixels);
+                    book.addInstalled(pack, name);
+                    if (pack.listed)
+                        book.use(pack, name, book.choice);
+                }
+            }
+            chooser->deleteLater();
+            chooser = nullptr;
+            tell();
+        };
+        connect(chooser, &QProcess::finished, this, over);
+        connect(chooser, &QProcess::errorOccurred, this, [over](QProcess::ProcessError error) {
+            if (error == QProcess::FailedToStart)
+                over();
+        });
+        chooser->start(QCoreApplication::applicationFilePath(), {QStringLiteral("--choose-packs"), book.gameDir});
     }
 
     void lookAgain() {
@@ -198,6 +238,7 @@ private:
     QString search, problem;
     QString waiting;            // the pack to look at as soon as the scan finds it
     bool adding = false;
+    QProcess* chooser = nullptr;    // the file window is open
     QElapsedTimer since;        // the packs are looked for
 };
 }

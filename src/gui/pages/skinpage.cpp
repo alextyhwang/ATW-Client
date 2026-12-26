@@ -273,7 +273,7 @@ void SkinPage::hearSession() {
     case AccountSession::Status::SignedOut:
         return say(QStringLiteral("Sign in to see and change your skin and capes."), Need::SignIn);
     case AccountSession::Status::Foreign:
-        return say(QStringLiteral("Your sign-in only opens on the computer it was made on. Sign in once more here."), Need::SignIn);
+        return say(AccountStore::sealedElsewhere() + QStringLiteral(" Sign in once more here."), Need::SignIn);
     case AccountSession::Status::Expired:
         return say(QStringLiteral("Your sign-in has run out. Sign in once more."), Need::SignIn);
     case AccountSession::Status::Offline:

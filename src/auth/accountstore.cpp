@@ -186,8 +186,12 @@ CFMutableDictionaryRef keychainQuery(const QByteArray& marker) {
     const CFStringRef accountName = CFStringCreateWithBytes(kCFAllocatorDefault,
         reinterpret_cast<const UInt8*>(account.constData()), account.size(), kCFStringEncodingUTF8, false);
     CFDictionarySetValue(query, kSecClass, kSecClassGenericPassword);
-    CFDictionarySetValue(query, kSecAttrService, legacy
-        ? CFSTR("com.alextyhwang.atw-client.account.v1") : CFSTR("com.alextyhwang.atw-client.account.v2"));
+    // ATW_KEYCHAIN_SERVICE is for tests, which must not lie beside a player's own.
+    const QByteArray service = legacy ? QByteArray("com.alextyhwang.atw-client.account.v1") : qEnvironmentVariableIsSet("ATW_KEYCHAIN_SERVICE")
+        ? qgetenv("ATW_KEYCHAIN_SERVICE") + ".account" : QByteArray("com.alextyhwang.atw-client.account.v2");
+    const CFStringRef serviceName = CFStringCreateWithCString(kCFAllocatorDefault, service.constData(), kCFStringEncodingUTF8);
+    CFDictionarySetValue(query, kSecAttrService, serviceName);
+    CFRelease(serviceName);
     CFDictionarySetValue(query, kSecAttrAccount, accountName);
     CFRelease(accountName);
     return query;
@@ -198,6 +202,8 @@ void clearReferencedKeychainSecret(const QByteArray& marker) {
     // deleting it could invalidate another installation or a copied package.
     if (uniqueKeychainAccount(marker).isEmpty())
         return;
+    // One that an older build made stays behind: macOS would ask for the Mac's password to remove it.
+    const Keyring::Quiet quiet;
     const CFMutableDictionaryRef query = keychainQuery(marker);
     SecItemDelete(query);
     CFRelease(query);
@@ -337,6 +343,20 @@ bool AccountStore::isPasswordProtected() {
     return readJsonFile(accountFilePath())["version"].toInt() == passwordFileVersion;
 }
 
+bool AccountStore::choseMasterPassword() {
+    const QJsonObject file = readJsonFile(accountFilePath());
+    return file["version"].toInt() == passwordFileVersion && file["chosen"].toBool();
+}
+
+QString AccountStore::sealedElsewhere() {
+#ifdef Q_OS_MACOS
+    // Copied from another Mac, or made by the build before an update.
+    return QStringLiteral("This copy of ATW can't open your saved sign-in.");
+#else
+    return QStringLiteral("Your sign-in only opens on the computer it was made on.");
+#endif
+}
+
 bool AccountStore::savedAccountMetadata(QString* name) {
     if (name)
         name->clear();
@@ -358,8 +378,8 @@ bool AccountStore::savedAccountMetadata(QString* name) {
 }
 
 namespace {
-// Without a password the system seals it, for this computer and this user.
-bool saveFile(const QString& path, const AccountStore::SavedAccount& saved, const QString& password, QString* error) {
+// Without a password the system seals it, for this computer and this user. chosen: the player wanted the password.
+bool saveFile(const QString& path, const AccountStore::SavedAccount& saved, const QString& password, bool chosen, QString* error) {
     if (path.isEmpty())
         return false;
     const MinecraftAccount& account = saved.account;
@@ -379,8 +399,13 @@ bool saveFile(const QString& path, const AccountStore::SavedAccount& saved, cons
                 *error = why.isEmpty() ? QStringLiteral("The system could not protect the sign-in.") : why;
             return false;
         }
-        return writeJsonFile(path, {{"version", systemFileVersion}, {"localId", saved.localId}, {"clientId", saved.clientId}, {"name", account.name},
-                                    {"uuid", account.uuid}, {"secret", QString::fromLatin1(sealed.toBase64())}}, error);
+        if (writeJsonFile(path, {{"version", systemFileVersion}, {"localId", saved.localId}, {"clientId", saved.clientId}, {"name", account.name},
+                                 {"uuid", account.uuid}, {"secret", QString::fromLatin1(sealed.toBase64())}}, error))
+            return true;
+#ifdef Q_OS_MACOS
+        clearReferencedKeychainSecret(sealed);      // nothing would ever lead to it again
+#endif
+        return false;
     }
     const QByteArray salt = randomBytes(saltBytes);
     const QByteArray nonce = randomBytes(nonceBytes);
@@ -390,7 +415,7 @@ bool saveFile(const QString& path, const AccountStore::SavedAccount& saved, cons
 
     // Only the profile name and IDs stay readable, so the account list works
     // without the password.
-    const QJsonObject file{
+    QJsonObject file{
         {"version", passwordFileVersion},
         {"localId", saved.localId},
         {"clientId", saved.clientId},
@@ -403,17 +428,17 @@ bool saveFile(const QString& path, const AccountStore::SavedAccount& saved, cons
         {"secret", QString::fromLatin1(ciphertext.toBase64())},
         {"tag", QString::fromLatin1(
             authenticationTag(keys.authentication, saved.localId, salt, nonce, ciphertext).toBase64())}};
+    if (chosen)
+        file["chosen"] = true;
     return writeJsonFile(path, file, error);
 }
 }
 
 namespace {
 // Replaces the file of an account. On the Mac the Keychain entry of the one before goes afterwards.
-bool replaceFile(const QString& path, const AccountStore::SavedAccount& saved, const QString& password, QString* error) {
-#ifdef Q_OS_MACOS
+bool replaceFile(const QString& path, const AccountStore::SavedAccount& saved, const QString& password, QString* error, bool chosen = false) {
     const QJsonObject before = readJsonFile(path);
-#endif
-    if (!saveFile(path, saved, password, error))
+    if (!saveFile(path, saved, password, chosen || before["chosen"].toBool(), error))
         return false;
 #ifdef Q_OS_MACOS
     if (before["version"].toInt() == systemFileVersion && before["localId"].toString() == saved.localId)
@@ -460,13 +485,13 @@ bool AccountStore::changePassword(const QString& before, const QString& after, Q
             *error = QStringLiteral("The saved sign-in could not be opened.");
         return false;
     }
-    if (!replaceFile(accountFilePath(), current, after, error))
+    if (!replaceFile(accountFilePath(), current, after, error, true))
         return false;
     // Others may have a password of their own; those stay as they are.
     for (const QString& id : QDir(othersPath()).entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
         SavedAccount other;
         if (loadFile(otherPath(id), other, before, nullptr) == LoadStatus::Ok)
-            replaceFile(otherPath(id), other, after, nullptr);
+            replaceFile(otherPath(id), other, after, nullptr, true);
     }
     return true;
 }
@@ -908,13 +933,17 @@ QByteArray AccountStore::unprotect(const QByteArray& encrypted, QString* error, 
         return {};
     CFDictionarySetValue(query, kSecReturnData, kCFBooleanTrue);
     CFTypeRef result = nullptr;
+    // An entry of another program, and that is the build before an update too: macOS would ask for the Mac's password in a window that looks like
+    // a master password of ours. Nobody chose one, so a new sign-in it is.
+    const Keyring::Quiet quiet;
     const OSStatus status = SecItemCopyMatching(query, &result);
     CFRelease(query);
     if (status != errSecSuccess || !result) {
+        const bool refused = (status == errSecAuthFailed || status == errSecInteractionNotAllowed) && Keyring::unlocked();
         if (unavailable)
-            *unavailable = status != errSecItemNotFound;
+            *unavailable = status != errSecItemNotFound && !refused;
         if (error)
-            *error = QStringLiteral("macOS Keychain could not read the saved sign-in (error %1). Unlock your login Keychain and try again.").arg(status);
+            *error = refused ? QStringLiteral("The saved sign-in belongs to another build of ATW (error %1).").arg(status) : QStringLiteral("macOS Keychain could not read the saved sign-in (error %1). Unlock your login Keychain and try again.").arg(status);
         return {};
     }
     const CFDataRef value = static_cast<CFDataRef>(result);

@@ -5,7 +5,6 @@ import java.awt.FileDialog;
 import java.awt.Frame;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 /** The system's own "open file" window, on a thread of its own so the game keeps running behind it. */
@@ -24,7 +23,7 @@ final class LookPicker {
         Thread thread = new Thread(() -> {
             try {
                 String os = System.getProperty("os.name", "");
-                Path file = os.startsWith("Mac") ? mac() : os.startsWith("Linux") ? desktop() : dialog();
+                Path file = os.startsWith("Mac") || os.startsWith("Linux") ? desktop() : dialog();
                 if (file != null) chosen.accept(file);
             } catch (Exception | LinkageError unavailable) {
                 ATWRebrand.log("The file window could not be opened: " + unavailable.getClass().getSimpleName());
@@ -50,18 +49,10 @@ final class LookPicker {
         } finally { owner.dispose(); }
     }
 
-    /** Java has only a plain window of its own on Linux; the launcher shows the desktop's. */
+    /** Java has only a plain window of its own on Linux, and on the Mac it needs the thread the game draws on; the launcher shows the system's. */
     private static Path desktop() throws java.io.IOException, InterruptedException {
         Process asked = new ProcessBuilder(LauncherLink.program().toString(), "--choose-skin").redirectError(ProcessBuilder.Redirect.DISCARD).start();
         String path = new String(asked.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
         return asked.waitFor() == 0 && !path.isEmpty() ? Path.of(path) : null;
-    }
-
-    /** Java's own window needs the thread the game draws on there, so macOS shows it instead. */
-    private static Path mac() throws java.io.IOException, InterruptedException {
-        Process asked = new ProcessBuilder("/usr/bin/osascript", "-e", "POSIX path of (choose file with prompt \"Choose a skin\" of type {\"public.png\"})")
-                .redirectError(ProcessBuilder.Redirect.DISCARD).start();
-        String path = new String(asked.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
-        return asked.waitFor(5, TimeUnit.SECONDS) && asked.exitValue() == 0 && !path.isEmpty() ? Path.of(path) : null;
     }
 }
