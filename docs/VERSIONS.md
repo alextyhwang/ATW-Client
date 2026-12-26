@@ -88,6 +88,8 @@ of the others. All jars, Mojang's files and our files are the same everywhere; `
   release and regularly afterwards; it takes ten seconds.
 - **1.21.6 and 1.21.7: Lunar's HUD caching hides the hotbar** with every HUD mod. The launcher turns it off for these two (`BROKEN_HUD_CACHING` in `package.py`).
   Check again when their pins change.
+- **1.21.5: the text of F3 is upside down and slanted** with HUD caching on, also without our map and in packages before December 26. It follows the turned view of the small cross in the middle. Not looked
+  into yet, last in line.
 - **OBS and Overwolf put Vulkan layers into every Vulkan game, even while they are closed.** OBS's hook from March 2024 crashed 26.4.1 (`graphics-hook64.dll`). From
   26.4 the launcher turns both layers off, so record these versions with a window or screen capture. `ATW_KEEP_CAPTURE_LAYERS=1` leaves them on.
 - **Zink is for 1.8.9 only.** From about 1.21.5 on Minecraft uses OpenGL's direct state access, and with it Zink 26.3.2 waits 126 ms at every second frame: 14 FPS.

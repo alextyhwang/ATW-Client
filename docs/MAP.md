@@ -69,6 +69,9 @@ picture, and everything else stays in.
 - Never hook the map to the end of the HUD's drawing. That is inside the picture on every newer version, however early or late our mixin is applied. `Atw.hud` is there, for what may be 50 ms old.
 - Up to 1.21.5 the interface is sorted by depth, and the map is moved far back (`Canvas.below`). Without it the picture of the HUD vanishes behind the map. What is still waiting to be drawn has
   to be sent before Lunar draws into its picture (`Canvas.flush`).
+- **Old versions send every draw at once**, and each one costs a weak computer time in every frame. So few draws matter more there than few corners. Up to 1.21.4 the faces lie in one texture with a white
+  place for plain colors (`game/Heads`), and all of the map over its ground is one draw. A skin's texture gets another picture while the player's own is loading, so each face is copied again now and then.
+  Words go through `Canvas.together`, lines through `Batch.line`.
 - The patched Lunar item (`Patch.drawn`) is not kept either. It only tells the place.
 
 Check it with the [test driver](../modern/README.md#test-it): `mapdraws 1000` has to say 1000 times for the map and for each mark, and in the pictures of `mapfilm NAME 24` the map has to differ from one to the next. Keep

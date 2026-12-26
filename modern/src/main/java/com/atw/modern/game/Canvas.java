@@ -148,8 +148,40 @@ public class Canvas {
         //#elif MC >= 12000
         g.drawString(font(), text, x, y, argb, shadow);
         //#else
+        if (letters != null) {
+            //#if MC >= 11904
+            font().drawInBatch(text, x, y, argb, shadow, g.last().pose(), letters, Font.DisplayMode.NORMAL, 0, 15728880);
+            //#else
+            font().drawInBatch(text, x, y, argb, shadow, g.last().pose(), letters, false, 0, 15728880);
+            //#endif
+            return;
+        }
         if (shadow) font().drawShadow(g, text, x, y, argb);
         else font().draw(g, text, x, y, argb);
+        //#endif
+    }
+
+    //#if MC < 12000
+    private static net.minecraft.client.renderer.MultiBufferSource.BufferSource letters;
+    //#endif
+
+    /** All words written meanwhile are sent in one go. Up to 1.21.1 each would be a draw of its own. Nothing but words may be drawn in there. */
+    public void together(Runnable words) {
+        //#if MC >= 12102
+        words.run();
+        //#elif MC >= 12000
+        g.drawManaged(words);
+        //#else
+        //#if MC < 11700
+        RenderSystem.enableAlphaTest();
+        //#endif
+        letters = net.minecraft.client.renderer.MultiBufferSource.immediate(Tesselator.getInstance().getBuilder());
+        try {
+            words.run();
+        } finally {
+            letters.endBatch();
+            letters = null;
+        }
         //#endif
     }
 
@@ -575,18 +607,6 @@ public class Canvas {
         //#else
         return false;
         //#endif
-    }
-
-    /** A straight line, as one turned rectangle. */
-    public void line(double x1, double y1, double x2, double y2, double thick, int argb) {
-        double dx = x2 - x1, dy = y2 - y1, length = Math.sqrt(dx * dx + dy * dy);
-        if (length < 0.01 || length > 20000) return;
-        push();
-        translate(x1, y1);
-        rotate(Math.atan2(dy, dx));
-        scale(length / 16, thick / 2);
-        fill(0, -1, 16, 1, argb);
-        pop();
     }
 
     public void centered(String text, int x, int y, int argb, boolean shadow) {

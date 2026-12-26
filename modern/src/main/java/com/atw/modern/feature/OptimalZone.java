@@ -1,6 +1,7 @@
 package com.atw.modern.feature;
 
 import com.atw.modern.Config;
+import com.atw.modern.game.Batch;
 import com.atw.modern.game.Canvas;
 import com.atw.modern.game.Mc;
 import com.atw.modern.game.View;
@@ -12,6 +13,9 @@ public final class OptimalZone {
     private static final double RANGE = 8, VIEW = 45, SMOOTH = 0.35, INSET = 0.05;
     private static int targetId = -1;
     private static Vec3 smooth;
+
+    /** All lines of a frame, so that they are one draw. */
+    private static final Batch LINES = new Batch();
 
     private OptimalZone() {}
 
@@ -48,15 +52,17 @@ public final class OptimalZone {
         Vec3 want = closest(p, view.eye(), partial);
         smooth = targetId == p.getId() && smooth != null ? smooth.add(want.subtract(smooth).scale(SMOOTH)) : want;
         targetId = p.getId();
+        LINES.clear();
         double[] at = view.at(smooth);
         if (at == null) return;
         double r = clamp(view.size(at[2]) * 0.09, 2, 14);
         boolean inside = Math.hypot(at[0] - Canvas.width() / 2.0, at[1] - Canvas.height() / 2.0) < r;
         int fill = inside ? 0xA050FF70 : 0x5050FF70, edge = 0xFF1FE04A;
-        canvas.line(at[0] - r, at[1], at[0] + r, at[1], r * 2, fill);
+        LINES.line(at[0] - r, at[1], at[0] + r, at[1], r * 2, fill);
         for (int s = -1; s <= 1; s += 2) {
-            canvas.line(at[0] - r, at[1] + s * r, at[0] + r, at[1] + s * r, 1, edge);
-            canvas.line(at[0] + s * r, at[1] - r, at[0] + s * r, at[1] + r, 1, edge);
+            LINES.line(at[0] - r, at[1] + s * r, at[0] + r, at[1] + s * r, 1, edge);
+            LINES.line(at[0] + s * r, at[1] - r, at[0] + s * r, at[1] + r, 1, edge);
         }
+        canvas.draw(LINES, null);
     }
 }

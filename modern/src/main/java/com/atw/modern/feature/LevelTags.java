@@ -117,6 +117,10 @@ public final class LevelTags {
             if (on != null) seen.add(new Object[] {on, tag, clear.computeIfAbsent(p, one -> Mc.sees(view.eye(), at))});
         }
         seen.sort((a, b) -> Double.compare(((double[]) b[0])[2], ((double[]) a[0])[2]));
+        canvas.together(() -> words(canvas, view, seen));
+    }
+
+    private void words(Canvas canvas, View view, List<Object[]> seen) {
         for (Object[] each : seen) {
             double[] on = (double[]) each[0];
             double scale = view.size(on[2]) * 0.0266667;
