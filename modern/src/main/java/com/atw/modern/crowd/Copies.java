@@ -69,8 +69,12 @@ public final class Copies {
     /** The same for bodies alone. */
     public static boolean bodies = "1".equals(System.getenv("ATW_COPIES_BODIES"));
 
-    /** Whether player and armor-stand outlines use the per-part body copy path while bodies stay with the game. */
+    /** The outlines of bodies as copies, while the bodies stay with the game. By itself only where it was measured; ATW_COPIES_BODY_OUTLINES=1 or 0 says otherwise. */
+    //#if MC >= 260400
+    public static boolean bodyOutlines = com.atw.modern.Atw.MAC ? "1".equals(System.getenv("ATW_COPIES_BODY_OUTLINES")) : !"0".equals(System.getenv("ATW_COPIES_BODY_OUTLINES"));
+    //#else
     public static boolean bodyOutlines = "1".equals(System.getenv("ATW_COPIES_BODY_OUTLINES"));
+    //#endif
 
     /** What rides along with one of the game's draws. */
     public static final class Ride {

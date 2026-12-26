@@ -287,8 +287,9 @@ def calm(data):
     middle = statistics.median(speeds); slow_ones = [{second for second, fps in one.items() if fps < middle / 2} for one in each]; left = sum(map(len, slow_ones))
     said = f'{left} of {len(speeds)} seconds ran under half the speed of the middle one ({middle:.0f} FPS) and are left out' if left else None
     if left * 3 > len(speeds): said += '. That is more than a third: THIS RUN DOES NOT COUNT'
-    # The middle second can be a slow one itself. The scene alone makes the fastest tenth a quarter faster.
-    elif speeds[int(.9 * len(speeds))] > 1.6 * middle: said = (said + '. ' if said else '') + 'The fastest tenth is far above the middle, so the computer was slow for about half of the time: THIS RUN DOES NOT COUNT'
+    # The middle second can be a slow one itself. Some seconds of the scene show little and are always fast, so each is held against the same second of the best round.
+    elif sum(fps < max(other.get(second, 0) for other in each) / 2 for one in each for second, fps in one.items()) * 3 > len(speeds):
+        said = (said + '. ' if said else '') + 'More than a third of the seconds took twice as long as in the best round: THIS RUN DOES NOT COUNT'
     return [[frame for frame in some if int(frame[0]) not in gone] for some, gone in zip(data, slow_ones)], said
 
 

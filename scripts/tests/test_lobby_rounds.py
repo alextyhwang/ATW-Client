@@ -27,7 +27,10 @@ class Calm(unittest.TestCase):
         self.assertIn("DOES NOT COUNT", lobby_rounds.calm([round_of([250] * 6 + [48] * 4)])[1])
 
     def test_a_middle_that_is_slow_itself_does_not_count(self):
-        self.assertIn("DOES NOT COUNT", lobby_rounds.calm([round_of([250] * 4 + [48] * 6)])[1])
+        self.assertIn("DOES NOT COUNT", lobby_rounds.calm([round_of([250] * 10), round_of([48] * 10), round_of([48] * 10)])[1])
+
+    def test_seconds_that_show_little_are_no_alarm(self):
+        self.assertEqual(lobby_rounds.calm([round_of([200] * 8 + [480] * 2), round_of([180] * 8 + [420] * 2)])[1], None)
 
 
 if __name__ == "__main__":
