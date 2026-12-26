@@ -12,7 +12,7 @@ A version's file (deep.py and so on) has a Film with its Takes and a function th
     check                       speed, turns, and how near the way comes to a block
 
 Places are those of a take: its first passage begins at (0, 0, 0) and leads toward +x (yaw -90), y up, z to the right."""
-import math, os, sys
+import math, os, re, sys
 from pathlib import Path
 import numpy as np
 from scipy.interpolate import make_interp_spline
@@ -179,8 +179,11 @@ class Room(Scene):
 
 
 class Film:
-    def __init__(s, version, tilt, lens, takes, build):
-        s.version, s.tilt, s.lens, s.build = version, tilt, lens, build
+    def __init__(s, version, tilt, lens, takes, build, turned=False):
+        """turned: the whole film flies toward -x. Everything is planned toward +x all the same, and turned round when it is written."""
+        s.version, s.tilt, s.lens, s.build, s.turned = version, tilt, lens, build, turned
+        for t in takes:
+            t.home = np.array(t.at) * (-1, 1, -1) if turned else np.array(t.at)
         s.takes = {t.name: t.ready(s) for t in takes}
 
     def write(s, out, rate, sub):
@@ -188,14 +191,14 @@ class Film:
         out.mkdir(parents=True, exist_ok=True)
         for t in s.takes.values():
             f = t.lead(2, rate, sub) + t.way(rate, sub)
-            save(out / f'{t.name}.txt', f, t.at)
+            save(out / f'{t.name}.txt', f, t.at, s.turned)
             print(t.name, len(f), 'places')
 
     def look(s, out, every, names):
         for name in names or s.takes:
             t = s.takes[name]
             f = t.way(60, 1)
-            save(Path(out) / f'{name}-look.txt', f[::round(every * 60)] + ([] if t.last else [f[-1]]), t.at)
+            save(Path(out) / f'{name}-look.txt', f[::round(every * 60)] + ([] if t.last else [f[-1]]), t.at, s.turned)
 
     def check(s):
         from scipy.ndimage import distance_transform_edt
@@ -216,11 +219,14 @@ class Film:
         if what == 'blocks':
             for name in more or s.takes:
                 r = s.build(name, s.takes[name])
-                r.save(f'{s.version}-{name}')
-                if hasattr(r, 'back'):
-                    r.back.save(f'{s.version}-{name}-back')
+                for q, end in ((r, ''), *([(r.back, '-back')] if hasattr(r, 'back') else [])):
+                    if s.turned:
+                        q.a, q.names = q.a[:, ::-1, ::-1].copy(), [turn(n) for n in q.names]
+                    q.save(f'{s.version}-{name}{end}')
+                if s.turned:
+                    r.a = r.a[:, ::-1, ::-1]
                 np.savez_compressed(Path(os.environ['SCENES_LAB']) / f'built/{s.version}-{name}.npz', solid=(r.a > 0) & ~r.is_('air', 'water', 'light[', 'bubble_column'), corner=r.corner)
-                print('   stamp', f'LAB/built/{s.version}-{name}.vox', *(np.array(s.takes[name].at) + r.corner))
+                print('   stamp', f'LAB/built/{s.version}-{name}.vox', *(np.array(s.takes[name].at) + (r.corner if not s.turned else np.array([-r.corner[0] - r.n[2], r.corner[1], -r.corner[2] - r.n[1]]))))
         elif what == 'way':
             s.write(more[0], int(more[1]), int(more[2]))
         elif what == 'look':
@@ -234,6 +240,14 @@ def load(name):
     return d['solid'], d['corner']
 
 
-def save(path, poses, at):
+def turn(name):
+    """A block's name when what it stands in is turned round."""
+    other = {'north': 'south', 'south': 'north', 'east': 'west', 'west': 'east'}
+    return re.sub(r'\b(north|south|east|west)\b', lambda m: other[m[0]], name) if '[' in name else name
+
+
+def save(path, poses, at, turned=False):
+    if turned:
+        poses = [np.array([-p[0], p[1], -p[2], p[3] + 180, *p[4:]]) for p in poses]
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     Path(path).write_text('\n'.join('%.4f %.4f %.4f %.4f %.4f %.4f %.3f' % (p[0] + at[0], p[1] + at[1], p[2] + at[2], *p[3:]) for p in poses) + '\n')

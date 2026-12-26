@@ -20,6 +20,7 @@ p.add_argument('--starts', required=True)
 p.add_argument('--lut')
 p.add_argument('--night', action='store_true', help="the menu's picture gets darker in the middle, as night.py makes it")
 p.add_argument('--quality', type=int, default=28)
+p.add_argument('--jobs', type=int, default=3, help='parts at the same time; 1 keeps to about four threads, for a computer somebody else needs too')
 p.add_argument('--only', help='make only the parts with these numbers (0,1,2) and stop: also on another computer, which needs nothing but ffmpeg')
 p.add_argument('--join', action='store_true', help='the parts are there already: make the film of them')
 o = p.parse_args()
@@ -33,7 +34,7 @@ for _, _, count in parts:
 END = at / RATE
 starts = sorted({round(float(x), 4) for x in o.starts.split(',')})
 print('rooms at', [round(x, 3) for x in begin[:-1]], 'ending at', round(begin[-1], 3), 'end', round(END, 3))
-X265 = 'log-level=error:info=0:open-gop=0:ref=4:aq-mode=3:aq-strength=0.8:pools=4'
+X265 = 'log-level=error:info=0:open-gop=0:ref=4:aq-mode=3:aq-strength=0.8:pools=4:frame-threads=2'
 COLOR = '-pix_fmt yuv420p -color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv'.split()
 
 
@@ -90,7 +91,9 @@ def one(i):
         see = '[x]'
     graph.append(see + ('' if last else f"select='eq(mod(n\\,4)\\,2)',setpts=N/60/TB,") + f"split=2[y][z];[y]scale=in_color_matrix=bt601:out_color_matrix=bt709[out];[z]select='{'+'.join(f'eq(n,{n})' for n in stills(i))}',format=rgb24[pics]")
     shape = 'temporal-layers=3:bframes=3:b-adapt=0:keyint=9000:min-keyint=1:scenecut=0' if last else 'keyint=900:bframes=6'
-    run(['ffmpeg', '-v', 'error', '-y', *inputs, '-filter_complex_threads', '4', '-filter_complex', ';'.join(graph),
+    few = ['-threads', '2'] if o.jobs == 1 else []
+    inputs = [q for part in ([*few, i] if i == '-ss' else [i] for i in inputs) for q in part]
+    run(['ffmpeg', '-v', 'error', '-y', *(['-filter_threads', '1'] if few else []), *inputs, '-filter_complex_threads', '2' if few else '4', '-filter_complex', ';'.join(graph),
          '-map', '[out]', '-an', '-r', str(rate), '-c:v', 'libx265', '-preset', 'slow', '-crf', str(o.quality), '-x265-params', f'{X265}:{shape}', '-forced-idr', '1',
          '-force_key_frames', ','.join(f'{k:.6f}' for k in keys), *COLOR, '-f', 'hevc', str(F / f'part{i}.hevc'),
          # Single pictures, for the launcher and the menu.
@@ -103,7 +106,7 @@ def picture(png, to, quality, sampling):
 
 
 t0 = time.time()
-with ThreadPoolExecutor(3) as pool:
+with ThreadPoolExecutor(o.jobs) as pool:
     for i in pool.map(one, [] if o.join else [i for i in range(len(parts)) if not o.only or str(i) in o.only.split(',')]):
         print(f'part {i}: {(F / f"part{i}.hevc").stat().st_size / 1e6:.1f} MB after {time.time() - t0:.0f} s', flush=True)
 if o.only:

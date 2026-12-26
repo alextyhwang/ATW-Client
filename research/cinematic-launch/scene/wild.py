@@ -3,16 +3,19 @@ planned through it, and what is added is only the hills with the passages in the
 import gzip, os, struct
 from pathlib import Path
 import numpy as np
-from takes import BACK, LONG, Room, bent, ease
+from takes import BACK, LONG, Room, bent, turn, ease
 
 
 class Land:
-    def __init__(s, name):
+    def __init__(s, name, turned=False):
+        """turned: as a turned film sees it (takes.Film)."""
         f = gzip.open(Path(os.environ['SCENES_LAB']) / f'land/{name}.land')
         s.names = [f.read(struct.unpack('>H', f.read(2))[0]).decode().removeprefix('minecraft:') for _ in range(struct.unpack('>i', f.read(4))[0])]
         *corner, x, y, z = struct.unpack('>6i', f.read(24))
         s.corner = np.array(corner)
         s.a = np.frombuffer(f.read(), '>u2').reshape(y, z, x)
+        if turned:
+            s.a, s.names, s.corner = s.a[:, ::-1, ::-1], [turn(n) for n in s.names], np.array([-corner[0] - x, corner[1], -corner[2] - z])
         s.solid = ~s.are('air', 'cave_air', 'void_air', 'water', 'short_grass', 'tall_grass', 'fern', 'large_fern', 'leaf_litter', 'red_shrub', 'snow[', 'light', 'vine', 'pink_petals',
                          'wildflowers', 'dandelion', 'poppy', 'azure_bluet', 'oxeye', 'cornflower', 'lily', 'allium', 'bush', 'dead_bush', 'firefly', 'sweet_berry', 'seagrass', 'kelp', 'tall_seagrass')
         s.ground = s.solid & ~s.are('leaves', 'log', 'wood', 'bee', 'cactus', 'bamboo', 'mushroom')
@@ -52,7 +55,7 @@ class Land:
             d.text((0, (z - s.corner[2]) * scale), str(z), fill=(255, 255, 255))
         for t in ways:
             f = np.array(t.way(4, 1))
-            xy = [((p[0] + t.at[0] - s.corner[0]) * scale, (p[2] + t.at[2] - s.corner[2]) * scale) for p in f]
+            xy = [((p[0] + t.home[0] - s.corner[0]) * scale, (p[2] + t.home[2] - s.corner[2]) * scale) for p in f]
             d.line(xy, fill=(255, 255, 255), width=3)
             for p, q in list(zip(f, xy))[::4]:
                 y = np.radians(p[3])
@@ -114,10 +117,10 @@ def glade(s, t, land, x, z, wide, long=None):
     """No trees in an oval of the land (its own x and z): room for what stands there."""
     h = land.height()
     long = long or wide
-    gx, gz = s.X + t.at[0], s.Z + t.at[2]
+    gx, gz = s.X + t.home[0], s.Z + t.home[2]
     i, k = np.clip((gx - land.corner[0]).astype(int), 0, h.shape[1] - 1), np.clip((gz - land.corner[2]).astype(int), 0, h.shape[0] - 1)
     inside = ((gx - x) / wide) ** 2 + ((gz - z) / long) ** 2 < 1
-    s.put(inside & (s.Y + t.at[1] > h[k, i]) & (s.a == 0), 'air')
+    s.put(inside & (s.Y + t.home[1] > h[k, i]) & (s.a == 0), 'air')
 
 
 def around(t, high=46, low=30, wide=40, seed=3):
@@ -138,7 +141,7 @@ def finish(s, t, gate, land, radius=2.6):
     if t.last:
         s.paste(gate, t.last)
     far, how = s.away(t)
-    i, j, k = s.corner + t.at - land.corner
+    i, j, k = s.corner + t.home - land.corner
     y, z, x = s.n
     a, b = [max(0, -v) for v in (j, k, i)], [min(m, n - v) for m, n, v in zip(s.n, land.a.shape, (j, k, i))]
     solid = np.zeros(s.n, bool)
