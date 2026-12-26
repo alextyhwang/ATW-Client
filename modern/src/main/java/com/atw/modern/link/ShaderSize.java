@@ -32,7 +32,7 @@ public final class ShaderSize {
 
             @Override public boolean plain() { return automatic(); }
 
-            @Override public void reset() { automatic(true); }
+            @Override public void reset() { automatic(false); }
         });
     }
 

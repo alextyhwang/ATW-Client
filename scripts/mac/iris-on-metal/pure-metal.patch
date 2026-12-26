@@ -1016,7 +1016,7 @@ index fec9736f282fb30a1841edb43e829260321f1ef1..1f7f5c01a35142921b9260c1a7d931c4
      /** The step Auto Render Scale picked; session-only. */
      private static int autoStep = MAX_SCALE;
 +    /** ATW: with a shader pack the size follows the screen's rate by itself, unless the player wants it full (packScale=full). */
-+    private static boolean packScale = true;
++    private static boolean packScale = false;
 +    /** ATW: the step packs ended at the last time, so that the next start begins there. */
 +    static int packStep;
      private static Upscaler upscaler = Upscaler.BILINEAR;
@@ -1069,9 +1069,9 @@ index fec9736f282fb30a1841edb43e829260321f1ef1..1f7f5c01a35142921b9260c1a7d931c4
          }
          scale = newScale;
          autoScale = Boolean.parseBoolean(p.getProperty("renderScaleAuto", "false").trim());
-+        packScale = !"full".equals(p.getProperty("packScale", "auto").trim());
++        packScale = !"full".equals(p.getProperty("packScale", "full").trim());
 +        try {
-+            packStep = Math.clamp(Integer.parseInt(p.getProperty("packStep", "0").trim()), 0, AutoScale.PACK_STEPS.length - 1);
++            packStep = 0;
 +        } catch (NumberFormatException e) {
 +            packStep = 0;
 +        }

@@ -219,6 +219,9 @@ public final class Bodies {
     static void clear() {
         for (Rig rig : ALL) RIGS.removeObject(rig.id);
         ALL.clear();
+        HELD.clear();
+        LATER.clear();
+        helds = laters = 0;
         people.clear();
         GlThings.things.clear();
     }

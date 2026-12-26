@@ -29,9 +29,9 @@ it with the Iris part, both at fixed commits and under the Apache License 2.0, a
 - The build says about itself that it runs beside Iris: `"atw:beside": ["iris"]` under `custom` in its `fabric.mod.json`. The launcher then lets both in (`GameMods::besideInstead`, `ShaderFiles::metalRunsPacks`). The file from
   Pure Metal's makers does not say it, so nothing changes with that one.
 - While a pack is on, Pure Metal's own looks and the simpler far ground rest. Its "Metal 4" is off as soon as Iris is there.
-- **With a pack the world's size follows the screen's rate by itself** (`AutoScale`, changed by our patch): 100, 85 or 67 % of each side, no smaller, because leaves run together below that. It goes down when the chip needs more than 87 % of
-  the time a frame has, and up again after 30 seconds at the earliest, because each step builds the pack's pictures anew. The last step is remembered (`packStep` in `config/puremetal.properties`). HUD, words and outlines keep the screen's
-  size ([Shaders](SHADERS.md#below-a-pack)). "Shaders at full size" in the Settings under Performance keeps it at 100 % (`packScale=full`).
+- **Packs draw at full size by default.** The Performance setting can opt into the world's size following the screen's rate (`AutoScale`, changed by our patch): 100, 85 or 67 % of each side, no smaller, because leaves run together below that. It goes down when the chip needs more than 87 % of
+  the time a frame has, and up again after 30 seconds at the earliest, because each step builds the pack's pictures anew. HUD, words and outlines keep the screen's
+  size ([Shaders](SHADERS.md#below-a-pack)). The full-size choice is `packScale=full`.
 - It uses Pure Metal's own smooth scaler with light sharpening. MetalFX makes leaves harsh and gives letters halos, and its temporal one needs jitter and motion vectors, which packs do not give.
 - A new Iris can move the seven places the build hooks into (`mixin/iris`). A hook that finds nothing says so only in the log.
 - **Metal has no triangle fans.** The sky's dome is one, and drawn as triangles it leaves a flat grey sky and a dark hole at night (`MetalBackendBridge.drawFan`).

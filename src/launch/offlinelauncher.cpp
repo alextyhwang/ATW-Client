@@ -969,7 +969,7 @@ bool OfflineLauncher::launch() {
         const QString stopped = ShaderFiles(config.gameVersion, gameDir).beforeStart();
         if (!stopped.isEmpty())
             appendLauncherLog(stopped);
-        sanitizeMinecraftOptions(gameDir, config.maxFps);
+        sanitizeMinecraftOptions(gameDir);
     }
 
     const QSize gameWindow = preparing.isEmpty() ? gameWindowSize(config) : QSize(854, 480);
@@ -1250,7 +1250,7 @@ static bool isPackList(const QByteArray& text) {
     return list.isArray() && std::all_of(all.begin(), all.end(), [](const QJsonValue& each) { return each.isString(); });
 }
 
-void OfflineLauncher::sanitizeMinecraftOptions(const QString& gameDir, int maxFps) {
+void OfflineLauncher::sanitizeMinecraftOptions(const QString& gameDir) {
     QString optionsPath = FS::combinePaths(gameDir, QStringLiteral("options.txt"));
     QFile optionsFile(optionsPath);
     if (optionsFile.exists() && optionsFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
@@ -1258,7 +1258,6 @@ void OfflineLauncher::sanitizeMinecraftOptions(const QString& gameDir, int maxFp
         optionsFile.close();
 
         bool changed = false;
-        bool foundMaxFps = false;
         for (QByteArray& line : lines) {
             QByteArray trimmed = line.trimmed();
             if (trimmed == "streamPreferredServer:") {
@@ -1267,19 +1266,7 @@ void OfflineLauncher::sanitizeMinecraftOptions(const QString& gameDir, int maxFp
             } else if (const qsizetype at = trimmed.indexOf(':'); (trimmed.startsWith("resourcePacks:") || trimmed.startsWith("incompatibleResourcePacks:")) && !isPackList(trimmed.mid(at + 1))) {
                 line = trimmed.left(at + 1) + "[]";
                 changed = true;
-            } else if (trimmed.startsWith("maxFps:")) {
-                foundMaxFps = true;
-                const QByteArray updated = "maxFps:" + QByteArray::number(maxFps);
-                if (trimmed != updated) {
-                    line = updated;
-                    changed = true;
-                }
             }
-        }
-
-        if (!foundMaxFps) {
-            lines.append("maxFps:" + QByteArray::number(maxFps));
-            changed = true;
         }
 
         if (changed && optionsFile.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate)) {
@@ -1288,31 +1275,6 @@ void OfflineLauncher::sanitizeMinecraftOptions(const QString& gameDir, int maxFp
         }
     }
 
-    QString lunarOptionsPath = FS::combinePaths(gameDir, QStringLiteral("optionsLC.txt"));
-    QFile lunarOptionsFile(lunarOptionsPath);
-    if (!lunarOptionsFile.exists() || !lunarOptionsFile.open(QIODevice::ReadOnly | QIODevice::Text))
-        return;
-
-    QJsonParseError parseError;
-    QJsonDocument lunarOptionsDocument = QJsonDocument::fromJson(lunarOptionsFile.readAll(), &parseError);
-    lunarOptionsFile.close();
-    if (parseError.error != QJsonParseError::NoError || !lunarOptionsDocument.isObject())
-        return;
-
-    QJsonObject lunarOptions = lunarOptionsDocument.object();
-    const QString maxFpsText = QString::number(maxFps);
-    if (lunarOptions.value(QStringLiteral("maxFps")).toString() == maxFpsText
-            && lunarOptions.value(QStringLiteral("maxFPS")).toInt() == maxFps) {
-        return;
-    }
-
-    lunarOptions[QStringLiteral("maxFps")] = maxFpsText;
-    lunarOptions[QStringLiteral("maxFPS")] = maxFps;
-    if (!lunarOptionsFile.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate))
-        return;
-
-    lunarOptionsFile.write(QJsonDocument(lunarOptions).toJson(QJsonDocument::Compact));
-    lunarOptionsFile.close();
 }
 
 void OfflineLauncher::scheduleMinecraftWindowIcon(qint64 pid) {

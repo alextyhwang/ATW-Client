@@ -90,6 +90,7 @@ Profiles that come with the package (`branding/profiles`, `sharedprofiles.*`) ar
 - To a newer version the lines go over with the `version:` they had. Minecraft brings them up to date itself, from key numbers to key names as well.
 - To an older one nobody converts: key names become numbers for 1.8.9, and `ao`, `graphicsPreset`, quotes and languages what the older game reads.
 - Lunar's `optionsLC.txt` wins while it is not older than `options.txt`. It has some values in words of its own (`"fov":"70"`).
+- Starting 1.8.9 keeps the player's existing frame limit in both files. The launcher only repairs malformed pack lists and the old stream-server line.
 - **A new Minecraft version needs its number** in `kVersions` (`foundgames.cpp`): the `version:` line of an `options.txt` it wrote.
 
 ### Lunar's two formats

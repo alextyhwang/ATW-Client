@@ -99,6 +99,9 @@ public final class SpareTime {
         if (waiting) return until;
         long period = period();
         until = period == 0 ? 0 : began + period - needs() - margin(period);
+        // If the frame already used the whole budget, let the normal dispatcher
+        // catch up instead of throttling ground to one piece.
+        if (until != 0 && until <= System.nanoTime()) until = 0;
         if (period != 0) room = room(period);
         return until == 0 ? theirs : Math.min(theirs, until);
     }

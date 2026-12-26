@@ -57,7 +57,7 @@ private:
     static QString resolveJavaExecutable(const QString& path);
     static QString findJavaExecutable(const QString& gameVersion);
     static QStringList sanitizeJvmArgs(const QStringList& args, QStringList* removedArgs = nullptr);
-    static void sanitizeMinecraftOptions(const QString& gameDir, int maxFps);
+    static void sanitizeMinecraftOptions(const QString& gameDir);
     static bool isPidRunning(qint64 pid);
     void scheduleMinecraftWindowIcon(qint64 pid);
     struct Account { QString accessToken, username, uuid, userProperties; };
