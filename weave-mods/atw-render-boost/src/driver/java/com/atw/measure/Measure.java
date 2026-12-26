@@ -153,6 +153,8 @@ public final class Measure implements Runnable {
             case "events": Events.begin(w[1], Double.parseDouble(w[2])); break;
             // factors NAME SECONDS CLASS.FIELD ...: many switches at random at once, see Factors.
             case "factors": Factors.begin(w[1], Double.parseDouble(w[2]), w, 3); break;
+            // samelist NAME: the player list with ListIcons off and on, pixel by pixel and in time, after the next frame.
+            case "samelist": Frames.window = () -> { try { Same.list(w[1]); } catch (Exception | LinkageError failed) { failed.printStackTrace(); say("ERROR samelist " + failed); } }; break;
             // samechat NAME: the chat both ways, after the next frame.
             case "samechat": Frames.window = () -> { try { Same.chat(w[1]); } catch (Exception | LinkageError failed) { say("ERROR samechat " + failed); } }; break;
             // same NAME FRAMES CLASS FIELD: our map painted with that switch off and on in the same frame.
