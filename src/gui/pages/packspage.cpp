@@ -313,14 +313,17 @@ void PacksPage::addFiles(const QStringList& paths) {
     QPointer<PacksPage> page(this);
     QThreadPool::globalInstance()->start([page, paths, dir = book.gameDir]() {
         QVector<QPair<PackInfo, QString>> added;
-        QString error;
+        QStringList errors;
         for (const QString& path : paths) {
             PackInfo pack;
+            QString error;
             const QString name = PackSelection::installFile(path, dir, PackBook::kIconPixels, pack, &error);
             if (!name.isEmpty())
                 added.append({pack, name});
+            else if (!error.isEmpty())
+                errors << error;
         }
-        QMetaObject::invokeMethod(QCoreApplication::instance(), [page, dir, added, error]() {
+        QMetaObject::invokeMethod(QCoreApplication::instance(), [page, dir, added, errors]() {
             if (!page)
                 return;
             page->adding = false;
@@ -334,19 +337,27 @@ void PacksPage::addFiles(const QStringList& paths) {
                                 page->book.use(pack, name, edited);
                     });
             }
-            if (!error.isEmpty())
-                page->setProblem(error);
+            if (!errors.isEmpty())
+                page->setProblem(errors.join(QStringLiteral(" ")));
             page->updateStatus();
         }, Qt::QueuedConnection);
     });
 }
 
 void PacksPage::dragEnterEvent(QDragEnterEvent* event) {
-    if (!shaders() && !running && !adding && !packsIn(event->mimeData()).isEmpty())
+    if (!shaders() && !running && !adding && !packsIn(event->mimeData()).isEmpty()) {
+        list->setDropTarget(true);
         event->acceptProposedAction();
+    }
+}
+
+void PacksPage::dragLeaveEvent(QDragLeaveEvent* event) {
+    list->setDropTarget(false);
+    event->accept();
 }
 
 void PacksPage::dropEvent(QDropEvent* event) {
+    list->setDropTarget(false);
     event->acceptProposedAction();
     addFiles(packsIn(event->mimeData()));
 }

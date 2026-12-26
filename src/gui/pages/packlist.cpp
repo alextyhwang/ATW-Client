@@ -378,6 +378,12 @@ void PackList::measureShapes() {
 
 void PackList::paintEvent(QPaintEvent* event) {
     QListView::paintEvent(event);
+    if (dropTarget) {
+        QPainter painter(viewport());
+        painter.setPen(QPen(tint(Color::Accent), 2, Qt::DashLine));
+        painter.setBrush(Qt::NoBrush);
+        painter.drawRoundedRect(viewport()->rect().adjusted(3, 3, -4, -4), 4, 4);
+    }
     if (!shaped && there.now() >= 1)
         return;
     QPainter painter(viewport());
@@ -392,6 +398,13 @@ void PackList::setLocked(bool value) {
     if (locked == value)
         return;
     locked = value;
+    viewport()->update();
+}
+
+void PackList::setDropTarget(bool value) {
+    if (dropTarget == value)
+        return;
+    dropTarget = value;
     viewport()->update();
 }
 
