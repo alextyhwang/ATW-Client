@@ -68,6 +68,8 @@ public final class Bench {
 
     /** For NoThingsMixin. */
     public static boolean noThings;
+    /** For NoNamesMixin. */
+    public static boolean noNames;
 
     public static boolean listing() { return Driver.listing; }
 
