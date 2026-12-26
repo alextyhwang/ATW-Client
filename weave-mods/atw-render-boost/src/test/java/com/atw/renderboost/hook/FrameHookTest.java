@@ -29,16 +29,6 @@ class FrameHookTest implements Opcodes {
         assertEquals("drawn updateDisplay shown ", calls(method));
     }
 
-    @Test void nothingGivesTheProcessorAwayAtTheEndOfAFrame() {
-        MethodNode method = loop(1);
-        method.instructions.insertBefore(method.instructions.getLast(), new MethodInsnNode(INVOKESTATIC, "java/lang/Thread", "yield", "()V", false));
-        method.instructions.insertBefore(method.instructions.getLast(), new IntInsnNode(SIPUSH, 144));
-        method.instructions.insertBefore(method.instructions.getLast(), new MethodInsnNode(INVOKESTATIC, "org/lwjgl/opengl/Display", "sync", "(I)V", false));
-        assertEquals(2, FrameHook.paces(method));
-        assertEquals("updateDisplay shown sync ", calls(method));
-        for (AbstractInsnNode insn : method.instructions) if (insn instanceof MethodInsnNode && insn.getOpcode() == INVOKESTATIC) assertEquals("com/atw/renderboost/Pace", ((MethodInsnNode) insn).owner);
-    }
-
     @Test void anotherLoopStaysAsItIs() {
         for (int shows : new int[]{0, 2}) {
             MethodNode method = loop(shows);

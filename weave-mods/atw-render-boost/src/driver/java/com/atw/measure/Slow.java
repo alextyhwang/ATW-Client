@@ -55,8 +55,6 @@ public final class Slow {
 
     static void section(String what) {
         if (!running || Thread.currentThread() != game) return;
-        if (what.equals("mouse")) Latency.turns();
-        if (what.equals("scheduledExecutables")) Latency.opens();
         long now = System.nanoTime();
         note(now);
         section = name(what);

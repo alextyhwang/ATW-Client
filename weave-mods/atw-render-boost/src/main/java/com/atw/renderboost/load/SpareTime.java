@@ -56,15 +56,11 @@ public final class SpareTime {
         long now = System.nanoTime();
         if (after != 0) rest[frame % SEEN] = now - after;
         work[frame % SEEN] = now - began;
-        com.atw.renderboost.LateStart.drawn();
         if (Minecraft.getMinecraft().gameSettings.enableVsync) use();
     }
 
     /** The window is shown. With a limit the game would now sleep until the next frame. */
-    public static void shown() {
-        com.atw.renderboost.LateStart.shown();
-        if (!Minecraft.getMinecraft().gameSettings.enableVsync) use();
-    }
+    public static void shown() { if (!Minecraft.getMinecraft().gameSettings.enableVsync) use(); }
 
     /** How long a frame may take, or 0 when nothing limits it. */
     static long period() {

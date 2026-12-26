@@ -58,7 +58,6 @@ public final class Frames {
         paused = gc[1];
         end = System.nanoTime() + (long) (seconds * 1e9);
         Slow.begin();
-        Latency.begin();
     }
 
     static void tick() { ticked = true; }
@@ -156,7 +155,6 @@ public final class Frames {
         long[] gc = collector();
         double seconds = (AT[frames] - AT[0]) / 1e9;
         Slow.end(name);
-        Latency.end(name);
         if (profile != null) { Sampler.stop(profile, frames, seconds); profile = null; }
         long compiler = compiled() - compiling;
         if (Lobby.round()) { parts(took, frames); write(took); Sampler.late(); Sampler.stopTicks(java.nio.file.Paths.get(Measure.plan() + "." + name + ".ticks")); Chip.stop(java.nio.file.Paths.get(Measure.plan() + "." + name + ".chip")); }
@@ -182,7 +180,7 @@ public final class Frames {
         Flip.swap();
         Factors.swap();
         Events.swap();
-        Latency.drawn();
+        ListClock.swap();
         Slow.wait(true);
         GroundBytes.swap(net.minecraft.client.Minecraft.getMinecraft());
         Sampler.swap();
