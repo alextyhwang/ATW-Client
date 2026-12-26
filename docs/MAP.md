@@ -93,9 +93,7 @@ dark. Walls have the color of the block one sees from the inside, and ores have 
   `mapcost` for the time of a tick. On 1.8.9 `/atwoverlay perf`.
 - **When it looks at the ground** (`AfterTick`, 1.8.9): not in the frame of the tick, which has the most to do, but in the two after it, right before the map is drawn. First all that is in view, the room, the map
   and the change between them, because they belong together; then the big map, while it is only prepared. Never split one of them: between its parts the map would be drawn with places that are not there
-  yet. Where the next tick comes first, it does what is left. Making a look cheaper does not shorten it: it stops at half a millisecond and looks at more places.
-  Where everything in view is known and stands still, a look only checks places again. Then it comes in up to eight parts, one a frame, and what changed is sent with the last one
-  (`TerrainCache.more`). How many parts there are depends on the frames between two ticks, so that none is left for the next tick. `-Datwoverlay.groundInParts=false` keeps it whole.
+  yet. Where the next tick comes first, it does what is left. Making a look cheaper does not shorten a tick: it stops at half a millisecond and looks at more places.
   `-Datwoverlay.groundLater=false` puts it back into the tick, as the newer versions do it.
 - A tick takes about 0.6 ms on the surface on a weak laptop, and 0.25 ms in a cave on a fast PC. In the first second of a new place it can take 2 ms. Frame
   differences below 0.05 ms are noise. [Measurements](archive/VERSIONS_MEASUREMENTS_2026-12.md#the-minimap).

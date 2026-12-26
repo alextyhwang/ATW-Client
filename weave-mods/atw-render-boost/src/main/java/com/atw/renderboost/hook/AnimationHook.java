@@ -9,14 +9,13 @@ import org.objectweb.asm.tree.*;
 
 /** Hands what the block texture's moving pictures send in a tick to Animations. Those of shaders and of single pictures, which other loops of the same method send, go out as before. */
 public final class AnimationHook extends Hook implements Opcodes {
-    static final String MAP = "net/minecraft/client/renderer/texture/TextureMap", SPRITE = "net/minecraft/client/renderer/texture/TextureAtlasSprite",
-            COMPASS = "net/minecraft/client/renderer/texture/TextureCompass", CLOCK = "net/minecraft/client/renderer/texture/TextureClock";
+    static final String MAP = "net/minecraft/client/renderer/texture/TextureMap", SPRITE = "net/minecraft/client/renderer/texture/TextureAtlasSprite";
     private static final String UTIL = "net/minecraft/client/renderer/texture/TextureUtil", UPLOAD = "([[IIIIIZZ)V", OURS = "com/atw/renderboost/Animations", HOLES = "com/atw/renderboost/ground/Holes";
 
-    public AnimationHook() { super(MAP, SPRITE, COMPASS, CLOCK); }
+    public AnimationHook() { super(MAP, SPRITE); }
 
     @Override public void transform(@NotNull ClassNode node, @NotNull AssemblerConfig cfg) {
-        if (!(node.name.equals(MAP) ? map(node) : node.name.equals(SPRITE) ? sprite(node) : hand(node))) System.out.println("[ATW Render Boost] Moving pictures are sent as before: another " + node.name.substring(node.name.lastIndexOf('/') + 1));
+        if (!(node.name.equals(MAP) ? map(node) : sprite(node))) System.out.println("[ATW Render Boost] Moving pictures are sent as before: another " + node.name.substring(node.name.lastIndexOf('/') + 1));
     }
 
     /** Around the first call for a picture, which stands in the loop for the texture itself. */
@@ -69,20 +68,6 @@ public final class AnimationHook extends Hook implements Opcodes {
             if (insn instanceof MethodInsnNode && ((MethodInsnNode) insn).owner.equals(UTIL) && ((MethodInsnNode) insn).name.equals("uploadTextureMipmap") && ((MethodInsnNode) insn).desc.equals(UPLOAD)) found.add((MethodInsnNode) insn);
         if (found.isEmpty() || found.size() > 2) return false;
         for (MethodInsnNode call : found) { call.owner = OURS; call.name = "upload"; }
-        return true;
-    }
-
-    /** The two send their pictures themselves. Outside of the texture's own loop, as for a compass in an item frame, Animations sends them at once. */
-    static boolean hand(ClassNode node) {
-        MethodInsnNode found = null;
-        for (MethodNode method : node.methods) for (AbstractInsnNode insn : method.instructions) if (insn instanceof MethodInsnNode && ((MethodInsnNode) insn).owner.equals(UTIL)
-                && ((MethodInsnNode) insn).name.equals("uploadTextureMipmap") && ((MethodInsnNode) insn).desc.equals(UPLOAD)) {
-            if (found != null) return false;
-            found = (MethodInsnNode) insn;
-        }
-        if (found == null) return false;
-        found.owner = OURS;
-        found.name = "upload";
         return true;
     }
 }

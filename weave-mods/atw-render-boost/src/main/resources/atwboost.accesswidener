@@ -21,6 +21,3 @@ accessible field net/minecraft/client/model/TexturedQuad invertNormal Z
 accessible field net/minecraft/client/gui/FontRenderer glyphWidth [B
 accessible field net/minecraft/client/gui/FontRenderer colorCode [I
 accessible field net/minecraft/client/gui/FontRenderer locationFontTexture Lnet/minecraft/util/ResourceLocation;
-
-# A part of the client's tick that comes a few frames later (tick.Later).
-accessible method net/minecraft/client/multiplayer/WorldClient updateBlocks ()V
