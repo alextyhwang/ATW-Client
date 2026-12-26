@@ -20,7 +20,7 @@ struct PackSpan {
 
 struct PackRow {
     enum class Kind { Header, Hint, Pack };
-    enum class Button { None, Use, Up, Down, Remove };
+    enum class Button { None, Use, Up, Down, Remove, Low, Medium, High };
 
     Kind kind = Kind::Pack;
     QString text;               // header or hint; otherwise the name with color codes
@@ -38,7 +38,9 @@ struct PackRow {
     bool first = false;
     bool last = false;
     bool alone = false;         // only one of these can be in use, so there is no order
-    bool shader = false;        // launcher shader card, with an optional real preview
+    bool shader = false;        // one of our looks, as a card with its picture
+    int level = -1;             // Low, Medium or High of the look in use
+    bool levels = false;        // it has these three
 
     // "Off" has no name to take away.
     bool removable() const { return active && !(alone && installedName.isEmpty()); }

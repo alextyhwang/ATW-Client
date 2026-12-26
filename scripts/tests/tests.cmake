@@ -88,6 +88,7 @@ function(atw_window_test NAME)
 endfunction()
 atw_window_test(setup_motion scripts/tests/setup/motion.cpp)
 atw_window_test(setup_test scripts/tests/setup/setup_test.cpp)
+target_compile_definitions(setup_test PRIVATE ATW_SOURCE="${CMAKE_SOURCE_DIR}")
 atw_window_test(show_test scripts/tests/setup/show_test.cpp)
 if(NOT UNIX OR APPLE)
     atw_window_test(film_test scripts/tests/setup/film_test.cpp)      # by hand

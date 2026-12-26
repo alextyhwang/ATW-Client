@@ -26,6 +26,7 @@
 
 #include <algorithm>
 
+#include "core/look/scenes.h"
 #include "core/packs/packversion.h"
 #include "core/versions/gameversions.h"
 #include "gui/style/atwtheme.h"
@@ -70,6 +71,7 @@ PacksPage::PacksPage(Config& config, QWidget* parent) : ConfigurationPage(config
             return desk.use(QString());
         change([&](PackSelection::Choice& edited) { PackBook::remove(edited, row.installedName); });
     });
+    connect(list, &PackList::levelRequested, &desk, &ShaderDesk::setLevel);
     connect(list, &PackList::moveRequested, this, [this](const PackRow& row, int up) {
         change([&](PackSelection::Choice& edited) { PackBook::move(edited, row.installedName, up); });
     });
@@ -220,6 +222,7 @@ void PacksPage::lookAtShaders() {
 // The desk's rows as this list draws them.
 static QVector<PackRow> shaderRows(const ShaderDesk& desk) {
     QVector<PackRow> rows;
+    const bool pictures = !Scenes::shaders().isEmpty();     // a package without them has plain rows
     for (const ShaderRow& each : desk.rows()) {
         PackRow row;
         row.kind = each.kind == ShaderRow::Kind::Header ? PackRow::Kind::Header : each.kind == ShaderRow::Kind::Hint ? PackRow::Kind::Hint : PackRow::Kind::Pack;
@@ -227,8 +230,10 @@ static QVector<PackRow> shaderRows(const ShaderDesk& desk) {
         row.version = each.note;
         row.note = each.line;
         row.installedName = row.pack.info.path = each.key;
-        row.shader = each.kind == ShaderRow::Kind::Look;
+        row.shader = pictures && each.kind == ShaderRow::Kind::Look;
         row.active = each.active;
+        row.levels = row.active && desk.hasLevels();
+        row.level = row.levels ? desk.level() : -1;
         row.usable = row.first = row.last = row.alone = true;
         rows << row;
     }
