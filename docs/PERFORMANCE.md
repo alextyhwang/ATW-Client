@@ -97,7 +97,7 @@ What somebody holds, wears as a block, dropped or put into a frame, the bodies o
 - **What draws twice at the same depth has to go one way.** A mob's shining eyes are its body once more, and two ways of working out a place differ in the last digit. Before other models ride along, all their layers have to.
 - **What a thing is** says its list of faces. In 26.4.1 that list never changes. In 1.21.11 whoever holds something refills a list of their own, so there the faces are compared one by one.
 - Lunar measures from the corners how much of the picture the outlines need. For each outlined copy it gets the corners of its box, as lines without area.
-- On by itself on 1.21.11, 26.2, 26.3 and 26.4.1, on a Mac on 26.3 and 26.4.1, which draw with Metal there. 26.4 has it, but was never started with it: `ATW_COPIES=1`.
+- On by itself on 1.21.11 and from 26.2 on, on a Mac from 26.3 on, where they draw with Metal. 26.4 was only tried on the laptop: nothing we use of the game differs from 26.4.1.
 - 26.2 draws the shine of enchanted things as a second pass at the same depth, so those stay with the game there. Its shaders find attributes by name, so ours have no numbers (`PLACED`).
 - `-Datw.copies.log=true` writes every 300 frames what rides along and what does not, with the reason.
 

@@ -60,9 +60,7 @@ import org.joml.Matrix4fc;
  */
 public final class Copies {
     /** The switch. Can change at any time. By itself only on the versions it was measured on, on a Mac those that draw with Metal; ATW_COPIES=1 or 0 says otherwise. */
-    //#if MC == 260400
-    public static boolean on = "1".equals(System.getenv("ATW_COPIES"));
-    //#elif MC >= 260300
+    //#if MC >= 260300
     public static boolean on = !"0".equals(System.getenv("ATW_COPIES"));
     //#else
     public static boolean on = com.atw.modern.Atw.MAC ? "1".equals(System.getenv("ATW_COPIES")) : !"0".equals(System.getenv("ATW_COPIES"));
