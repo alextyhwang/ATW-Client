@@ -26,10 +26,20 @@ final class GameShaders implements ShaderEngine {
         return iris;
     }
 
-    private static Object ask(String name) throws ReflectiveOperationException { return iris().getMethod(name).invoke(null); }
+    /** Asked for in every tick, and Java looks through all of a class for each. */
+    private static final java.util.Map<String, Method> METHODS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static Method method(Class<?> in, String name, Class<?>... types) throws ReflectiveOperationException {
+        String key = in.getName() + '.' + name + (types.length == 0 ? "" : types[0].getName());
+        Method known = METHODS.get(key);
+        if (known == null) METHODS.put(key, known = in.getMethod(name, types));
+        return known;
+    }
+
+    private static Object ask(String name) throws ReflectiveOperationException { return method(iris(), name).invoke(null); }
 
     private static Object call(Object on, String name, Class<?> type, Object with) throws ReflectiveOperationException {
-        Method method = type == null ? on.getClass().getMethod(name) : on.getClass().getMethod(name, type);
+        Method method = type == null ? method(on.getClass(), name) : method(on.getClass(), name, type);
         return type == null ? method.invoke(on) : method.invoke(on, with);
     }
 

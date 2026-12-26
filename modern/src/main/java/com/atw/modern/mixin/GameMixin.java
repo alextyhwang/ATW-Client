@@ -24,6 +24,7 @@ public class GameMixin {
     @Inject(method = "runTick", at = @At("HEAD"))
     private void atw$frame(boolean render, CallbackInfo info) {
         FirstFrames.over();
+        Atw.frame();
         Early.frame(Mc.mc().level != null || Mc.screen() instanceof AtwScreen);
     }
 

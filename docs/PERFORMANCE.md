@@ -92,6 +92,12 @@ What somebody holds, wears as a block, dropped or put into a frame, the bodies o
 - Lunar measures from the corners how much of the picture the outlines need. For each outlined copy it gets the corners of its box, as lines without area.
 - `-Datw.copies.log=true` writes every 300 frames what rides along and what does not, with the reason.
 
+## On by default in the newer versions, besides the speed mods
+
+| What | Where | Why it is on |
+| --- | --- | --- |
+| Work of a tick that nobody waits for comes in the frames after it: the [map's look at the ground](MAP.md) and the game's random look at blocks that drip or spark (`RandomBlocks`). Spawners look how far away a player is first (`NearPlayer`) | `modern/` | In the lobby of 26.4.1 frames with a tick are 16 % faster, the slowest twentieth 10 %. The log says once which way it goes |
+
 ## Tried, brought nothing
 
 | What | Result |

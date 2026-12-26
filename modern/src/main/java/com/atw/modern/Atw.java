@@ -38,6 +38,12 @@ public final class Atw {
         }
     }
 
+    /** At the beginning of a frame, before its ticks. */
+    public static void frame() {
+        Part.MINIMAP.run(minimap::frame);
+        guard("Random blocks", com.atw.modern.game.RandomBlocks::frame);
+    }
+
     public static void tick() {
         guard("Menus", Menus::tick);
         guard("Menu link", com.atw.modern.link.Bridge::tick);
