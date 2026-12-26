@@ -53,9 +53,7 @@ static const QString defaultJvmArgs = QString();
 static const QString defaultJvmArgs = QStringLiteral("-XX:+UseG1GC");
 #else
 static const QString defaultJvmArgs = QStringLiteral(
-    "-Xverify:none "
     "-Xss2M "
-    "-Xmn1G "
     "-XX:+UnlockExperimentalVMOptions "
     "-XX:+UseG1GC "
     "-XX:MaxGCPauseMillis=40 "
@@ -67,14 +65,11 @@ static const QString defaultJvmArgs = QStringLiteral(
     "-XX:G1MixedGCLiveThresholdPercent=90 "
     "-XX:-UsePerfData "
     "-XX:+PerfDisableSharedMem "
-    "-XX:+UseLargePages "
-    "-XX:+AlwaysPreTouch "
     "-XX:+UseFastStosb "
     "-XX:+EliminateLocks "
     "-XX:+EnableJVMCIProduct "
     "-XX:+EnableJVMCI "
-    "-XX:+UseJVMCICompiler "
-    "-XX:+EagerJVMCI"
+    "-XX:+UseJVMCICompiler"
 );
 #endif
 
