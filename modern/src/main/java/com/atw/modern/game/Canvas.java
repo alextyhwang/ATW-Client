@@ -148,40 +148,43 @@ public class Canvas {
         //#elif MC >= 12000
         g.drawString(font(), text, x, y, argb, shadow);
         //#else
-        if (letters != null) {
-            //#if MC >= 11904
-            font().drawInBatch(text, x, y, argb, shadow, g.last().pose(), letters, Font.DisplayMode.NORMAL, 0, 15728880);
-            //#else
-            font().drawInBatch(text, x, y, argb, shadow, g.last().pose(), letters, false, 0, 15728880);
-            //#endif
-            return;
-        }
         if (shadow) font().drawShadow(g, text, x, y, argb);
         else font().draw(g, text, x, y, argb);
         //#endif
     }
 
-    //#if MC < 12000
-    private static net.minecraft.client.renderer.MultiBufferSource.BufferSource letters;
-    //#endif
-
-    /** All words written meanwhile are sent in one go. Up to 1.21.1 each would be a draw of its own. Nothing but words may be drawn in there. */
+    /** Words that are written in every frame. All of them are sent in one go, and up to 1.21.4 their letters are kept (Words). Nothing but kept may draw in there. */
     public void together(Runnable words) {
-        //#if MC >= 12102
+        //#if MC >= 12105
         words.run();
-        //#elif MC >= 12000
-        g.drawManaged(words);
         //#else
-        //#if MC < 11700
-        RenderSystem.enableAlphaTest();
+        //#if MC >= 12000
+        g.flush();
         //#endif
-        letters = net.minecraft.client.renderer.MultiBufferSource.immediate(Tesselator.getInstance().getBuilder());
         try {
             words.run();
         } finally {
-            letters.endBatch();
-            letters = null;
+            Words.end();
         }
+        //#endif
+    }
+
+    /** One of those words. */
+    public void kept(String text, int x, int y, int argb, boolean shadow) {
+        //#if MC >= 12105
+        text(text, x, y, argb, shadow);
+        //#elif MC >= 12000
+        Words.write(g.pose().last().pose(), text, x, y, argb, shadow);
+        //#else
+        Words.write(g.last().pose(), text, x, y, argb, shadow);
+        //#endif
+    }
+
+    public static int keptWidth(String text, int argb, boolean shadow) {
+        //#if MC >= 12105
+        return textWidth(text);
+        //#else
+        return Words.width(text, argb, shadow);
         //#endif
     }
 
@@ -433,13 +436,7 @@ public class Canvas {
         else Minecraft.getInstance().getTextureManager().bind((ResourceLocation) id);
         //#endif
         //#if MC >= 12100
-        BufferBuilder out = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, format);
-        for (int i = 0; i < batch.corners; i++) {
-            var corner = out.addVertex(pose, batch.at[4 * i], batch.at[4 * i + 1], 0);
-            if (id != null) corner = corner.setUv(batch.at[4 * i + 2], batch.at[4 * i + 3]);
-            corner.setColor(batch.colors[i]);
-        }
-        BufferUploader.drawWithShader(out.buildOrThrow());
+        Corners.draw(pose, batch, id != null);
         //#else
         BufferBuilder out = Tesselator.getInstance().getBuilder();
         //#if MC >= 11700
@@ -447,12 +444,7 @@ public class Canvas {
         //#else
         out.begin(7, format);
         //#endif
-        for (int i = 0; i < batch.corners; i++) {
-            var corner = out.vertex(pose, batch.at[4 * i], batch.at[4 * i + 1], 0);
-            if (id != null) corner = corner.uv(batch.at[4 * i + 2], batch.at[4 * i + 3]);
-            int c = batch.colors[i];
-            corner.color(c >> 16 & 255, c >> 8 & 255, c & 255, c >>> 24).endVertex();
-        }
+        Corners.write(out, pose, batch, id != null);
         //#if MC >= 11900
         BufferUploader.drawWithShader(out.end());
         //#else
@@ -548,12 +540,10 @@ public class Canvas {
         var pose = g.last().pose();
         //#endif
         //#if MC >= 12100
-        var out = com.mojang.blaze3d.vertex.Tesselator.getInstance().begin(com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX_COLOR);
-        for (int i = 0; i < batch.corners; i++) out.addVertex(pose, batch.at[4 * i], batch.at[4 * i + 1], 0).setUv(batch.at[4 * i + 2], batch.at[4 * i + 3]).setColor(batch.colors[i]);
         //#else
         BufferBuilder out = Tesselator.getInstance().getBuilder();
         out.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-        for (int i = 0; i < batch.corners; i++) out.vertex(pose, batch.at[4 * i], batch.at[4 * i + 1], 0).uv(batch.at[4 * i + 2], batch.at[4 * i + 3]).color(255, 255, 255, batch.colors[i] >>> 24).endVertex();
+        Corners.write(out, pose, batch, true);
         //#endif
         com.mojang.blaze3d.systems.RenderSystem.enableBlend();
         com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
@@ -566,11 +556,8 @@ public class Canvas {
         //#endif
         com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(0, (ResourceLocation) columns);
         com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(1, (ResourceLocation) spans);
-        com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(2, (ResourceLocation) numbers);
-        //#if MC >= 12102
-        com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(out.buildOrThrow());
-        //#elif MC >= 12100
-        BufferUploader.drawWithShader(out.buildOrThrow());
+        //#if MC >= 12100
+        Corners.draw(pose, batch, true);
         //#elif MC >= 11900
         BufferUploader.drawWithShader(out.end());
         //#else

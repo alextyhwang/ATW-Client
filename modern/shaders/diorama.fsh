@@ -12,7 +12,13 @@
 
 uniform sampler2D Sampler0; // columns
 uniform sampler2D Sampler1; // what is under them, two texels each
+//#if MC >= 12105
 uniform sampler2D Sampler2; // this frame's numbers
+//#else
+uniform vec4 Look0; // this frame's numbers, see TerrainCache.look
+uniform vec4 Look1;
+uniform vec4 Look2;
+//#endif
 
 //#if MC >= 260300
 layout(location = 0) in vec2 texCoord0; // in texels of the ring
@@ -46,6 +52,7 @@ vec4 sideAt(vec2 cell) {
 
 //#shared
 
+//#if MC >= 12105
 // A number from -32768 to 32768, in steps of 1/65536: two bytes before the point and two after it.
 float number(int index) {
     vec4 part = floor(texelFetch(Sampler2, ivec2(index, 0), 0) * 255.0 + 0.5);
@@ -58,3 +65,8 @@ void main() {
     vec4 elevation = vec4(number(2), number(3) / 4096.0, number(4), number(5));
     fragColor = diorama(texCoord0, towardCamera, elevation, vec3(number(6), number(7), number(8)), vec3(number(9), number(10), number(11))) * vertexColor;
 }
+//#else
+void main() {
+    fragColor = diorama(texCoord0, Look0.xy, vec4(Look0.zw, Look1.xy), vec3(Look1.zw, Look2.x), Look2.yzw) * vertexColor;
+}
+//#endif

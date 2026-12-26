@@ -29,7 +29,7 @@ Traps:
 
 - Our shader is never on the game's own list of shaders. One that fails there takes the resource packs or the start along.
 - `Diorama.ready` tries it once. When it fails, the log says so in one line and the map is drawn flat.
-- The numbers of a frame (turn, heights, opening) travel in a texture of 16 by 1, because shapes of the interface have no uniforms of their own.
+- From 1.21.5 on the numbers of a frame (turn, heights, opening) travel in a texture of 16 by 1, because shapes of the interface have no uniforms of their own. Before that they are uniforms.
 - The interface can be set larger than on 1.8.9. `Minimap.unit` keeps the map at the size it has there.
 
 ## One minimap
@@ -71,7 +71,7 @@ picture, and everything else stays in.
   to be sent before Lunar draws into its picture (`Canvas.flush`).
 - **Old versions send every draw at once**, and each one costs a weak computer time in every frame. So few draws matter more there than few corners. Up to 1.21.4 the faces lie in one texture with a white
   place for plain colors (`game/Heads`), and all of the map over its ground is one draw. A skin's texture gets another picture while the player's own is loading, so each face is copied again now and then.
-  Words go through `Canvas.together`, lines through `Batch.line`.
+  Words go through `Canvas.together`, lines through `Batch.line`. `Corners` writes a whole batch at once, because one corner after the other through the game's calls takes longer than the draw.
 - The patched Lunar item (`Patch.drawn`) is not kept either. It only tells the place.
 
 Check it with the [test driver](../modern/README.md#test-it): `mapdraws 1000` has to say 1000 times for the map and for each mark, and in the pictures of `mapfilm NAME 24` the map has to differ from one to the next. Keep

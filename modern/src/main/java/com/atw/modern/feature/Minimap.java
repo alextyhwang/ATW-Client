@@ -462,11 +462,11 @@ public final class Minimap {
     }
 
     private static void words(Canvas canvas, String text, float middle, float top, float room) {
-        float width = Canvas.textWidth(text), scale = Math.min(1, room / Math.max(1, width));
+        float width = Canvas.keptWidth(text, 0xFFFFFFFF, true), scale = Math.min(1, room / Math.max(1, width));
         canvas.push();
         canvas.translate(middle - width * scale / 2, top);
         canvas.scale(scale, scale);
-        canvas.text(text, 0, 0, 0xFFFFFFFF, true);
+        canvas.kept(text, 0, 0, 0xFFFFFFFF, true);
         canvas.pop();
     }
 
