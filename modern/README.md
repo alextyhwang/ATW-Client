@@ -20,7 +20,7 @@ them all up in that version's jar (`tools/Hooks.java`) and fails by name. Keep t
 | `menu/` | `AtwScreen` passes frames, clicks and keys on; `Menus` puts our menus in the place of Minecraft's and Lunar's |
 | `link/` | everything that talks to Lunar and to other mods |
 | `mixin/` | the hooks. They only say where; the work is elsewhere |
-| `crowd/` | [things in hands and bodies as copies](../docs/PERFORMANCE.md#things-in-hands-and-bodies-on-12111-and-2641). The core without game classes is in [`fast/`](../fast) |
+| `crowd/` | [things in hands and bodies as copies](../docs/PERFORMANCE.md#things-in-hands-and-bodies-on-12111-and-262-to-2641). The core without game classes is in [`fast/`](../fast) |
 | `shaders/` | [what we change below a shader pack](../docs/SHADERS.md#below-a-pack). `tools/setup.py` fetches Iris and Sodium to compile against |
 | `cit/` | [custom item textures](../docs/PACKS.md#custom-item-textures) |
 | `old/`, `com/atw/rebrand/skin` | what the shared menu pages stand on |
