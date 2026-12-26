@@ -20,8 +20,8 @@ public final class Ground {
     public static boolean plain = !"false".equals(System.getProperty("atw.ground.plain"));
     static final int WATER = 3, QUADS = 7;
     private static final Group[] NONE = {};
-    private static Group[] groups = NONE;
-    private static int used;
+    static Group[] groups = NONE;
+    static int used;
     private static boolean told;
     /** For tests: draws and pieces since the start. */
     public static long draws, pieces, ranges;
@@ -58,6 +58,7 @@ public final class Ground {
 
         @Override public int compareTo(Group other) { return Integer.compare(far, other.far); }
     }
+    private static final java.util.Comparator<Group> FARTHEST = (one, other) -> Integer.compare(other.far, one.far);
 
     /** True when the layer is drawn. False before anything was drawn: OptiFine does it. */
     public static boolean draw(GroundList list, int layer) {
@@ -82,14 +83,14 @@ public final class Ground {
             if (range.size <= 0 || range.position < 0) continue;
             // A piece that moved to another place keeps its buffer. So one buffer has pieces of several corners.
             int cornerX = piece.atw$regionX(), cornerZ = piece.atw$regionZ();
-            if (last == null || last.region != region || last.x != cornerX || last.z != cornerZ) last = group(region, cornerX, cornerZ, cellX, cellZ);
+            if (last == null || last.region != region || last.x != cornerX || last.z != cornerZ) last = group(region, cornerX, cornerZ, cellX, cellZ, water);
             GroundSides sides = part.atw$sides();
             if (sides != null && sides.from[GroundSides.ALL] == range.size) {
                 if (GroundSides.on) sides.add(last, range.position);
                 else sides.addAll(last, range.position);
             } else (!PackedGround.WANTED || water ? layer == 0 ? last.plain : last.holes : layer == 0 ? last.plainOdd : last.holesOdd).add(range.position, range.size, water);
         }
-        if (used > 1) Arrays.sort(groups, 0, used);
+        order(water);
         if (!water) PackedGround.layer();
         // The top of grass and its sides stand in the layer with holes. Without the test for holes a graphics chip can tell before it paints a pixel whether it shows.
         boolean some = false;
@@ -98,7 +99,7 @@ public final class Ground {
         if (test) GlStateManager.disableAlpha();
         for (int i = 0; i < used; i++) draw(list, groups[i], groups[i].plain, groups[i].plainOdd, x, y, z, water, false);
         if (test) GlStateManager.enableAlpha();
-        for (int i = 0; i < used; i++) { Group group = groups[water ? used - 1 - i : i]; draw(list, group, group.holes, group.holesOdd, x, y, z, water, true); }
+        for (int i = 0; i < used; i++) draw(list, groups[i], groups[i].holes, groups[i].holesOdd, x, y, z, water, true);
         for (int i = 0; i < used; i++) {
             VboRegion region = groups[i].region;
             // As OptiFine does after each draw: holes are closed bit by bit.
@@ -128,8 +129,12 @@ public final class Ground {
         ranges += which.n + odd.n;
     }
 
-    private static Group group(VboRegion region, int x, int z, int cellX, int cellZ) {
-        for (int i = 0; i < used; i++) if (groups[i].region == region && groups[i].x == x && groups[i].z == z) return groups[i];
+    /** Water is drawn from far to near. An area can have several buffers, and going back to one of them would put its pieces before others that lie behind them: then it begins anew. */
+    static Group group(VboRegion region, int x, int z, int cellX, int cellZ, boolean ordered) {
+        for (int i = used - 1; i >= 0; i--) if (groups[i].x == x && groups[i].z == z) {
+            if (groups[i].region == region) return groups[i];
+            if (ordered) break;
+        }
         if (used == groups.length) {
             groups = Arrays.copyOf(groups, used + 16);
             for (int i = used; i < groups.length; i++) groups[i] = new Group();
@@ -142,6 +147,9 @@ public final class Ground {
         group.plain.n = group.holes.n = group.plainOdd.n = group.holesOdd.n = 0;
         return group;
     }
+
+    /** Near ones first, water the other way round. The buffers of one area stay in the order of their pieces: this sort leaves equals as they are. */
+    static void order(boolean water) { if (used > 1) Arrays.sort(groups, 0, used, water ? FARTHEST : null); }
 
     private static void forget() { for (int i = 0; i < used; i++) groups[i].region = null; }
 

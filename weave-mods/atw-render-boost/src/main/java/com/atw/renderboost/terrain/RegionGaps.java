@@ -166,7 +166,7 @@ public final class RegionGaps {
         more.first = first;
         linking = more;
         try { more.region.compactRanges(0); } finally { linking = null; }
-        more.region.checkVboSize(Math.max(size, region.capacity * 2));
+        more.region.checkVboSize(Math.max(size, Math.max(RegionGrowth.LEAST, region.capacity * 2)));
         links++;
         return next = more;
     }

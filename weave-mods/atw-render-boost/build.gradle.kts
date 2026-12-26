@@ -30,6 +30,7 @@ dependencies {
     compileOnly(stubs.output)
     compileOnly("net.weavemc.api:api:1.4.1")
     compileOnly("net.weavemc.api:api-v1_8:1.4.1")
+    testCompileOnly(stubs.output)
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.11.4")
     testImplementation("net.weavemc.api:api:1.4.1")
