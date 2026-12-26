@@ -57,6 +57,7 @@ private:
         if (dir != book.gameDir) {
             book.catalog.clear();
             book.invalidateRows();
+            iconIds.clear();
             book.scanned = false;
             book.gameDir = dir;
         }
@@ -76,8 +77,10 @@ private:
                               tell();
                       },
                       [this]() {
-                          if (book.scanned)
+                          if (book.scanned) {
                               book.catalog = next;
+                              iconIds.clear();
+                          }
                           next.clear();
                           book.invalidateRows();
                           book.scanned = true;
