@@ -38,6 +38,8 @@ public final class Underfoot {
             block.addCollisionBoxesToList(world, here, state, feet, found, null);
             for (AxisAlignedBB box : found) if (box.maxY - y <= STEP) top = Math.max(top, box.maxY);
             // What one sinks into: its picture is higher than what holds the feet.
+            // All blocks of a kind share one size, so it is set for this one first.
+            block.setBlockBoundsBasedOnState(world, here);
             AxisAlignedBB seen = block.getSelectedBoundingBox(world, here);
             if (seen != null && seen.maxY - y <= FLAT && seen.intersectsWith(feet)) top = Math.max(top, seen.maxY);
         }
