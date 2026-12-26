@@ -155,6 +155,7 @@ public final class Driver implements Runnable {
                 if (Mc.hudHidden()) throw new IllegalStateException("HUD hidden");
                 fighters(Integer.parseInt(with));
                 break;
+            case "things": Bench.noThings = with.equals("off"); break;
             case "traffic": {
                 String[] args = with.split(" ");
                 int moves = Integer.parseInt(args[0]), particles = Integer.parseInt(args[1]);

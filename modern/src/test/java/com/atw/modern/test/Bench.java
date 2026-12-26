@@ -66,6 +66,9 @@ public final class Bench {
         return sum;
     }
 
+    /** For NoThingsMixin. */
+    public static boolean noThings;
+
     public static boolean listing() { return Driver.listing; }
 
     public static void frame() {
