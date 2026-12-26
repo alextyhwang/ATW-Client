@@ -273,6 +273,23 @@ public class Canvas {
         //#endif
     }
 
+    /** Everything drawn until pop lies under what the HUD draws later, also on versions that sort by depth: the hotbar is at -90 there. */
+    public void below() {
+        //#if MC >= 12106
+        //#elif MC >= 12000
+        g.pose().translate(0, 0, -500);
+        //#else
+        g.translate(0, 0, -500);
+        //#endif
+    }
+
+    /** Sends what is drawn so far, before somebody changes where drawing goes. Newest versions collect the whole frame, older ones send at once. */
+    public void flush() {
+        //#if MC >= 12000 && MC < 12106
+        g.flush();
+        //#endif
+    }
+
     /** In window coordinates. Newer versions move the area by the current drawing position, so that is set aside. */
     public void clip(int x1, int y1, int x2, int y2) {
         //#if MC >= 12106
@@ -485,7 +502,7 @@ public class Canvas {
         ((com.atw.modern.mixin.GuiStateAccess) (Object) g).atw$state().submitGuiElement(shape);
         //#endif
         //#elif MC >= 12105
-        // As one of the interface's own layers: Lunar draws those into a picture it shows for several frames, and the map belongs in there.
+        // As one of the interface's own layers, so it goes wherever the rest of the interface goes.
         g.drawSpecial(source -> {
             var out = source.getBuffer(Diorama.layer(columns, spans, numbers));
             var pose = g.pose().last().pose();

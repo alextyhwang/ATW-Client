@@ -279,11 +279,21 @@ public final class Minimap {
         return big ? MapArt.bigSize((int) (Canvas.width() / unit), (int) (Canvas.height() / unit)) : MapArt.SMALL;
     }
 
-    /** With the game's own HUD. The pointer's screen (MapScreen) draws the big map itself. */
+    /** Whether the big map was drawn in this frame, so that the crosshair stays away. */
+    public boolean covers;
+
+    /** Under the game's own HUD. The pointer's screen (MapScreen) draws the big map itself. */
     public void draw(Canvas canvas, float partial) {
         this.partial = partial;
         if (Mc.screen() instanceof MapScreen) return;
-        draw(canvas, partial, big && !arranging);
+        canvas.push();
+        canvas.below();
+        try {
+            draw(canvas, partial, big && !arranging);
+        } finally {
+            canvas.pop();
+            canvas.flush();
+        }
     }
 
     /** Of the frame, which the HUD hears of before a screen on top of it. */
@@ -297,6 +307,7 @@ public final class Minimap {
         if (world != Mc.mc().level || Mc.screen() != null && !(Mc.screen() instanceof MapScreen) && !Mc.screen().getClass().getSimpleName().equals("ChatScreen") && !Selftest.running() && !arranging) return;
         TerrainCache surface = caches[big ? BIG : SMALL];
         if (surface == null) return;
+        covers = big;
         MapChange change = inside.change();
         change.step(System.nanoTime());
         double unit = big || !linked ? unit() : LunarMap.pixels() / Canvas.scale(), width = Canvas.width() / unit, height = Canvas.height() / unit;
