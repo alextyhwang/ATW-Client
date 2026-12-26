@@ -71,7 +71,7 @@ public final class Bench {
     public static void frame() {
         Cost.frame();
         MapFilm.frame();
-        //#if MC >= 260200
+        //#if MC >= 260200 || MC == 12111
         Lobby.frame();
         //#endif
         //#if MC >= 260400
