@@ -28,9 +28,6 @@ public final class Ground {
     /** For tests: draws and pieces since the start. */
     public static long draws, pieces, ranges;
 
-    /** LAB */
-    public static int skip;
-
     private Ground() {}
 
     /** Whether we draw by region now. Then an area can have several: OptiFine would begin a draw at each change from one to another. */
@@ -72,7 +69,6 @@ public final class Ground {
         List<?> all = list.atw$pieces();
         int size = all.size();
         if (size == 0) return false;
-        if (skip != 0 && OptiFine.shaders() && (skip >> layer + (OptiFine.shadowMap() ? 0 : 4) & 1) != 0) { all.clear(); return true; } // LAB
         double x = list.atw$x(), y = list.atw$y(), z = list.atw$z();
         int cellX = (int) Math.floor(x / 256), cellZ = (int) Math.floor(z / 256);
         boolean water = layer == WATER;

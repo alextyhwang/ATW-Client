@@ -27,8 +27,6 @@ final class PackCrowd {
     private static final int VERTEX = GL11.GL_VERTEX_ARRAY, NORMAL = GL11.GL_NORMAL_ARRAY, COLOR = GL11.GL_COLOR_ARRAY, PLACE = GL11.GL_TEXTURE_COORD_ARRAY;
 
     private static boolean looked, able, told;
-    /** LAB */
-    public static int skip;
     private static MethodHandle entity, red, corners, shine, shineEnd, many, plain, plainOf;
     private static int[] slots;
 
@@ -72,7 +70,7 @@ final class PackCrowd {
     }
 
     static void draw(int buffer, List<PackPiece> pieces, boolean shadowMap) {
-        if (pieces.isEmpty() || (skip & (shadowMap ? 1 : 2)) != 0) return; // LAB
+        if (pieces.isEmpty()) return;
         try {
             GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, buffer);
             arrays(true);

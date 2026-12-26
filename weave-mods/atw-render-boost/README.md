@@ -120,6 +120,12 @@ through all buffers of its area before one is added. Each is one draw more, and 
 - `RegionGapsHook` lets a piece move to another region and throws the further ones away with the first.
 - Not on a Mac. `-Datw.ground.further=false`: one buffer for each area, which grows as below.
 
+### Triangles under a shader pack
+
+Vulkan has no quads. Mesa's Zink sends each through a geometry shader that makes two triangles, and with a pack everything it hands from corner to pixel goes through that shader too. So with a pack on Zink `Triangles` draws the ground from
+one list of indices for all buffers (corners 0 1 3 and 1 2 3, as Zink cuts them), with the draws in a buffer the graphics card reads by itself. Packs that want everything drawn several times keep quads, and so does everything without a pack,
+where it brought nothing. Switch: `-Datw.pack.triangles=false`.
+
 ### How a region grows
 
 When a region is full, OptiFine lets the graphics card copy its buffer into one half as large again, all of it, and goes on writing at once. On an Intel laptop about half of the loadings then had one to three pieces
