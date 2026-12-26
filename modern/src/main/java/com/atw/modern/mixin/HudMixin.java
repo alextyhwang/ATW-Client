@@ -59,4 +59,48 @@ public class HudMixin {
         Atw.hud(new Canvas(g), partial);
     }
     //#endif
+
+    // The map comes right after what lies over the eyes (vignette, spyglass). Lunar has the rest of this class drawn into a picture it shows for 50 ms, but these in every frame.
+    //#if MC >= 260400
+    @Inject(method = "extractCameraOverlays", at = @At("TAIL"))
+    private void atw$map(GuiGraphicsExtractor g, CallbackInfo info) {
+        Atw.map(new Canvas(g), g.partialTicks());
+    }
+    //#elif MC >= 260100
+    @Inject(method = "extractCameraOverlays", at = @At("TAIL"))
+    private void atw$map(GuiGraphicsExtractor g, DeltaTracker time, CallbackInfo info) {
+        Atw.map(new Canvas(g), time.getGameTimeDeltaPartialTick(false));
+    }
+    //#elif MC >= 12100
+    @Inject(method = "renderCameraOverlays", at = @At("TAIL"))
+    private void atw$map(GuiGraphics g, DeltaTracker time, CallbackInfo info) {
+        Atw.map(new Canvas(g), time.getGameTimeDeltaPartialTick(false));
+    }
+    //#elif MC >= 12005
+    @Inject(method = "renderCameraOverlays", at = @At("TAIL"))
+    private void atw$map(GuiGraphics g, float partial, CallbackInfo info) {
+        Atw.map(new Canvas(g), partial);
+    }
+    //#else
+    @Inject(method = "renderVignette", at = @At("TAIL"))
+    private void atw$afterVignette(CallbackInfo info) {
+        com.atw.modern.game.MapTurn.after(false);
+    }
+    //#if MC >= 11700
+    @Inject(method = "renderSpyglassOverlay", at = @At("TAIL"))
+    private void atw$afterSpyglass(CallbackInfo info) {
+        com.atw.modern.game.MapTurn.after(true);
+    }
+    //#endif
+    //#endif
+
+    /** The big map has the player's arrow where the crosshair would be. */
+    //#if MC >= 260100
+    @Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true)
+    //#else
+    @Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true)
+    //#endif
+    private void atw$crosshair(CallbackInfo info) {
+        if (Atw.minimap.covers) info.cancel();
+    }
 }
