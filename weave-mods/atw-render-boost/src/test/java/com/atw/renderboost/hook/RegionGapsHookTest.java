@@ -47,6 +47,21 @@ class RegionGapsHookTest {
         }
     }
 
+    @Test void furtherRegionsNeedTheirLayerAndGoWithTheFirst() {
+        ClassNode node = region("");
+        assertTrue(RegionGapsHook.change(node));
+        assertFalse(RegionGapsHook.chains(node));
+        node.fields.add(new FieldNode(Opcodes.ACC_PUBLIC, "layer", "Lnet/minecraft/util/EnumWorldBlockLayer;", null, null));
+        for (String[] name : new String[][]{{"<init>", "(Lnet/minecraft/util/EnumWorldBlockLayer;)V"}, {"deleteGlBuffers", "()V"}}) {
+            assertFalse(RegionGapsHook.chains(node));
+            MethodNode method = new MethodNode(Opcodes.ACC_PUBLIC, name[0], name[1], null, null);
+            method.instructions.add(new InsnNode(Opcodes.RETURN));
+            node.methods.add(method);
+        }
+        assertTrue(RegionGapsHook.chains(node));
+        assertEquals(4, ours(node));
+    }
+
     /** With a game's finished classes (Lunar's bake.cache). */
     @Test void theRealClassIsTheKnownOne() throws Exception {
         String file = System.getenv("ATW_BAKED_GAME");
@@ -55,6 +70,10 @@ class RegionGapsHookTest {
             ClassNode node = new ClassNode();
             new ClassReader(zip.getInputStream(zip.getEntry(RegionGapsHook.REGION.replace('/', '.')))).accept(node, 0);
             assertTrue(RegionGapsHook.change(node));
+            assertTrue(RegionGapsHook.chains(node));
+            ClassNode buffer = new ClassNode();
+            new ClassReader(zip.getInputStream(zip.getEntry(RegionGapsHook.BUFFER.replace('/', '.')))).accept(buffer, 0);
+            assertTrue(RegionGapsHook.piece(buffer));
         }
     }
 }

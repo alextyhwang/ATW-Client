@@ -143,8 +143,8 @@ public final class Measure implements Runnable {
             case "at": { double t = Lobby.at() - Double.parseDouble(w[1]); if (t < 0 || t > .2) { steps.addFirst(step(w)); wait = 1; } break; }
             // Without showing frames, as hidden desktops hold that back: at most two wait for the graphics chip.
             case "show": Frames.hidden = w[1].equals("off"); break;
-            case "side": mix.get(w[1].equals("a") ? 0 : 1).add(rest.substring(2)); break;
-            case "mix": mixing = !w[1].equals("off"); turned = w[1].equals("even") ? 0 : 1; mixed = -1; break;
+            case "side": mix.get(w[1].charAt(0) - 'a').add(rest.substring(2)); break;
+            case "mix": mixing = !w[1].equals("off"); parts = w[1].equals("parts"); turned = w[1].equals("even") ? 0 : 1; mixed = -1; break;
             // The next round notes what the chip does.
             case "chip": Chip.start(); break;
             // calls NAME FRAMES: who makes which OpenGL calls in the next frames. Needs -Datw.measure.calls=true, and the game is slow meanwhile.
@@ -153,6 +153,8 @@ public final class Measure implements Runnable {
             case "events": Events.begin(w[1], Double.parseDouble(w[2])); break;
             // factors NAME SECONDS CLASS.FIELD ...: many switches at random at once, see Factors.
             case "factors": Factors.begin(w[1], Double.parseDouble(w[2]), w, 3); break;
+            // samelist NAME: the player list with ListIcons off and on, pixel by pixel and in time, after the next frame.
+            case "samelist": Frames.window = () -> { try { Same.list(w[1]); } catch (Exception | LinkageError failed) { failed.printStackTrace(); say("ERROR samelist " + failed); } }; break;
             // samechat NAME: the chat both ways, after the next frame.
             case "samechat": Frames.window = () -> { try { Same.chat(w[1]); } catch (Exception | LinkageError failed) { say("ERROR samechat " + failed); } }; break;
             // same NAME FRAMES CLASS FIELD: our map painted with that switch off and on in the same frame.
@@ -259,13 +261,21 @@ public final class Measure implements Runnable {
         }
     }
 
-    /** Two lists of steps that take turns every half second, and in the next round the other way round. */
-    private final List<List<String>> mix = Arrays.asList(new ArrayList<String>(), new ArrayList<String>());
+    /** Two lists of steps that take turns every half second, and in the next round the other way round. With "parts" each further list has its turn after one of the first. */
+    private final List<List<String>> mix = java.util.stream.Stream.generate(ArrayList<String>::new).limit(16).collect(java.util.stream.Collectors.toList());
+    private boolean parts;
+    private int place = -1, passed;
     private boolean mixing;
     private int turned, mixed = -1;
 
     private void mix(Minecraft game) {
         int now = (int) (Lobby.at() * 2) + turned & 1;
+        if (parts) {
+            int at = (int) (Lobby.at() * 2), sides = 0;
+            for (List<String> side : mix) if (!side.isEmpty()) sides++;
+            if (at != place) { place = at; passed++; }
+            now = passed % 2 == 0 || sides < 2 ? 0 : 1 + passed / 2 % (sides - 1);
+        }
         if (now == mixed) return;
         Frames.side = mixed = now;
         for (String step : mix.get(now)) try { step(game, step.split(" ")); } catch (Throwable error) { say("ERROR " + step + ": " + error); }

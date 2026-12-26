@@ -5,7 +5,6 @@ import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GlStateManager;
@@ -22,12 +21,14 @@ import org.lwjgl.opengl.GL20;
  */
 public final class AfterShaders {
     private static final List<Runnable> WAITING = new ArrayList<>(), BEHIND = new ArrayList<>();
-    /** Draws everybody of the picture once more, places only. False when there is nobody. */
-    public static BooleanSupplier people = () -> false;
+    /** The pack's depth before people were drawn and after. Of this frame only while {@code peopled}. */
+    private static final int[] AROUND = new int[2];
+    private static int wide, high;
+    private static boolean peopled;
     private static final FloatBuffer VIEW = BufferUtils.createFloatBuffer(16), LENS = BufferUtils.createFloatBuffer(16);
-    private static Field loaded, shadow, depths;
+    private static Field loaded, shadow, depths, width, height;
     private static boolean looked, reached;
-    private static int program = -1;
+    private static int program = -1, people;
 
     private static Runnable first = () -> {};
 
@@ -47,6 +48,8 @@ public final class AfterShaders {
                 shadow = shaders.getField("isShadowPass");
                 depths = shaders.getDeclaredField("dfbDepthTextures");
                 depths.setAccessible(true);
+                width = shaders.getField("renderWidth");
+                height = shaders.getField("renderHeight");
             } catch (ReflectiveOperationException | LinkageError none) {
                 loaded = null;
             }
@@ -99,9 +102,34 @@ public final class AfterShaders {
         where.add(work);
     }
 
+    /** While a pack's own buffers are bound: people are about to be drawn, or are drawn. */
+    public static void people(boolean drawn) {
+        if (!drawn) peopled = false;
+        try {
+            int w = width.getInt(null), h = height.getInt(null);
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE0);
+            if (AROUND[0] == 0 || w != wide || h != high) for (int i = 0; i < 2; i++) {
+                if (AROUND[i] == 0) AROUND[i] = GL11.glGenTextures();
+                GlStateManager.bindTexture(AROUND[i]);
+                // As OptiFine makes the one they are copied from.
+                GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_DEPTH_COMPONENT, w, h, 0, GL11.GL_DEPTH_COMPONENT, GL11.GL_FLOAT, (FloatBuffer) null);
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+            }
+            wide = w;
+            high = h;
+            GlStateManager.bindTexture(AROUND[drawn ? 1 : 0]);
+            GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, w, h);
+            GlStateManager.bindTexture(0);
+            peopled = drawn;
+        } catch (IllegalAccessException closed) { peopled = false; }
+    }
+
     /** Right after the world was drawn, from AfterShadersHook. */
     public static void draw() {
         reached = true;
+        boolean hollow = peopled;
+        peopled = false;
         if (WAITING.isEmpty() && BEHIND.isEmpty()) return;
         List<Runnable> all = new ArrayList<>(WAITING), first = new ArrayList<>(BEHIND);
         WAITING.clear();
@@ -110,8 +138,9 @@ public final class AfterShaders {
         Minecraft.getMinecraft().getFramebuffer().bindFramebuffer(true);
         GL20.glUseProgram(0);
         // First, because it may give the framebuffer another depth buffer.
-        boolean stencil = OccludedPlayerRenderer.prepareStencilBuffer();
-        fillDepth();
+        OccludedPlayerRenderer.prepareStencilBuffer();
+        hollow &= !first.isEmpty();
+        fillDepth(hollow);
         GlStateManager.matrixMode(GL11.GL_PROJECTION);
         GlStateManager.pushMatrix();
         GL11.glLoadMatrix(LENS);
@@ -128,10 +157,9 @@ public final class AfterShaders {
         GlStateManager.enableTexture2D();
         try {
             if (!first.isEmpty()) {
-                boolean hollow = stencil && farPeople();
                 for (Runnable work : first) work.run();
                 if (hollow) {
-                    fillDepth();
+                    fillDepth(false);
                     GlStateManager.depthFunc(GL11.GL_LEQUAL);
                     GlStateManager.enableTexture2D();
                 }
@@ -152,67 +180,6 @@ public final class AfterShaders {
         }
     }
 
-    private static final int PERSON = 0x80;
-
-    /** In our copy of the depth, whatever is a person in the picture becomes as far away as can be. Nothing can be behind it then. */
-    private static boolean farPeople() {
-        GL11.glEnable(GL11.GL_STENCIL_TEST);
-        GL11.glStencilMask(PERSON);
-        GL11.glClearStencil(0);
-        GlStateManager.clear(GL11.GL_STENCIL_BUFFER_BIT);
-        GL11.glStencilFunc(GL11.GL_ALWAYS, PERSON, PERSON);
-        GL11.glStencilOp(GL11.GL_KEEP, GL11.GL_KEEP, GL11.GL_REPLACE);
-        GlStateManager.colorMask(false, false, false, false);
-        GlStateManager.depthMask(false);
-        // The pack drew them with a program of its own, so the depth is the same but for the last digits.
-        GlStateManager.enablePolygonOffset();
-        GlStateManager.doPolygonOffset(-2, -64);
-        boolean some;
-        try { some = people.getAsBoolean(); }
-        finally {
-            GlStateManager.doPolygonOffset(0, 0);
-            GlStateManager.disablePolygonOffset();
-        }
-        if (some) {
-            GL11.glStencilFunc(GL11.GL_EQUAL, PERSON, PERSON);
-            GL11.glStencilOp(GL11.GL_KEEP, GL11.GL_KEEP, GL11.GL_ZERO);
-            GlStateManager.depthMask(true);
-            GlStateManager.depthFunc(GL11.GL_ALWAYS);
-            GlStateManager.disableTexture2D();
-            GlStateManager.disableCull();
-            GlStateManager.disableAlpha();
-            GL11.glDepthRange(1, 1);
-            GlStateManager.matrixMode(GL11.GL_PROJECTION);
-            GlStateManager.pushMatrix();
-            GlStateManager.loadIdentity();
-            GlStateManager.matrixMode(GL11.GL_MODELVIEW);
-            GlStateManager.pushMatrix();
-            GlStateManager.loadIdentity();
-            GL11.glBegin(GL11.GL_QUADS);
-            GL11.glVertex2f(-1, -1);
-            GL11.glVertex2f(1, -1);
-            GL11.glVertex2f(1, 1);
-            GL11.glVertex2f(-1, 1);
-            GL11.glEnd();
-            GlStateManager.matrixMode(GL11.GL_PROJECTION);
-            GlStateManager.popMatrix();
-            GlStateManager.matrixMode(GL11.GL_MODELVIEW);
-            GlStateManager.popMatrix();
-            GL11.glDepthRange(0, 1);
-            GlStateManager.enableAlpha();
-            GlStateManager.enableTexture2D();
-        }
-        GL11.glStencilMask(0xFF);
-        GL11.glStencilOp(GL11.GL_KEEP, GL11.GL_KEEP, GL11.GL_KEEP);
-        GL11.glDisable(GL11.GL_STENCIL_TEST);
-        GlStateManager.colorMask(true, true, true, true);
-        GlStateManager.depthMask(true);
-        GlStateManager.depthFunc(GL11.GL_LEQUAL);
-        GlStateManager.enableCull();
-        GlStateManager.color(1, 1, 1, 1);
-        return some;
-    }
-
     /** Everything drawn next covers the same pixels, but at this share of its distance from the eye. */
     static void nearer(double share) {
         GL11.glLoadIdentity();
@@ -220,8 +187,11 @@ public final class AfterShaders {
         GL11.glMultMatrix(VIEW);
     }
 
-    /** Copies the world's depth out of the pack's texture, which can have another size and format, pixel by pixel. */
-    private static void fillDepth() {
+    /**
+     * Copies the world's depth out of the pack's texture, which can have another size and format, pixel by pixel. Hollow: whatever is a person in the picture
+     * is as far away as can be, so that nothing can be behind it.
+     */
+    private static void fillDepth(boolean hollow) {
         int texture;
         try {
             texture = ((IntBuffer) depths.get(null)).get(0);
@@ -245,6 +215,11 @@ public final class AfterShaders {
         GlStateManager.disableAlpha();
         GlStateManager.disableCull();
         GL20.glUseProgram(program);
+        GL20.glUniform1f(people, hollow ? 1 : 0);
+        if (hollow) for (int i = 0; i < 2; i++) {
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE1 + i);
+            GlStateManager.bindTexture(AROUND[i]);
+        }
         GL11.glBegin(GL11.GL_QUADS);
         GL11.glVertex2f(-1, -1);
         GL11.glVertex2f(1, -1);
@@ -252,6 +227,11 @@ public final class AfterShaders {
         GL11.glVertex2f(-1, 1);
         GL11.glEnd();
         GL20.glUseProgram(0);
+        if (hollow) for (int i = 1; i >= 0; i--) {
+            GlStateManager.setActiveTexture(GL13.GL_TEXTURE1 + i);
+            GlStateManager.bindTexture(0);
+        }
+        GlStateManager.setActiveTexture(GL13.GL_TEXTURE0);
         GlStateManager.colorMask(true, true, true, true);
         GlStateManager.enableAlpha();
         GlStateManager.enableCull();
@@ -260,7 +240,7 @@ public final class AfterShaders {
 
     private static int make() {
         int vertex = shader(GL20.GL_VERTEX_SHADER, "#version 120\nvarying vec2 at;\nvoid main() { at = gl_Vertex.xy * 0.5 + 0.5; gl_Position = vec4(gl_Vertex.xy, 0.0, 1.0); }\n");
-        int fragment = shader(GL20.GL_FRAGMENT_SHADER, "#version 120\nuniform sampler2D depth;\nvarying vec2 at;\nvoid main() { gl_FragColor = vec4(0.0); gl_FragDepth = texture2D(depth, at).r; }\n");
+        int fragment = shader(GL20.GL_FRAGMENT_SHADER, "#version 120\nuniform sampler2D depth, without, with;\nuniform float people;\nvarying vec2 at;\nvoid main() { gl_FragColor = vec4(0.0); gl_FragDepth = people > 0.5 && texture2D(with, at).r < texture2D(without, at).r ? 1.0 : texture2D(depth, at).r; }\n");
         if (vertex == 0 || fragment == 0) return 0;
         int made = GL20.glCreateProgram();
         GL20.glAttachShader(made, vertex);
@@ -270,6 +250,11 @@ public final class AfterShaders {
             System.out.println("[ATW Overlay] Depth copy did not link: " + GL20.glGetProgramInfoLog(made, 500));
             return 0;
         }
+        people = GL20.glGetUniformLocation(made, "people");
+        GL20.glUseProgram(made);
+        String[] names = {"depth", "without", "with"};
+        for (int i = 0; i < 3; i++) GL20.glUniform1i(GL20.glGetUniformLocation(made, names[i]), i);
+        GL20.glUseProgram(0);
         return made;
     }
 

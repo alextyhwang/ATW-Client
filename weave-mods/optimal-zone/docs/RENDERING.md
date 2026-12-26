@@ -109,6 +109,8 @@ Traps:
   looks wrong, because `GL_LIGHTING` itself is right. Ask OpenGL, not the memory, when it matters.
 - What somebody consists of is only sent again when `write` found something new. Whatever a box shows has to be in `Bodies.same` or in the comparison beside it, or the old one stays.
 - Parts that touch lie in one plane. `turn` in the record keeps the game's order there; without it armor has stripes between the legs.
+- With a shader pack no shape comes over a person who stands in front. `AfterShaders.people` copies the pack's depth right before and right after the crowd is drawn; where the two differ is a person, and there our copy of the depth
+  is as far away as can be. Drawing people once more to find them left bright lines at night: many packs shift each picture by part of a pixel.
 - With a shader pack somebody is only read while the picture is drawn: OptiFine leaves out in the shadow map what shines. Whoever has just changed goes the old way into the shadow map for one frame.
 - The shine on armor is drawn where the depth is the same to the last bit. So its corners come out of the same program as the armor's, with a switch, and not out of one of its own.
 - While a shader pack draws, its own framebuffers are bound. `StencilSetup.ready` adds a stencil to whatever is bound, and then the pack draws nothing but black. Ask it only after the pack.

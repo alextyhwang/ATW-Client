@@ -12,4 +12,5 @@ public class VboRegion {
     public native void bufferData(java.nio.ByteBuffer data, VboRange range);
     public native void compactRanges(int most);
     public native void checkVboSize(int least);
+    public native void deleteGlBuffers();
 }
