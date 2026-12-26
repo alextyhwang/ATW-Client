@@ -53,7 +53,8 @@ public final class Bodies {
     /** Leaves out everything but the shape of those who are wholly hidden. Only a test turns it off. */
     public static boolean skip = true;
     private static final long LOOKED = 100_000_000L, SURE = 400_000_000L;
-    private static final double MARGIN = 0.6;
+    private static final long TICK = 50_000_000L;
+    private static final double MARGIN = 0.6, STEP = 0.6;
     /** Without this, shapes behind walls come after the bodies, with a copy of the world's depth. */
     public static boolean early = RenderOptions.CROWD_EARLY;
     /** Whether it is so in this frame, and whether somebody is nothing but a shape. */
@@ -77,7 +78,9 @@ public final class Bodies {
         Atlas.Slot slot;
         /** Closed: solid all round, so from outside its far sides are never seen. */
         boolean flash, solid, shine, closed;
-        boolean same(Piece p) { return turn == p.turn && pose == p.pose && texels == p.texels && color == p.color && shape == p.shape && slot == p.slot && flash == p.flash && solid == p.solid && shine == p.shine && closed == p.closed; }
+        /** Of its six sides those without a hole, and those with one. */
+        int solidSides, openSides = 63;
+        boolean same(Piece p) { return turn == p.turn && pose == p.pose && texels == p.texels && color == p.color && shape == p.shape && slot == p.slot && flash == p.flash && solid == p.solid && shine == p.shine && closed == p.closed && solidSides == p.solidSides && openSides == p.openSides; }
     }
 
     static final class Rig {
@@ -99,6 +102,9 @@ public final class Bodies {
         int limbs;
         boolean shaped;
         long looked;
+        /** The visible ground under them in the world, and until when that holds. */
+        double top;
+        long topped;
         double seenX, seenY, seenZ, eyeX, eyeY, eyeZ;
         float scale, yaw;
         byte flags;
@@ -373,6 +379,21 @@ public final class Bodies {
         return rig.hidden;
     }
 
+    /** The visible ground under somebody, counted like their own place. The world is asked once a tick, for each at a moment of their own. */
+    private static float ground(Rig rig, Later l) {
+        RenderManager view = Minecraft.getMinecraft().getRenderManager();
+        double y = l.y + (l.sneak ? 0.125 : 0);
+        if (now - rig.topped >= 0) {
+            rig.topped = now + TICK - Math.floorMod(now - rig.id * 7_919_000L, TICK);
+            rig.top = Underfoot.top(view.viewerPosX + l.x, view.viewerPosY + y, view.viewerPosZ + l.z);
+        }
+        // Whoever has jumped off since stands on nothing, and whoever fell is in something else.
+        return Underfoot.from(y, view.viewerPosY, rig.top - view.viewerPosY - y > STEP ? Double.NEGATIVE_INFINITY : rig.top);
+    }
+
+    /** How far the edge goes below the soles. The shape ends as much higher, so that behind a wall the edge still runs round it. */
+    private static float rim(Rig rig) { return (GROWN - 1) * 1.5F * rig.scale; }
+
     private static boolean near(double x, double y, double z, double far) { return x * x + y * y + z * z < far * far; }
 
     private static void build(Rig rig, Later l) {
@@ -416,10 +437,11 @@ public final class Bodies {
             if (packed) { if (marking && rig.real && (rig.unseen ? mod.shouldRenderInvisOverlay() : mod.shouldRenderChams())) shape(rig, l, parts, true, true); pack(rig, l, partial); l.body = body; l.swing = swing; l.amount = amount; l.age = age; l.head = head; l.pitch = pitch; return; }
             Clock.in(Clock.BOXES);
             int hidden = 0, marks = 0;
+            float ground = Boxes.NO_GROUND;
             if (shown) {
                 if (!rig.unseen && !first) through = true;
                 gaps |= !whole;
-                if (!rig.unseen && !flat) { OverlayColorResolver.Color color = OverlayColorResolver.colorFor((EntityPlayer) who); hidden = Boxes.color(color.red, color.green, color.blue, FILL); marks = Boxes.SEEN_THROUGH; }
+                if (!rig.unseen && !flat) { OverlayColorResolver.Color color = OverlayColorResolver.colorFor((EntityPlayer) who); hidden = Boxes.color(color.red, color.green, color.blue, FILL); marks = Boxes.SEEN_THROUGH; ground = ground(rig, l); }
                 shape(rig, l, parts, flat, whole);
             }
             if (!whole) { Clock.out(Clock.BOXES); return; }
@@ -431,8 +453,8 @@ public final class Bodies {
                 // Whoever stands so close that the eye could be inside one stays whole.
                 boolean apart = again == 0 && x * x + y * y + z * z > 9 && Direct.apart();
                 Boxes bodies = again == 1 ? frontBodies : Bodies.bodies, shines = again == 1 ? frontShines : Bodies.shines;
-                for (Piece p : rig.pieces) if (p.shine) shines.add(p.shape, poses, p.pose * Pose.SIZE, ticks, p.texels, p.color, hurt && p.flash ? red : plain, 0, p.turn);
-                else (apart && p.closed ? closed : bodies).add(p.shape, poses, p.pose * Pose.SIZE, p.slot.place(), p.texels, p.color, (hurt && p.flash ? red : plain) | (p.solid ? Boxes.SOLID << 24 : 0), hidden, p.turn);
+                for (Piece p : rig.pieces) if (p.shine) shines.add(p.shape, poses, p.pose * Pose.SIZE, ticks, p.texels, p.color, hurt && p.flash ? red : plain, 0, p.turn, ground);
+                else (apart && p.closed ? closed : bodies).add(p.shape, poses, p.pose * Pose.SIZE, p.slot.place(), p.texels, p.color, (hurt && p.flash ? red : plain) | (p.solid ? Boxes.SOLID << 24 : 0), hidden, p.turn, ground);
             }
             if (rig.hat >= 0) hang(l, rig.hat, 0, rig.brim, plain);
             // The third matrix is the right arm. Only the body itself bends down by another 0.2, what it holds does not.
@@ -448,38 +470,44 @@ public final class Bodies {
     /** Whether the graphics chip knows what they consist of. Tells it when that is new. */
     private static boolean settled(Rig rig) {
         if (people.known(rig.still)) return people.fits();
-        int solid = 0, shine = 0, shape = 0, all = rig.pieces.length;
-        for (Piece p : rig.pieces) if (p.shine) shine++; else if (p.closed) solid++;
+        int shape = 0;
+        int[] many = new int[5];
+        for (Piece p : rig.pieces) many[kind(p)]++;
         if (rig.real) for (int i = 0; i < 6; i++) {
             Shape[] shapes = shapes(rig.bones[6 + i]);
             if (shapes == null) return false;
             shape += shapes.length;
         }
-        if (!people.write(rig.still, solid, all - solid - shine, shine, shape)) { full = true; return false; }
+        if (!people.write(rig.still, many[0], many[1], many[2], many[3], many[4], shape)) { full = true; return false; }
         rig.shaped = rig.real;
         rig.limbs = 6;
         for (int part : rig.parts) rig.limbs = Math.max(rig.limbs, part + 1);
-        for (int go = 0; go < 3; go++) for (Piece p : rig.pieces) if (go == (p.shine ? 2 : p.closed ? 0 : 1))
-            people.box(p.shape, rig.moved[p.pose * 3], rig.moved[p.pose * 3 + 1], rig.moved[p.pose * 3 + 2], p.shine ? 0 : p.slot.place(), p.texels, p.color, rig.parts[p.pose], p.solid ? Boxes.SOLID : 0, p.flash, p.turn);
-        if (rig.real) for (int i = 0; i < 6; i++) for (Shape shape1 : shapes(rig.bones[6 + i])) people.box(shape1, 0, 0, 0, 0, 0, 0, i, 0, false, 0);
+        for (int go = 0; go < many.length; go++) for (Piece p : rig.pieces) if (go == kind(p))
+            people.box(p.shape, rig.moved[p.pose * 3], rig.moved[p.pose * 3 + 1], rig.moved[p.pose * 3 + 2], p.shine ? 0 : p.slot.place(), p.texels, p.color, rig.parts[p.pose], p.solid ? Boxes.SOLID : 0, p.flash, p.turn, p.solidSides, p.openSides);
+        if (rig.real) for (int i = 0; i < 6; i++) for (Shape shape1 : shapes(rig.bones[6 + i])) people.box(shape1, 0, 0, 0, 0, 0, 0, i, 0, false, 0, 0, 0);
         return people.fits();
     }
+
+    /** Their order in {@link People.Place}. */
+    private static int kind(Piece p) { return p.shine ? 4 : p.closed ? 0 : p.openSides == 0 ? 1 : p.solidSides != 0 ? 2 : 3; }
 
     /** Where they stand and how their parts are turned; {@link CrowdMetal} does the rest. */
     private static void person(Rig rig, Later l, float body, float partial, boolean shown, boolean whole) {
         EntityLivingBase who = rig.who;
         boolean hurt = who.hurtTime > 0;
         if (hurt && whole) flash(rig, partial);
+        float ground = 0;
         int fill = 0, edge = 0, plain = Boxes.state(l.block, l.sky, 0, 0);
         if (shown) {
             gaps |= !whole;
+            ground = ground(rig, l);
             OverlayColorResolver.Color color = OverlayColorResolver.colorFor((EntityPlayer) who), dark = color.darker();
             fill = Boxes.color(color.red, color.green, color.blue, walls == FLAT ? SHAPE : 0);
             edge = walls == EDGE_ONLY ? Boxes.color(color.red, color.green, color.blue, 1) : Boxes.color(dark.red, dark.green, dark.blue, EDGE);
         }
         float lift = LIFT - (rig.sneaks ? 0.2F : 0);
         people.person(rig.still, (float) l.x, (float) l.y + rig.scale * lift, (float) l.z, rig.scale, body, (float) l.y + rig.scale * LIFT, Boxes.state(l.block, l.sky, hurt ? 1 : 0, whole ? 0 : Boxes.WHOLE),
-                who.ticksExisted & 0xFFFF | (int) (partial * 65535) << 16, fill, edge, whole, l.x * l.x + l.y * l.y + l.z * l.z <= 9 || !Direct.apart(), shown);
+                who.ticksExisted & 0xFFFF | (int) (partial * 65535) << 16, fill, edge, ground, ground + rim(rig), whole, l.x * l.x + l.y * l.y + l.z * l.z <= 9, Direct.apart(), Direct.sides, shown);
         for (int i = 0; i < rig.limbs; i++) {
             ModelRenderer p = rig.bones[i];
             people.part(p.rotationPointX * PIXEL + p.offsetX, p.rotationPointY * PIXEL + p.offsetY, p.rotationPointZ * PIXEL + p.offsetZ, p.rotateAngleX, p.rotateAngleY, p.rotateAngleZ);
@@ -514,10 +542,12 @@ public final class Bodies {
         int fill = Boxes.color(color.red, color.green, color.blue, rig.unseen ? UNSEEN_FILL : !flat ? FILL : walls == FLAT ? SHAPE : 0);
         int edge = flat && walls == EDGE_ONLY ? Boxes.color(color.red, color.green, color.blue, 1) : Boxes.color(dark.red, dark.green, dark.blue, rig.unseen ? UNSEEN_EDGE : EDGE);
         float x = (float) l.x, y = (float) l.y + rig.scale * LIFT, z = (float) l.z;
+        // The invisible are drawn over everything, the ground too.
+        float ground = rig.unseen ? Boxes.NO_GROUND : ground(rig, l), inner = rig.unseen ? ground : ground + rim(rig);
         // The first six matrices are the plain parts; around each lies its outer layer.
         for (int i = 0; i < 6; i++) for (Shape shape : shapes(parts[6 + i])) {
-            fills.plain(shape, poses, i * Pose.SIZE, 1, x, y, z, fill, state);
-            edges.plain(shape, poses, i * Pose.SIZE, GROWN, x, y, z, edge, state);
+            fills.plain(shape, poses, i * Pose.SIZE, 1, x, y, z, fill, state, inner);
+            edges.plain(shape, poses, i * Pose.SIZE, GROWN, x, y, z, edge, state, ground);
         }
     }
 
@@ -1022,7 +1052,11 @@ public final class Bodies {
                 // A second layer nobody has painted.
                 if (cover != null && cover.empty(shape, part.textureWidth, part.textureHeight)) continue;
                 Piece piece = new Piece();
-                piece.closed = cover != null && color >>> 24 == 255 && cover.solid(shape, part.textureWidth, part.textureHeight);
+                if (cover != null) {
+                    if (color >>> 24 == 255) piece.solidSides = cover.solidSides(shape, part.textureWidth, part.textureHeight);
+                    piece.openSides = 63 & ~piece.solidSides & ~cover.emptySides(shape, part.textureWidth, part.textureHeight);
+                }
+                piece.closed = piece.solidSides == 63;
                 piece.pose = pose;
                 piece.turn = base > 5 || base < 2 ? 0 : 1 + (base & 1);
                 piece.shape = shape;

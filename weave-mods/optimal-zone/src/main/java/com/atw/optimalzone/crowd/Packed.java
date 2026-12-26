@@ -121,11 +121,11 @@ final class Packed {
             place.runs[last + 5] = 1;
             place.many++;
         }
-        boxes.add(shape, m, at, slot, texels, color, state, 0, turn);
+        boxes.add(shape, m, at, slot, texels, color, state, 0, turn, Boxes.NO_GROUND);
     }
 
     static void shine(Place place, Shape shape, float[] m, int at, int ticks, int texels, int color, int state, int turn) {
-        shines.add(shape, m, at, ticks, texels, color, state, 0, turn);
+        shines.add(shape, m, at, ticks, texels, color, state, 0, turn, Boxes.NO_GROUND);
         place.shines++;
     }
 

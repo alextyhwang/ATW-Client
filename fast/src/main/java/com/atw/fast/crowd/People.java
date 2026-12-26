@@ -17,6 +17,7 @@ import java.util.Arrays;
  * 48  ushort2     texels of the atlas for one of the model, in 1/256
  * 52  ubyte4      color
  * 56  ubyte4      its part, marks ({@link Boxes#SOLID}), 255 when it flashes with a hit
+ * 60  ubyte4      which sides have no hole, and which have one, a bit each; the others show nothing
  * a person, {@link #PERSON} bytes
  *  0  float4      from the eye to where their parts hang, and their scale
  * 16  float2      cosine and sine of the way they face
@@ -25,19 +26,24 @@ import java.util.Arrays;
  * 32  ubyte4 x 2  color of their shape and of its edge
  * 40  uint        the first of their parts
  * 44  float       the height their edge grows around
+ * 48  float x 2   the ground for the edge of their shape and for the shape itself, as in {@link Boxes}, and two empty ones
  * a part, {@link #PART} bytes: float4 where it hangs, float4 how it is turned around x y z, both with an empty end
  * a list: a box in the lower 16 bits, a person in the upper
  * </pre>
  */
 public final class People {
-    public static final int STILL = 64, PERSON = 48, PART = 32, MOST = 1 << 16;
+    public static final int STILL = 64, PERSON = 64, PART = 32, MOST = 1 << 16;
     private static final int STILL_INTS = STILL / 4, PERSON_INTS = PERSON / 4;
 
-    /** Where somebody's boxes lie. Solid ones first, then the others, those that shine, and those of the shape. */
+    /**
+     * Where somebody's boxes lie: solid ones first, then those with solid sides only, with both kinds of sides, with holes on all they have, those that shine, and those of
+     * the shape.
+     */
     public static final class Place {
         /** The table it lies in, and whether what lies there is still true. */
         int at, room, written = -1, age = -1;
-        int solid, open, shines, shape;
+        int solid, plain, both, holes, shines, shape;
+        int open() { return plain + both + holes; }
     }
 
     /** One list of a frame. */
@@ -59,11 +65,12 @@ public final class People {
     private int[] persons = new int[128 * PERSON_INTS];
     private float[] parts = new float[1024 * 8];
     private int many, turned;
-    public final Pairs solid = new Pairs(), open = new Pairs(), shines = new Pairs(), shape = new Pairs();
+    /** solid: from outside only the three sides toward the eye. sides: the sides without a hole. open: the sides with one, or all of a box where nobody tells sides apart. */
+    public final Pairs solid = new Pairs(), sides = new Pairs(), open = new Pairs(), shines = new Pairs(), shape = new Pairs();
 
     private static ByteBuffer room(int bytes) { return ByteBuffer.allocateDirect(bytes).order(ByteOrder.LITTLE_ENDIAN); }
 
-    public void begin() { many = turned = solid.end = open.end = shines.end = shape.end = 0; }
+    public void begin() { many = turned = solid.end = sides.end = open.end = shines.end = shape.end = 0; }
 
     /** Everybody has to be written again. */
     public void clear() { boxes = 0; age++; dirtyFrom = Integer.MAX_VALUE; dirtyTo = 0; }
@@ -72,8 +79,8 @@ public final class People {
     public static void forget(Place p) { p.age = -1; }
 
     /** Now {@link #box} has to be called for each of these, in this order. False when there is no room in this frame. */
-    public boolean write(Place p, int solid, int open, int shines, int shape) {
-        int all = solid + open + shines + shape;
+    public boolean write(Place p, int solid, int plain, int both, int holes, int shines, int shape) {
+        int all = solid + plain + both + holes + shines + shape;
         // Who changes often keeps their place, only its age says that it is old.
         if (p.room < all || p.written != age) {
             if (boxes + all > MOST) return false;
@@ -89,7 +96,7 @@ public final class People {
                 stills = still.asIntBuffer();
             }
         }
-        p.solid = solid; p.open = open; p.shines = shines; p.shape = shape;
+        p.solid = solid; p.plain = plain; p.both = both; p.holes = holes; p.shines = shines; p.shape = shape;
         p.age = age;
         next = p.at;
         dirtyFrom = Math.min(dirtyFrom, p.at);
@@ -99,31 +106,37 @@ public final class People {
 
     private int next;
 
-    public void box(Shape s, float movedX, float movedY, float movedZ, int slot, int texels, int color, int part, int marks, boolean flash, int turn) {
+    public void box(Shape s, float movedX, float movedY, float movedZ, int slot, int texels, int color, int part, int marks, boolean flash, int turn, int solidSides, int openSides) {
         int i = next++ * STILL_INTS;
         IntBuffer d = stills;
         d.put(i, bits(s.x)).put(i + 1, bits(s.y)).put(i + 2, bits(s.z)).put(i + 3, bits(s.w)).put(i + 4, bits(s.h)).put(i + 5, bits(s.d));
         d.put(i + 6, bits(movedX)).put(i + 7, bits(movedY)).put(i + 8, bits(movedZ));
-        d.put(i + 9, slot).put(i + 10, s.texture).put(i + 11, s.size | turn << 24).put(i + 12, texels).put(i + 13, color).put(i + 14, part | marks << 8 | (flash ? 255 << 16 : 0)).put(i + 15, 0);
+        d.put(i + 9, slot).put(i + 10, s.texture).put(i + 11, s.size | turn << 24).put(i + 12, texels).put(i + 13, color).put(i + 14, part | marks << 8 | (flash ? 255 << 16 : 0)).put(i + 15, solidSides | openSides << 8);
     }
 
     private static int bits(float value) { return Float.floatToRawIntBits(value); }
 
-    /** Somebody of this frame; {@link #part} for each of their parts comes next. near: the eye could be inside one of their boxes, so all sides are drawn. */
-    public void person(Place p, float x, float y, float z, float scale, float yaw, float middle, int state, int ticks, int fill, int edge, boolean whole, boolean near, boolean shaped) {
+    /** Somebody of this frame; {@link #part} for each of their parts comes next. near: the eye could be inside one of their boxes, so all sides are drawn. apart: whoever draws has a way for solid boxes; bySide: and tells sides apart. */
+    public void person(Place p, float x, float y, float z, float scale, float yaw, float middle, int state, int ticks, int fill, int edge, float ground, float inner, boolean whole, boolean near, boolean apart, boolean bySide, boolean shaped) {
         int i = many * PERSON_INTS;
         if (i == persons.length) persons = Arrays.copyOf(persons, i * 2);
         int[] d = persons;
         float turn = (180 - yaw) * (float) (Math.PI / 180);
         d[i] = bits(x); d[i + 1] = bits(y); d[i + 2] = bits(z); d[i + 3] = bits(scale);
         d[i + 4] = bits(Pose.cos(turn)); d[i + 5] = bits(Pose.sin(turn));
-        d[i + 6] = state; d[i + 7] = ticks; d[i + 8] = fill; d[i + 9] = edge; d[i + 10] = turned; d[i + 11] = bits(middle);
+        d[i + 6] = state; d[i + 7] = ticks; d[i + 8] = fill; d[i + 9] = edge; d[i + 10] = turned; d[i + 11] = bits(middle); d[i + 12] = bits(ground); d[i + 13] = bits(inner);
         if (whole) {
-            (near ? open : solid).add(p.at, p.solid, many);
-            open.add(p.at + p.solid, p.open, many);
-            shines.add(p.at + p.solid + p.open, p.shines, many);
+            if (apart && bySide) {
+                (near ? sides : solid).add(p.at, p.solid, many);
+                sides.add(p.at + p.solid, p.plain + p.both, many);
+                open.add(p.at + p.solid + p.plain, p.both + p.holes, many);
+            } else if (apart && !near) {
+                solid.add(p.at, p.solid, many);
+                open.add(p.at + p.solid, p.open(), many);
+            } else open.add(p.at, p.solid + p.open(), many);
+            shines.add(p.at + p.solid + p.open(), p.shines, many);
         }
-        if (shaped) shape.add(p.at + p.solid + p.open + p.shines, p.shape, many);
+        if (shaped) shape.add(p.at + p.solid + p.open() + p.shines, p.shape, many);
         many++;
     }
 

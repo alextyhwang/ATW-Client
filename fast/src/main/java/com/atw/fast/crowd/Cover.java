@@ -35,12 +35,22 @@ public final class Cover {
     /** No side of the box has a hole. */
     public boolean solid(Shape box, float modelWidth, float modelHeight) { return each(solid, box, modelWidth, modelHeight); }
 
-    private boolean each(int[] of, Shape box, float modelWidth, float modelHeight) {
+    /** The sides without a hole, a bit each in the order of {@link Shape#mesh}. */
+    public int solidSides(Shape box, float modelWidth, float modelHeight) { return sides(solid, box, modelWidth, modelHeight); }
+    /** The sides that show nothing. */
+    public int emptySides(Shape box, float modelWidth, float modelHeight) { return sides(empty, box, modelWidth, modelHeight); }
+
+    private int sides(int[] of, Shape box, float modelWidth, float modelHeight) {
         float x = width / modelWidth, y = height / modelHeight;
+        int all = 0;
         for (int side = 0; side < 6; side++) {
             float[] s = box.side(side);
-            if (!all(of, s[0] * x, s[1] * y, s[2] * x, s[3] * y)) return false;
+            if (all(of, s[0] * x, s[1] * y, s[2] * x, s[3] * y)) all |= 1 << side;
         }
-        return true;
+        return all;
+    }
+
+    private boolean each(int[] of, Shape box, float modelWidth, float modelHeight) {
+        return sides(of, box, modelWidth, modelHeight) == 63;
     }
 }
