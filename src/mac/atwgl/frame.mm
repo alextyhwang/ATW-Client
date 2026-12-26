@@ -121,7 +121,7 @@ void Frame::encode(id<MTLRenderCommandEncoder> e,const Pass& p,const Job& j) {
         if (x1<=x0 || y1<=y0) continue;
         if (!last || last->pipeline!=d.pipeline) [e setRenderPipelineState:d.pipeline];
         if (!last || last->depth!=d.depth) [e setDepthStencilState:d.depth];
-        if (!last || last->reference!=d.reference) [e setStencilReferenceValue:d.reference];
+        if (!last || last->reference!=d.reference || last->referenceBack!=d.referenceBack) [e setStencilFrontReferenceValue:d.reference backReferenceValue:d.referenceBack];
         if (!last || last->cull!=d.cull) [e setCullMode:d.cull==0?MTLCullModeNone:d.cull==1?MTLCullModeBack:MTLCullModeFront];
         if (!last || last->bias!=d.bias || last->slope!=d.slope) [e setDepthBias:d.bias slopeScale:d.slope clamp:0];
         if (!last || last->behind!=d.behind || memcmp(last->view,d.view,sizeof d.view)) [e setViewport:{double(d.view[0]),double(d.view[1]),double(d.view[2]),double(d.view[3]),d.behind?1.0:0.0,1}];

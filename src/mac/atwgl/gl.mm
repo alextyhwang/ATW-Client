@@ -140,7 +140,7 @@ struct ProgramObject {
 struct State {
     bool alpha=false,blend=false,depth=false,cull=false,fog=false,lighting=false,stencil=false,scissor=false,offset=false,rescale=false,normalize=false,material=false,light[8]={},tex[8]={};
     unsigned src=1,dst=0,sa=1,da=0,alphaFunc=GL_ALWAYS,depthFunc=GL_LESS,cullFace=GL_BACK,fogMode=GL_EXP,stencilFunc=GL_ALWAYS,fail=GL_KEEP,zfail=GL_KEEP,zpass=GL_KEEP,shade=GL_SMOOTH;
-    float cutoff=0,slope=0,units=0,line=1,clear[4]={0,0,0,0},z=1; int reference=0,stencilClear=0; unsigned read=~0u,written=~0u; bool depthWrite=true; uint8_t mask=15;
+    float cutoff=0,slope=0,units=0,line=1,clear[4]={0,0,0,0},z=1; int reference=0,referenceBack=0,stencilClear=0; unsigned stencilBack=GL_ALWAYS,readBack=~0u,read=~0u,written=~0u; bool depthWrite=true; uint8_t mask=15;
     int view[4]={0,0,1,1},scissorBox[4]={0,0,1,1};
     V4 color{1,1,1,1},normal{0,0,1,0},uv[8]; V4 fogColor{0,0,0,0}; float density=1,start=0,end=1; LightState lights[8]; V4 ambient{.2f,.2f,.2f,1},matAmbient{.2f,.2f,.2f,1},matDiffuse{.8f,.8f,.8f,1};
     unsigned matrixMode=GL_MODELVIEW,unit=0,materialOf=GL_AMBIENT_AND_DIFFUSE; Texture* bound[8]={};
@@ -351,7 +351,7 @@ id<MTLDepthStencilState> depthState(const Depth& k) { struct Same { Depth k; uin
 id<MTLDepthStencilState> depthOf(const Depth& k) {
     auto& r=depths[key(k)]; if (r) return r;
     auto d=[MTLDepthStencilDescriptor new]; d.depthCompareFunction=k.test?compare(k.func):MTLCompareFunctionAlways; d.depthWriteEnabled=k.test&&k.write;
-    if (k.on) { auto f=[MTLStencilDescriptor new]; f.stencilCompareFunction=compare(k.stencil); f.stencilFailureOperation=operation(k.fail); f.depthFailureOperation=operation(k.zfail); f.depthStencilPassOperation=operation(k.pass); f.readMask=k.read; f.writeMask=k.written; d.frontFaceStencil=d.backFaceStencil=f; }
+    if (k.on) { auto f=[MTLStencilDescriptor new]; f.stencilCompareFunction=compare(k.stencil); f.stencilFailureOperation=operation(k.fail); f.depthFailureOperation=operation(k.zfail); f.depthStencilPassOperation=operation(k.pass); f.readMask=k.read; f.writeMask=k.written; d.frontFaceStencil=d.backFaceStencil=f; if (k.two) { f=[f copy]; f.stencilCompareFunction=compare(k.stencilBack); f.readMask=k.readBack; d.backFaceStencil=f; } }
     return r=[frame.dev newDepthStencilStateWithDescriptor:d];
 }
 
@@ -412,7 +412,7 @@ bool screenWide(const Draw& d,const Layout& l) {
     return seen==15;
 }
 Draw wipe(float z,int stencil,int w,int h) {
-    Draw d; memset(&d,0,sizeof d); Look k; memset(&k,0,sizeof k); k.program=~0u; k.color=3; k.colors=1; d.pipeline=pipeline(k); d.recipe=lastBuilt; d.own=-1; Depth q; memset(&q,0,sizeof q); q.test=1; q.func=GL_ALWAYS; q.write=1; q.on=1; q.stencil=GL_ALWAYS; q.fail=q.zfail=q.pass=GL_REPLACE; q.read=q.written=255; d.reference=stencil; d.depth=depthState(q);
+    Draw d; memset(&d,0,sizeof d); Look k; memset(&k,0,sizeof k); k.program=~0u; k.color=3; k.colors=1; d.pipeline=pipeline(k); d.recipe=lastBuilt; d.own=-1; Depth q; memset(&q,0,sizeof q); q.test=1; q.func=GL_ALWAYS; q.write=1; q.on=1; q.stencil=GL_ALWAYS; q.fail=q.zfail=q.pass=GL_REPLACE; q.read=q.written=255; d.reference=d.referenceBack=stencil; d.depth=depthState(q);
     Builtin b{}; b.cutoff=z; auto at=frame.room(sizeof b,256); memcpy(at.cpu,&b,sizeof b); d.builtin=at.b; d.builtinAt=at.at; d.view[2]=d.scissor[2]=w; d.view[3]=d.scissor[3]=h; d.count=3; d.instances=1; d.layer=Draw::ODD; return d;
 }
 /** Somebody looks at the game's picture after its frame has gone straight to the window. */
@@ -468,7 +468,7 @@ void finish(Draw& d,Layout& l,uint32_t whole) {
         if ((frame.better&4) && !(k.fixed&(2048|4096|8192))) k.fixed|=16384;
         if (t0) put(0,s.bound[0]); if (t1) { if (!t0) { d.tex[0]=white.t; d.sampler[0]=sampler(white); } put(1,s.bound[1]); }
     }
-    Depth z; memset(&z,0,sizeof z); z.test=s.depth&&to.depth; if (z.test) { z.func=s.depthFunc; z.write=s.depthWrite; } if (s.stencil&&to.depth) { z.on=1; z.stencil=s.stencilFunc; z.fail=s.fail; z.zfail=s.zfail; z.pass=s.zpass; z.read=s.read; z.written=s.written; }
+    Depth z; memset(&z,0,sizeof z); z.test=s.depth&&to.depth; if (z.test) { z.func=s.depthFunc; z.write=s.depthWrite; } if (s.stencil&&to.depth) { z.on=1; z.stencil=s.stencilFunc; z.fail=s.fail; z.zfail=s.zfail; z.pass=s.zpass; z.read=s.read; z.written=s.written; if (s.stencilBack!=s.stencilFunc || uint8_t(s.readBack)!=z.read) { z.two=1; z.stencilBack=s.stencilBack; z.readBack=s.readBack; } }
     bool few=!z.on && !logic && sparse(d,l,k,t0Bound(),to);
     d.pipeline=pipeline(k); if (!d.pipeline) return; d.recipe=lastBuilt; d.own=program?programs[program].code.own:-1; if (d.own>=0 && !(d.count==4 && d.instances==1 && !s.scissor && s.view[0]==0 && s.view[1]==0 && s.view[2]==to.w && s.view[3]==to.h && !s.blend && s.mask==15 && screenWide(d,l))) d.own=-1; d.depth=depthState(z); auto b=builtin(); d.builtin=b.b; d.builtinAt=b.at;
     memcpy(d.view,s.view,sizeof d.view); if (s.scissor) memcpy(d.scissor,s.scissorBox,sizeof d.scissor); else { d.scissor[0]=d.scissor[1]=0; d.scissor[2]=to.w; d.scissor[3]=to.h; }
@@ -566,7 +566,7 @@ void clear(unsigned what) {
     bool full=!s.scissor||(s.scissorBox[0]<=0&&s.scissorBox[1]<=0&&s.scissorBox[2]>=to.w&&s.scissorBox[3]>=to.h); auto& p=frame.pass(to);
     if (p.from==frame.draws.size() && full && (!color||s.mask==15) && (!depth||(what&GL_DEPTH_BUFFER_BIT))) { if (color) { p.clearColor=true; memcpy(p.color,s.clear,16); } if (depth) { p.clearDepth=true; p.z=s.z; p.stencil=s.stencilClear; } return; }
     Draw d; memset(&d,0,sizeof d); Look k; memset(&k,0,sizeof k); k.program=~0u; k.mask=color?s.mask:0; k.color=to.depth?1:0; k.colors=(to.color[0]?1:0)+(to.color[1]?1:0);
-    Depth z; memset(&z,0,sizeof z); if (depth && (what&GL_DEPTH_BUFFER_BIT)) { z.test=1; z.func=GL_ALWAYS; z.write=s.depthWrite; } if (depth && (what&GL_STENCIL_BUFFER_BIT)) { z.on=1; z.stencil=GL_ALWAYS; z.fail=z.zfail=z.pass=GL_REPLACE; z.read=255; z.written=s.written; d.reference=s.stencilClear; }
+    Depth z; memset(&z,0,sizeof z); if (depth && (what&GL_DEPTH_BUFFER_BIT)) { z.test=1; z.func=GL_ALWAYS; z.write=s.depthWrite; } if (depth && (what&GL_STENCIL_BUFFER_BIT)) { z.on=1; z.stencil=GL_ALWAYS; z.fail=z.zfail=z.pass=GL_REPLACE; z.read=255; z.written=s.written; d.reference=d.referenceBack=s.stencilClear; }
     d.pipeline=pipeline(k); d.recipe=lastBuilt; d.own=-1; d.depth=depthState(z); Builtin b{}; b.color=V4{s.clear[0],s.clear[1],s.clear[2],s.clear[3]}; b.cutoff=s.z; auto at=frame.room(sizeof b,256); memcpy(at.cpu,&b,sizeof b); d.builtin=at.b; d.builtinAt=at.at;
     d.view[2]=to.w; d.view[3]=to.h; if (s.scissor) memcpy(d.scissor,s.scissorBox,sizeof d.scissor); else { d.scissor[2]=to.w; d.scissor[3]=to.h; } d.count=3; d.instances=1; frame.draws.push_back(d);
 }
@@ -610,7 +610,8 @@ API void glLineWidth(GLfloat w) { LISTED(glLineWidth(w)); s.line=std::min(w,16.f
 API void glPolygonOffset(GLfloat f,GLfloat u) { LISTED(glPolygonOffset(f,u)); s.slope=f; s.units=u; }
 API void glPolygonMode(GLenum,GLenum m) { if (m!=GL_FILL) doubt("polygon mode"); }
 API void glHint(GLenum,GLenum) {}
-API void glStencilFunc(GLenum f,GLint r,GLuint m) { s.stencilFunc=f; s.reference=r; s.read=m; }
+API void glStencilFunc(GLenum f,GLint r,GLuint m) { s.stencilFunc=s.stencilBack=f; s.reference=s.referenceBack=r; s.read=s.readBack=m; }
+API void glStencilFuncSeparate(GLenum side,GLenum f,GLint r,GLuint m) { if (side!=GL_BACK) { s.stencilFunc=f; s.reference=r; s.read=m; } if (side!=GL_FRONT) { s.stencilBack=f; s.referenceBack=r; s.readBack=m; } }
 API void glStencilOp(GLenum f,GLenum z,GLenum p) { s.fail=f; s.zfail=z; s.zpass=p; }
 API void glStencilMask(GLuint m) { s.written=m; }
 API void glClearStencil(GLint v) { s.stencilClear=v; }
@@ -633,7 +634,7 @@ API void glPopAttrib(void) {
     if (m&GL_COLOR_BUFFER_BIT) { n.alpha=o.alpha;n.alphaFunc=o.alphaFunc;n.cutoff=o.cutoff;n.blend=o.blend;n.src=o.src;n.dst=o.dst;n.sa=o.sa;n.da=o.da;n.mask=o.mask; memcpy(n.clear,o.clear,sizeof n.clear); }
     if (m&GL_DEPTH_BUFFER_BIT) { n.depth=o.depth;n.depthFunc=o.depthFunc;n.depthWrite=o.depthWrite;n.z=o.z; } if (m&GL_VIEWPORT_BIT) memcpy(n.view,o.view,sizeof n.view); if (m&GL_TRANSFORM_BIT) n.matrixMode=o.matrixMode; if (m&GL_CURRENT_BIT) { n.color=o.color;n.normal=o.normal; for (int i=0;i<8;++i) n.uv[i]=o.uv[i]; }
     if (m&GL_TEXTURE_BIT) { n.unit=o.unit; memcpy(n.bound,o.bound,sizeof n.bound); memcpy(n.tex,o.tex,sizeof n.tex); } if (m&GL_LIGHTING_BIT) { n.lighting=o.lighting;n.material=o.material;n.shade=o.shade;n.ambient=o.ambient; memcpy(n.light,o.light,sizeof n.light); for (int i=0;i<8;++i) n.lights[i]=o.lights[i]; }
-    if (m&GL_FOG_BIT) { n.fog=o.fog;n.fogMode=o.fogMode;n.fogColor=o.fogColor;n.start=o.start;n.end=o.end;n.density=o.density; } if (m&GL_STENCIL_BUFFER_BIT) { n.stencil=o.stencil;n.stencilFunc=o.stencilFunc;n.reference=o.reference;n.read=o.read;n.written=o.written;n.fail=o.fail;n.zfail=o.zfail;n.zpass=o.zpass;n.stencilClear=o.stencilClear; }
+    if (m&GL_FOG_BIT) { n.fog=o.fog;n.fogMode=o.fogMode;n.fogColor=o.fogColor;n.start=o.start;n.end=o.end;n.density=o.density; } if (m&GL_STENCIL_BUFFER_BIT) { n.stencil=o.stencil;n.stencilFunc=o.stencilFunc;n.reference=o.reference;n.read=o.read;n.stencilBack=o.stencilBack;n.referenceBack=o.referenceBack;n.readBack=o.readBack;n.written=o.written;n.fail=o.fail;n.zfail=o.zfail;n.zpass=o.zpass;n.stencilClear=o.stencilClear; }
     if (m&GL_SCISSOR_BIT) { n.scissor=o.scissor; memcpy(n.scissorBox,o.scissorBox,sizeof n.scissorBox); } if (m&GL_POLYGON_BIT) { n.cull=o.cull;n.cullFace=o.cullFace;n.offset=o.offset;n.slope=o.slope;n.units=o.units; } if (m&GL_LINE_BIT) n.line=o.line;
     s=n; dirty=true;
 }
@@ -790,7 +791,8 @@ API void glAttachShader(GLuint p,GLuint n) { programs[p].shaders.push_back(n); }
 API void glDetachShader(GLuint p,GLuint n) { auto& v=programs[p].shaders; v.erase(std::remove(v.begin(),v.end(),n),v.end()); }
 API void glGetAttachedShaders(GLuint p,GLsizei m,GLsizei* n,GLuint* o) { auto& v=programs[p].shaders; int k=std::min<int>(m,v.size()); for (int i=0;i<k;++i) o[i]=v[i]; if (n) *n=k; }
 API void glBindAttribLocation(GLuint p,GLuint i,const GLchar* n) { programs[p].places[n]=i; }
-API void glLinkProgram(GLuint n) { ready(); auto& p=programs[n]; std::string v,f; for (auto i:p.shaders) (shaders[i].type==GL_VERTEX_SHADER?v:f)+=shaders[i].source; p.code=glsl::link(v,f,p.places); p.linked=p.code.error.empty(); if (!p.linked) doubt("a shader is not understood: "+p.code.error);
+API void glLinkProgram(GLuint n) { ready(); auto& p=programs[n]; std::string v,f; for (auto i:p.shaders) (shaders[i].type==GL_VERTEX_SHADER?v:f)+=shaders[i].source; p.code=glsl::link(v,f,p.places); p.linked=p.code.error.empty(); // One with corners only is refused: our mods then draw the way the game does.
+    if (!p.linked && !f.empty()) doubt("a shader is not understood: "+p.code.error);
     p.values.assign(std::max(16,p.code.bytes),0); for (auto& u:p.code.uniforms) memcpy(p.values.data()+u.offset,u.first.data(),std::min(u.first.size()*4,size_t(u.size))); p.units.assign(p.code.samplers.size(),0); p.dirty=true; p.hash=hashOf(p.code.source);
     // Built from now on, beside the loading: the game links long before its first draw. So the list is enough, the texts need not come with it.
     if (p.linked) for (auto& r:known) if (r.code==p.hash) prepare(r,p.code.source);
@@ -878,7 +880,7 @@ bool handDirect(const char* list,size_t listed,const char* records,size_t record
     Target to=where(); if (!to.color[0] || to.color[1] || !to.depth) return false; Piece own{}; if (bytes) { own=frame.room(bytes,256); memcpy(own.cpu,records,bytes); } auto constants=builtin();
     for (int i=0;i<n;++i) { auto& x=e[i]; Draw d; memset(&d,0,sizeof d);
         if (!x.recipe) { d=wipe(0,0,to.w,to.h); Depth q; memset(&q,0,sizeof q); q.on=1; q.stencil=GL_ALWAYS; q.fail=q.zfail=q.pass=GL_REPLACE; q.read=q.written=255; d.depth=depthState(q); d.layer=Draw::ODD; }
-        else { auto& q=directs[x.recipe-1]; d.pipeline=pipes[i]; d.recipe=q.recipe; d.own=-1; d.depth=q.depth; d.cull=q.cull; d.layer=q.layer; d.reference=x.reference; d.kind=x.kind; d.count=x.corners; d.first=x.first; d.instances=x.instances; d.builtin=constants.b; d.builtinAt=constants.at;
+        else { auto& q=directs[x.recipe-1]; d.pipeline=pipes[i]; d.recipe=q.recipe; d.own=-1; d.depth=q.depth; d.cull=q.cull; d.layer=q.layer; d.reference=d.referenceBack=x.reference; d.kind=x.kind; d.count=x.corners; d.first=x.first; d.instances=x.instances; d.builtin=constants.b; d.builtinAt=constants.at;
             if (x.own>=0) { d.uniforms=own.b; d.uniformsAt=own.at+x.own; }
             for (int k=0;k<4;++k) if (x.from[k].name>=0) { if (x.from[k].name) { auto& b=buffers[x.from[k].name]; b.used=frame.number; d.vertex[k]=b.b; d.offset[k]=x.from[k].at; } else { d.vertex[k]=own.b; d.offset[k]=own.at+x.from[k].at; } d.buffers=k+1; } else { d.vertex[k]=constants.b; d.offset[k]=constants.at; }
             for (int k=0;k<4;++k) { auto* t=x.picture[k]?textures[x.picture[k]].get():&white; if (!x.picture[k] && !(x.picture[0]|x.picture[1]|x.picture[2]|x.picture[3])) break; real(*t); if (t->t==frame.moved) back(); if (!frame.left.empty()) gone(t->t); t->used=frame.number; d.tex[k]=t->seen?t->seen:t->t; d.sampler[k]=x.sharp>>k&1?sharp():sampler(*t); if (x.picture[k]) d.textures=k+1; }
