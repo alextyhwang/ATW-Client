@@ -115,6 +115,8 @@ When neither a gap nor the end of a region has room, its area gets a further buf
 through all buffers of its area before one is added. Each is one draw more, and only an empty buffer still grows in place.
 
 - Only where `Ground` draws: it collects pieces by buffer, while OptiFine begins a draw at each change from one buffer to another.
+- Water and stained glass have to be drawn from far to near. So there `Ground` goes back to a buffer in a new draw as soon as a piece of another one lay between. Otherwise colors behind glass are wrong; OptiFine's own draw (`Ground.on` off)
+  shows how it has to look, on the same buffers.
 - `RegionGapsHook` lets a piece move to another region and throws the further ones away with the first.
 - Not on a Mac. `-Datw.ground.further=false`: one buffer for each area, which grows as below.
 

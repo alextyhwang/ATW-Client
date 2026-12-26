@@ -29,6 +29,23 @@ class GroundTest {
         assertEquals(48, group.count[1]);
     }
 
+    /** One area with two buffers, and one behind it. */
+    @Test void waterGoesBackToABufferInsteadOfBeforeWhatLiesBehind() {
+        net.optifine.render.VboRegion far = new net.optifine.render.VboRegion(), one = new net.optifine.render.VboRegion(), two = new net.optifine.render.VboRegion();
+        for (boolean water : new boolean[]{true, false}) {
+            Ground.used = 0;
+            Ground.Group last = Ground.group(one, 0, 0, 0, 0, water);
+            Ground.group(two, 0, 0, 0, 0, water);
+            assertEquals(water, last != Ground.group(one, 0, 0, 0, 0, water));
+            Ground.group(far, 256, 0, 0, 0, water);
+            Ground.order(water);
+            net.optifine.render.VboRegion[] want = water ? new net.optifine.render.VboRegion[]{far, one, two, one} : new net.optifine.render.VboRegion[]{one, two, far};
+            assertEquals(want.length, Ground.used);
+            for (int i = 0; i < want.length; i++) assertSame(want[i], Ground.groups[i].region);
+        }
+        Ground.used = 0;
+    }
+
     @Test void manyPiecesFit() {
         Ground.Ranges group = new Ground.Ranges();
         for (int i = 0; i < 5000; i++) group.add(i * 100, 4, false);
