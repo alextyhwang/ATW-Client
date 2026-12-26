@@ -29,10 +29,10 @@ public final class RandomBlocks {
 
     public static void frame() { after.frame(); }
 
-    /** Not for a world that was left in between. */
+    /** Not for a world that was left in between. While the game leaves one, its level is still there but the game mode, which the look asks for, is gone. */
     private static void look() {
         ClientLevel in = level;
         level = null;
-        if (in != null && in == Mc.mc().level) in.animateTick(x, y, z);
+        if (in != null && in == Mc.mc().level && Mc.mc().gameMode != null) in.animateTick(x, y, z);
     }
 }
