@@ -248,6 +248,7 @@ public final class Scenes implements ClientModInitializer {
                     double pace = round > 0 ? once : 2 * Math.PI / 24, at = round > 0 ? now : now - (film.size() - 1) / filmRate, mine = own(e), twice = 1 + (e.getBlockX() & 1);
                     float turn = (float) (26 * Math.sin(twice * pace * at + mine) + 8 * Math.sin(3 * pace * at + 2 * mine)), nod = (float) (7 * Math.sin(2 * pace * at + 3 * mine));
                     m.yHeadRot = m.yHeadRotO = m.getYRot() + turn;
+                    m.yBodyRot = m.yBodyRotO = m.getYRot();      // or the game turns the body after the head: a sniffer spun on the spot
                     m.setXRot(nod);
                     m.xRotO = nod;
                 }

@@ -1,7 +1,7 @@
 """sets.py: places that more than one version's flight is built from: the passage, a hall with columns, the way into a cave of scripts/scenes.
 What they are made of comes from the version, as a Look."""
 import numpy as np
-from takes import BACK, LONG, Room, bent, drips, ease
+from takes import BACK, LONG, Room, bent, drips, ease, spike
 
 LIGHT = 'light[level=%d,waterlogged=false]'
 
@@ -103,8 +103,8 @@ def gateway(s, t, brick, trim, post, wall):
     s.put(s.is_('air') & (s.X > x0 - 16) & (s.X < x0) & (s.r.random(s.n) < .012), LIGHT % 12)
 
 
-def hall(t, look, brick, tile, trim, carved, slab, wall, lamp, post='lantern[hanging=false,waterlogged=false]', seed=7, roof=21, bright='sea_lantern', pool='water'):
-    """A hall of a version's bricks, built into a cave, with a pool in the middle and a hole in the roof over it. The camera slides through its columns."""
+def hall(t, look, brick, tile, trim, carved, slab, wall, lamp, post='lantern[hanging=false,waterlogged=false]', seed=7, roof=21, bright='sea_lantern', pool='water', sky=True):
+    """A hall of a version's bricks, built into a cave, with a pool in the middle and, with sky, a hole in the roof over it. The camera slides through its columns."""
     last = t.last[0]
     s = Room((-14, -14, -30), (last + LONG + 28, roof + 31, 76), seed)
     mid_z, floor_y = 6, -7
@@ -169,8 +169,9 @@ def hall(t, look, brick, tile, trim, carved, slab, wall, lamp, post='lantern[han
     s.put(arch, brick)
     s.put(arch & (n2 > .3), tile)
     s.put(arch & (n3 > .85), trim)
-    beam(s, mid + 10, 9, mid_z - 1, 3.6, n3)
-    beam(s, mid + 21, 8, mid_z + 3, 2.6, n3)
+    if sky:
+        beam(s, mid + 10, 9, mid_z - 1, 3.6, n3)
+        beam(s, mid + 21, 8, mid_z + 3, 2.6, n3)
     for x in range(int(x0) + 7, int(x1) - 2, 9):
         for dz in (-7, 7):
             for h in (1, 2):
@@ -181,6 +182,61 @@ def hall(t, look, brick, tile, trim, carved, slab, wall, lamp, post='lantern[han
     gateway(s, t, brick, trim, post, wall)
     s.put(s.is_('air') & (far < 16) & (far > 3) & (s.r.random(s.n) < .002), LIGHT % 10)
     return s
+
+
+def cavern(t, look, floor, pools=True, bed='clay', rim='stone', bright='sea_lantern', seed=8, wide=21, high=15, deep=9):
+    """A long wide cave whose floor rises to both sides in steps, with pools in them. floor(s, fill, top) covers the ground."""
+    last = t.last[0]
+    s = Room((-14, -18, -34), (last + LONG + 28, 60, 84), seed)
+    wy, wz = along(s, t)
+    go = mouth(s.X, last)
+    n1, n2 = s.noise(22, 3), s.noise(10, 3)
+    look.rock(s, np.ones(s.n, bool), s.noise(24, 3, 3.2))
+    z, y = s.Z - wz - 2 * go, s.Y - wy
+    open_ = np.sqrt((z / (4 + go * wide + n1 * (1 + 5 * go))) ** 2 + ((y - 4 * go) / (4 + go * high + n2 * (1 + 2.5 * go))) ** 2) < 1
+    s.put(open_, 'air')
+    base = -deep * go - 2.6 * (1 - go) + np.maximum(0, np.abs(z) - 5) * .52 * go + n1[14:15] * 2.2 * go
+    q = np.floor(base / 2) * 2
+    f = base / 2 - np.floor(base / 2)
+    fill = open_ & (y <= q + .6)
+    top = fill & ~np.roll(fill, -1, 0)
+    floor(s, fill, top)
+    if pools:
+        s.put(top & (f > .22) & (f < .95) & (go > .5), 'water')
+        for i in range(4):      # a pool has a rim: no water beside open air
+            wa, ai = s.is_('water'), s.is_('air')
+            leak = np.zeros_like(wa)
+            for axis in (1, 2):
+                for k in (1, -1):
+                    leak |= wa & np.roll(ai, k, axis)
+            s.put(leak, rim)
+        wa = s.is_('water')
+        under = np.roll(wa, -1, 0) & ~wa & (s.a > 0)
+        s.put(under, bed)
+        s.put(under & (s.r.random(s.n) < .16), bright)
+    return s
+
+
+def teeth(s, t, solid, pick, many=30, long=(4, 11), thick=(.14, .22), up=False, tip=None, room=4.):
+    """Great spikes that hang into a cave beside and above the way, or with up stand on its floor. pick(k, d, r): their blocks. tip: what the thin end is made of."""
+    last = t.last[0]
+    far, _ = s.away(t)
+    above, below, _ = s.faces(s.is_('air'), s.is_(*solid))
+    spots = np.argwhere((above if up else below) & ((s.Y < 3) if up else (s.Y > 6)) & (s.X > LONG + 4) & (s.X < last - BACK - 4))
+    s.r.shuffle(spots)
+    done = []
+    for y, z, x in spots:
+        if len(done) >= many:
+            break
+        n = s.r.uniform(*long)
+        a, b = (y, y + int(n) + 4) if up else (max(0, y - int(n) - 4), y + 1)
+        r = n * s.r.uniform(*thick)
+        if any((x - i) ** 2 + (z - k) ** 2 < 34 for i, k in done) or far[a:b, z, x].min() < room + r:
+            continue
+        ex, ey, ez = spike(s, x, y - 2 if up else y + 2, z, n + 2, r, 1 if up else -1, pick, .04)
+        if tip:
+            drips(s, tip, ex, ey, ez, int(s.r.integers(2, 5)), 1 if up else -1)
+        done.append((x, z))
 
 
 def forest(t, look, trunk, leaves, ground, under='dirt', strands=None, flowers=(), thick=1, tall=(15, 24), gap=8.5, seed=3, wide=46, roof=.62, crown=6.2, log='[axis=y]'):
@@ -242,6 +298,21 @@ def forest(t, look, trunk, leaves, ground, under='dirt', strands=None, flowers=(
     for name, share in flowers:
         s.put(up & (pick >= low) & (pick < low + share * (1 + patch)), name)
         low += share * 2
+    return s
+
+
+def brook(s, t, ground, bed, rooted=(), light='sea_lantern'):
+    """Puts a shallow brook along the way of a forest, so that it catches the sky. rooted: what stands in it and stays."""
+    wz = np.interp(s.X[0, 0], t.p[:, 0], t.p[:, 2])[None, None]
+    line = np.abs(s.Z - wz - 1.5 - 1.6 * np.sin(s.X / 9)) < 2.7 + .8 * s.noise(9, 2)
+    earth = s.is_(ground, 'dirt')
+    skin = earth & ~np.roll(earth, -1, 0)
+    level = int(np.median(s.Y[skin & line & (s.X > LONG) & (s.X < t.last[0] - BACK)]))
+    wet = line & (s.X > LONG + 5) & (s.X < t.last[0] - BACK - 5)
+    s.put(wet & (s.Y > level - 1) & (s.Y < level + 7) & ~s.is_(*(rooted or ('none',))), 'air')
+    s.put(wet & (s.Y <= level - 1) & (s.Y > level - 3), 'water')
+    s.put(wet & (s.Y == level - 3), bed)
+    s.put(wet & (s.Y == level - 3) & (s.r.random(s.n) < .10), light)
     return s
 
 

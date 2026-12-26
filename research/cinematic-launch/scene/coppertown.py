@@ -4,7 +4,7 @@ import sys
 import numpy as np
 from sets import Look
 from takes import Film, Take
-from wild import Land, around, finish, hill
+from wild import Land, around, finish, glade, hill, lit
 
 LENS = 60
 LAMP = 'waxed_copper_lantern[hanging=%s,waterlogged=false]'
@@ -30,12 +30,15 @@ def dress(s, clear, much):
 
 
 LOOK = Look(rock, 'moss_block', dress, (), glow=12, many=.04)
-PLANTS = [('short_grass', .3), ('torchflower', .10)]
+PLANTS = [('short_grass', .3), ('torchflower', .10), ('waxed_copper_lantern[hanging=false,waterlogged=false]', .02)]
 
 
 def build(name, t):
-    s = around(t)
-    return finish(s, t, hill(LOOK, 129, plants=PLANTS, deep=18, bushes=('oak_leaves', 'azalea_leaves', 'oak_leaves'), cover=1, face=.9), Land('copper'))
+    s, land = around(t), Land('copper')
+    if name == 'e':      # a tree would hide the clock tower
+        glade(s, t, land, 407, 1291, 15, 11)
+        lit(s, t, land, 394, 412)
+    return finish(s, t, hill(LOOK, 129, plants=PLANTS, deep=18, bushes=('oak_leaves', 'azalea_leaves', 'oak_leaves'), cover=1, face=.9, front=.1), land)
 
 
 FILM = Film('1.21.9', -1, LENS, [

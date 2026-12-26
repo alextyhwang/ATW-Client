@@ -33,7 +33,7 @@ PLANTS = [('short_grass', .3), ('dandelion', .04), ('white_tulip', .04)]
 
 
 def build(name, t):
-    return finish(around(t), t, hill(LOOK, 126, plants=PLANTS, deep=20, bushes=('oak_leaves', 'azalea_leaves', 'flowering_azalea_leaves'), cover=1, face=.9, hang=19), Land('ghast', turned=True))
+    return finish(around(t), t, hill(LOOK, 126, plants=PLANTS, deep=20, bushes=('flowering_azalea_leaves', 'azalea_leaves', 'flowering_azalea_leaves'), cover=1, face=.9, hang=19, front=.16, strands=('cave_vines_plant[berries=true]', 'cave_vines[age=20,berries=true]')), Land('ghast', turned=True))
 
 
 FILM = Film('1.21.6', -5, LENS, [
