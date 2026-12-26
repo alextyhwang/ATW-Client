@@ -24,6 +24,8 @@ python scripts/benchmarks/lobby.py PACKAGE --allocations
   -3.0 % +- 1.6 to that, and -0.9 % +- 2.4, "not decided", to two equal variants while other programs compiled.
 - `--rounds 4` without variants plays four rounds and gives their typical value: in each second of the scene the middle one of the four.
 - Each round says how many cores other programs used, which ones, and what the graphics chip ran at. More than one core is called DISTURBED. Averages of such rounds are too low; comparisons in turns stay sound.
+- Seconds in which the whole computer was slow, under half the FPS of the middle second, are left out on both sides, and it says how many. More than a third of them, or a middle that is slow itself, and it says THIS RUN DOES NOT COUNT.
+  A MacBook on a 30 W charger does that: the game needs about 53 W, and the Mac falls from 270 to 48 FPS for up to a minute.
 - On Linux with an Intel chip it also says how fast the fastest core ran, and how much of the time the chip was braked by its power limit or by heat. Cores and chip of a laptop share that power, so what one of them saves
   can make the other faster.
 - The last words say it for the whole run: QUIET, and a number can stand alone, or DISTURBED with who and how much, and then only a comparison in turns counts. One disturbed round is enough, and so is half a core

@@ -274,9 +274,28 @@ MEASURES = (('average', mean), ('frames without a tick', lambda own: mean([o for
             ('slowest twentieth', lambda own: statistics.mean(sorted(t for t, _ in own)[-max(1, len(own) // 20):])))
 
 
+def calm(data):
+    """The rounds without the seconds in which the whole computer was slow: under half the FPS of the middle second. A second holds both variants, so both lose the same.
+    Also what to say about it, or None. A Mac on a weak charger jumps to a fifth of its speed for up to a minute."""
+    each = []
+    for some in data:
+        sums = collections.defaultdict(lambda: [0, 0])
+        for place, took, *_ in some: one = sums[int(place)]; one[0] += took; one[1] += 1
+        each.append({second: 1000 * count / total for second, (total, count) in sums.items() if 1 <= second < 20 and total})
+    speeds = sorted(fps for one in each for fps in one.values())
+    if not speeds: return data, None
+    middle = statistics.median(speeds); slow_ones = [{second for second, fps in one.items() if fps < middle / 2} for one in each]; left = sum(map(len, slow_ones))
+    said = f'{left} of {len(speeds)} seconds ran under half the speed of the middle one ({middle:.0f} FPS) and are left out' if left else None
+    if left * 3 > len(speeds): said += '. That is more than a third: THIS RUN DOES NOT COUNT'
+    # The middle second can be a slow one itself. The scene alone makes the fastest tenth a quarter faster.
+    elif speeds[int(.9 * len(speeds))] > 1.6 * middle: said = (said + '. ' if said else '') + 'The fastest tenth is far above the middle, so the computer was slow for about half of the time: THIS RUN DOES NOT COUNT'
+    return [[frame for frame in some if int(frame[0]) not in gone] for some, gone in zip(data, slow_ones)], said
+
+
 def compare_turns(folder, names):
-    data = [frames(Path(folder) / f'steps.txt.{name}.frames') for name in names]
+    data, said = calm([frames(Path(folder) / f'steps.txt.{name}.frames') for name in names])
     print(f'\nB against A, in turns of half a second over {len(data)} rounds:')
+    if said: print(f'  {said}')
     for side, letter in ((False, 'A'), (True, 'B')):
         own = sorted(took for some in data for place, took, _, s in some if s == side and 1 <= place < 19.5 and place % HALF >= FRESH)
         if own: print(f'  {letter}: {1000 / statistics.mean(own):.0f} FPS, 1% low {1000 / statistics.mean(own[-max(1, len(own) // 100):]):.0f}')
