@@ -63,9 +63,10 @@ class Land:
         img.save(out)
 
 
-def hill(look, seed=264, grass='grass_block', under='dirt', plants=(), deep=14, trees=None, bushes=('oak_leaves',), moss='moss_block', cover=.62, face=0.):
+def hill(look, seed=264, grass='grass_block', under='dirt', plants=(), deep=14, trees=None, bushes=('oak_leaves',), moss='moss_block', cover=.62, face=0., hang=0):
     """The passage of an open take: a low rock with a cave, grown over with bushes and moss, wide enough below to stand on the land. cover: how much of its sides is
-    grown over. face: from 0 to 1, how thick leaves hang over the two ends, which one flies toward: bare rock there is a dull wall."""
+    grown over. face: from 0 to 1, how thick leaves hang over the two ends, which one flies toward: bare rock there is a dull wall. hang: an island
+    in the air instead, that reaches so many blocks down in a few points."""
     s = Room((-BACK, -11 - deep, -19), (BACK + LONG + 1, 28 + deep, 38), seed)
     dy, dz, ledge = bent(s)
     n1, n2, n3 = s.noise(9, 3), s.noise(5, 2), s.noise(12, 2)
@@ -73,6 +74,10 @@ def hill(look, seed=264, grass='grass_block', under='dirt', plants=(), deep=14, 
     wide = 6.4 + 1.6 * end + 1.8 * n3 + 1.2 * n1 + np.maximum(0, -dy - 3) * .30
     hull = (np.abs(dz) < wide * np.sqrt(np.clip(1 - np.maximum(0, dy / (6.2 + 1.2 * end + 1.3 * n1)) ** 2.2, 0, 1))) & (dy < 9.5)
     hull &= (s.X > -BACK + 1.2 * n1) & (s.X < LONG - 1.2 * n2 + .5)
+    if hang:
+        mid, half = (LONG - BACK) / 2, (LONG + BACK) / 2
+        down = np.clip(1 - ((s.X - mid) / half) ** 2, 0, 1) * np.clip(1 - (np.abs(dz) / 10) ** 1.5, 0, 1) * np.clip(.8 + .6 * n1 + .5 * n2, .1, 1.3)
+        hull = (hull | ((np.abs(dz) < wide) & (dy < 0) & (s.X > -BACK + 1.2 * n1) & (s.X < LONG))) & (dy > -5 - (hang - 5) * down) & (np.abs(dz) < (8.5 + 1.5 * n3) * np.clip(1 + (dy + 3) / hang * .7, .2, 1))
     hull |= (np.sqrt(dz ** 2 + dy ** 2) < 5.6)
     look.rock(s, hull, s.noise(*look.band))
     hole = np.sqrt((dz / (3.3 + n1 * .7 - ledge)) ** 2 + (dy / (3.7 + n2 * .8)) ** 2) < 1
