@@ -64,13 +64,14 @@ picture, and everything else stays in.
 | 1.20.5 and later | all of `Gui.render`, from 26.2 on `Hud.extractRenderState` | at the end of the camera overlays: vignette, spyglass, pumpkin (`HudMixin`) |
 
 - Lunar draws the overlays itself in every frame, before it shows its picture. So one place serves with caching, without it, and on 1.21.6 and 1.21.7, where the launcher turns it off.
+- Aim Point, Arrow Path and the tags of Level Head are drawn at the same place, right before the map, which covers them.
 - **Everything else of the HUD lies over the map**: hotbar, chat, tab list, titles, F3 and Lunar's other mods, the same with caching and without. The game's crosshair stays away while the big map is shown.
 - Never hook the map to the end of the HUD's drawing. That is inside the picture on every newer version, however early or late our mixin is applied. `Atw.hud` is there, for what may be 50 ms old.
 - Up to 1.21.5 the interface is sorted by depth, and the map is moved far back (`Canvas.below`). Without it the picture of the HUD vanishes behind the map. What is still waiting to be drawn has
   to be sent before Lunar draws into its picture (`Canvas.flush`).
 - The patched Lunar item (`Patch.drawn`) is not kept either. It only tells the place.
 
-Check it with the [test driver](../modern/README.md#test-it): `mapdraws 1000` has to say as many draws as frames, and in the pictures of `mapfilm NAME 24` the map has to differ from one to the next. Keep
+Check it with the [test driver](../modern/README.md#test-it): `mapdraws 1000` has to say 1000 times for the map and for each mark, and in the pictures of `mapfilm NAME 24` the map has to differ from one to the next. Keep
 a frame well below 50 ms, or even a kept picture is new each time.
 
 ## Caves and rooms

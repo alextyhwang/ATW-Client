@@ -286,14 +286,7 @@ public final class Minimap {
     public void draw(Canvas canvas, float partial) {
         this.partial = partial;
         if (Mc.screen() instanceof MapScreen) return;
-        canvas.push();
-        canvas.below();
-        try {
-            draw(canvas, partial, big && !arranging);
-        } finally {
-            canvas.pop();
-            canvas.flush();
-        }
+        draw(canvas, partial, big && !arranging);
     }
 
     /** Of the frame, which the HUD hears of before a screen on top of it. */

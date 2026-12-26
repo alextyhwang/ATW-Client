@@ -15,5 +15,5 @@ public class MapDrawMixin {
     private void atw$enter(Canvas canvas, float partial, CallbackInfo info) { MapFilm.enter(); }
 
     @Inject(method = "draw(Lcom/atw/modern/game/Canvas;F)V", at = @At("RETURN"))
-    private void atw$leave(Canvas canvas, float partial, CallbackInfo info) { MapFilm.leave(); }
+    private void atw$leave(Canvas canvas, float partial, CallbackInfo info) { MapFilm.leave(0); }
 }

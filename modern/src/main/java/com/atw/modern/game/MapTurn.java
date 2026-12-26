@@ -30,7 +30,7 @@ public final class MapTurn {
 
     private static void draw() {
         waiting = false;
-        Atw.map(canvas, partial);
+        Atw.fresh(canvas, partial);
     }
 
     private static boolean scoping() {

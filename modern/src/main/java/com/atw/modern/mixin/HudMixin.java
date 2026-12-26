@@ -64,22 +64,22 @@ public class HudMixin {
     //#if MC >= 260400
     @Inject(method = "extractCameraOverlays", at = @At("TAIL"))
     private void atw$map(GuiGraphicsExtractor g, CallbackInfo info) {
-        Atw.map(new Canvas(g), g.partialTicks());
+        Atw.fresh(new Canvas(g), g.partialTicks());
     }
     //#elif MC >= 260100
     @Inject(method = "extractCameraOverlays", at = @At("TAIL"))
     private void atw$map(GuiGraphicsExtractor g, DeltaTracker time, CallbackInfo info) {
-        Atw.map(new Canvas(g), time.getGameTimeDeltaPartialTick(false));
+        Atw.fresh(new Canvas(g), time.getGameTimeDeltaPartialTick(false));
     }
     //#elif MC >= 12100
     @Inject(method = "renderCameraOverlays", at = @At("TAIL"))
     private void atw$map(GuiGraphics g, DeltaTracker time, CallbackInfo info) {
-        Atw.map(new Canvas(g), time.getGameTimeDeltaPartialTick(false));
+        Atw.fresh(new Canvas(g), time.getGameTimeDeltaPartialTick(false));
     }
     //#elif MC >= 12005
     @Inject(method = "renderCameraOverlays", at = @At("TAIL"))
     private void atw$map(GuiGraphics g, float partial, CallbackInfo info) {
-        Atw.map(new Canvas(g), partial);
+        Atw.fresh(new Canvas(g), partial);
     }
     //#else
     @Inject(method = "renderVignette", at = @At("TAIL"))
