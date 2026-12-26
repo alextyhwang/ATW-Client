@@ -74,6 +74,8 @@ picture, and everything else stays in.
 Check it with the [test driver](../modern/README.md#test-it): `mapdraws 1000` has to say 1000 times for the map and for each mark, and in the pictures of `mapfilm NAME 24` the map has to differ from one to the next. Keep
 a frame well below 50 ms, or even a kept picture is new each time.
 
+What it costs: `kept on` and `kept off` in turns, each `bench` from the same `look`, on 26.4.1 with `offscreen on`. Without the same view the two halves see different land and the difference means nothing.
+
 ## Caves and rooms
 
 With "Caves and rooms: Automatic" the map changes to the cave or building the player is in, and back, by itself. "Off" always shows the surface, with an opening of

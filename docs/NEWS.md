@@ -8,7 +8,7 @@ The launcher shows the lines of a build once, right after it updated itself to i
 
 - [windows] Far more FPS in crowds since 26.2
 - [mac linux] Aim marks no longer lag
-- New flights: 26.4.1, 26.2 and 1.21
+- New flights: 26.4.1, 26.3, 26.2, 1.21
 - Shaders have pictures and levels
 
 ## v16
