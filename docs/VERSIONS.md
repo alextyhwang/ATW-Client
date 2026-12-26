@@ -64,6 +64,8 @@ Notes on the scripts:
 
 - Lunar's bootstrap fetches libraries from Mojang at the first start and never checks a hash. `lunarlibs.py` pins them, so the install brings them checked and the
   first start needs no internet.
+- `python modern/tools/changed.py CACHE JAVAP 26.4 26.4.1` says in six seconds what a new version changes for us: which classes our sources use moved (ready rows for `MOVED` in `build.py`), are gone, or lost a
+  method. It works in both directions, so also for bringing a change to an older version.
 - `modern/build.py` compiles with Eclipse's compiler, because the repository's Java 17 cannot read the classes of newer games.
 - `package.py` writes only lists into the package. To know sizes and hashes it downloads some files into FILES, from Lunar, Lunar's Maven mirror, Mojang, Azul and
   Minecraft's picture server (the included skins, `skins.py`).
