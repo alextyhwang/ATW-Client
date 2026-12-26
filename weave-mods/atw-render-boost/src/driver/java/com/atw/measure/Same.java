@@ -102,6 +102,66 @@ final class Same {
         compare(out[0], out[1]);
     }
 
+    /** The player list with ListIcons off and on, with every kind of text in its header and footer. The second pair is how much of the picture is covered. */
+    static void list(String as) throws Exception {
+        net.minecraft.client.Minecraft game = net.minecraft.client.Minecraft.getMinecraft();
+        field = Class.forName("com.atw.renderboost.hud.ListIcons").getField("together");
+        boolean before = field.getBoolean(null);
+        net.minecraft.client.gui.GuiPlayerTabOverlay list = game.ingameGUI.getTabList();
+        list.setHeader(new net.minecraft.util.ChatComponentText("\u00a76\u00a7lBold gold \u00a7r\u00a7nunderlined\u00a7r \u00a7c\u00a7mstruck\u00a7r \u00a7b\u00a7oitalic\u00a7r \u00a7kscrambled\u00a7r \u00a7a\u00a7l\u00a7n\u00a7oall of it\n\u00a7dSecond line \u2764 \u00e9\u00df\u4e2d\u6587 \u00a7lwith pages"));
+        list.setFooter(new net.minecraft.util.ChatComponentText("\u00a7e\u00a7nplain and \u00a7r\u00a77gray \u00a7k###\u00a7r end"));
+        int[][] colors = new int[2][], covers = new int[2][];
+        game.getFramebuffer().bindFramebuffer(true);
+        for (int round = 0; round < 3; round++) {
+            // The first time makes the lines.
+            int on = round == 2 ? 1 : 0;
+            field.setBoolean(null, on == 1);
+            game.entityRenderer.setupOverlayRendering();
+            net.minecraft.client.renderer.GlStateManager.enableBlend();
+            net.minecraft.client.renderer.GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+            net.minecraft.client.renderer.GlStateManager.enableTexture2D();
+            net.minecraft.client.renderer.GlStateManager.color(1, 1, 1, 1);
+            GL11.glClearColor(.4F, .5F, .3F, .2F);
+            GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
+            net.minecraft.scoreboard.Scoreboard board = game.theWorld.getScoreboard();
+            list.renderPlayerlist(new net.minecraft.client.gui.ScaledResolution(game).getScaledWidth(), board, board.getObjectiveInDisplaySlot(0));
+            wide = game.displayWidth;
+            high = game.displayHeight;
+            colors[on] = read(0, 0);
+            covers[on] = cover;
+        }
+        // What the thread needs for it, in turns, without waiting for the chip. The lines are all finished by now.
+        double[][] took = new double[2][60];
+        net.minecraft.scoreboard.Scoreboard scores = game.theWorld.getScoreboard();
+        for (int i = 0; i < 120; i++) {
+            field.setBoolean(null, i % 2 == 1);
+            game.entityRenderer.setupOverlayRendering();
+            net.minecraft.client.renderer.GlStateManager.enableBlend();
+            long from = System.nanoTime();
+            list.renderPlayerlist(new net.minecraft.client.gui.ScaledResolution(game).getScaledWidth(), scores, scores.getObjectiveInDisplaySlot(0));
+            took[i % 2][i / 2] = (System.nanoTime() - from) / 1e6;
+            if (i % 10 == 9) GL11.glFinish();
+        }
+        for (double[] one : took) Arrays.sort(one);
+        Measure.say(String.format(Locale.ROOT, "LISTTIME %s: off %.3f ms (nine in ten %.3f), on %.3f ms (%.3f)", as, took[0][30], took[0][54], took[1][30], took[1][54]));
+        field.setBoolean(null, before);
+        for (int pair = 0; pair < 2; pair++) {
+            name = pair == 0 ? as : as + "-cover";
+            left = 1;
+            frames = 0;
+            off = new double[1];
+            worst = -1;
+            file = new File(Measure.plan() + ".same-" + name + ".png");
+            int[][] both = pair == 0 ? colors : covers;
+            int least = 0;
+            for (int i = 0; i < both[0].length; i++) if (both[0][i] != both[1][i]) least++;
+            Measure.say("SAMELIST " + name + ": " + least + " of " + both[0].length + " pixels are not exactly the same");
+            compare(both[0], both[1]);
+        }
+    }
+
+    private static int[] cover;
+
     private static void draw(net.minecraft.client.Minecraft game) { game.ingameGUI.getChatGUI().drawChat(game.ingameGUI.getUpdateCounter()); }
 
     private static int[] one(Object real, java.lang.reflect.Method method, Object[] with, boolean on) throws Exception {
@@ -130,6 +190,8 @@ final class Same {
         GL11.glReadPixels(px, py, wide, high, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, read);
         int[] out = new int[wide * high];
         for (int i = 0; i < out.length; i++) out[(high - 1 - i / wide) * wide + i % wide] = (read.get(4 * i) & 255) << 16 | (read.get(4 * i + 1) & 255) << 8 | read.get(4 * i + 2) & 255;
+        cover = new int[out.length];
+        for (int i = 0; i < out.length; i++) cover[(high - 1 - i / wide) * wide + i % wide] = (read.get(4 * i + 3) & 255) * 0x10101;
         return out;
     }
 
