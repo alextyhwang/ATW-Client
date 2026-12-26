@@ -45,6 +45,9 @@ public final class Loading {
         text = Show.line();
         String percent = Math.round(done * 100) + "%";
         float s = Paint.s, x = Paint.x(720 - Room.track / 2), size = Type.of(Type.ROW), y = Paint.y(Room.WORDS), end = x + (Room.track - Page.width(percent, Type.ROW)) * s;
+        Paint.begin();
+        Paint.gradient(x, Paint.y(Room.TRACK - 34), Room.track * s, 40 * s, 0x00121216, 0xF0121216);
+        Paint.end();
         Type.draw(text, size, x, y, 0xFFFFFFFF, 2 * s, Surface.DROP);
         // Letters are never too small to read, so a tiny window may have no room for both.
         if (end >= x + Type.width(text, size) + size) Type.draw(percent, size, end, y, 0xFFFFFFFF, 2 * s, Surface.DROP);
