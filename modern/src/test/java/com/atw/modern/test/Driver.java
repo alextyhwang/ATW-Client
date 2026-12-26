@@ -93,7 +93,7 @@ public final class Driver implements Runnable {
                 return;
             }
         }
-        //#if MC == 260401 || MC == 12111
+        //#if MC >= 260300 || MC == 12111
         Hands.hold();
         //#endif
         while (!steps.isEmpty() && wait == 0 && settling == 0) {
@@ -135,11 +135,11 @@ public final class Driver implements Runnable {
                 wait = 1;
                 break;
             case "bench": Bench.begin(with); wait = 1; break;
-            //#if MC >= 260400
+            //#if MC >= 260300
             case "lobby": if (!Lobby.step(with)) { steps.addFirst("lobby " + with); wait = 1; } break;
             //#endif
             case "crowd": crowd(Integer.parseInt(with)); break;
-            //#if MC == 260401 || MC == 12111
+            //#if MC >= 260300 || MC == 12111
             case "hands": if (with.equals("stands")) Hands.stands(Mc.mc().level, me.getX(), me.getY(), me.getZ()); else Hands.fill(fakes); break;
             case "camera": Mc.mc().options.setCameraType(net.minecraft.client.CameraType.values()[Integer.parseInt(with)]); break;
             case "poses": Hands.poses = !with.equals("off"); break;

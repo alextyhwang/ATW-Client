@@ -1,4 +1,4 @@
-//#only MC >= 260400
+//#only MC >= 260300
 package com.atw.modern.test;
 
 import com.atw.modern.game.Mc;
@@ -321,7 +321,11 @@ final class Lobby {
             case "move": case "place": {
                 RemotePlayer who = HERE.get(i(w[1]));
                 who.moveOrInterpolateTo(new Vec3(d(w[2]), d(w[3]), d(w[4])), f(w[5]), f(w[6]));
+                //#if MC >= 260400
                 who.lerpHeadTo(f(w[5]));
+                //#else
+                who.lerpHeadTo(f(w[5]), 3);
+                //#endif
                 break;
             }
             case "swing": HERE.get(i(w[1])).swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false); break;
