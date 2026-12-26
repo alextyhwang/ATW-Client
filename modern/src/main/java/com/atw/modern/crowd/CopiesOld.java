@@ -49,8 +49,8 @@ import org.joml.Matrix4fc;
  * per copy yet; the places come from a uniform block ({@link Runs#blocks}).
  */
 public final class CopiesOld {
-    /** The switch. Can change at any time. Off until it is measured with the repair for Lunar's recordings; ATW_COPIES=1 turns it on. */
-    public static boolean on = "1".equals(System.getenv("ATW_COPIES"));
+    /** The switch. Can change at any time. By itself not on a Mac, where it was not measured on this version; ATW_COPIES=1 or 0 says otherwise. */
+    public static boolean on = com.atw.modern.Atw.MAC ? "1".equals(System.getenv("ATW_COPIES")) : !"0".equals(System.getenv("ATW_COPIES"));
 
     /** The same for bodies alone. */
     public static boolean bodies = "1".equals(System.getenv("ATW_COPIES_BODIES"));

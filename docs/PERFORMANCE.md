@@ -97,7 +97,7 @@ What somebody holds, wears as a block, dropped or put into a frame, the bodies o
 - **What draws twice at the same depth has to go one way.** A mob's shining eyes are its body once more, and two ways of working out a place differ in the last digit. Before other models ride along, all their layers have to.
 - **What a thing is** says its list of faces. In 26.4.1 that list never changes. In 1.21.11 whoever holds something refills a list of their own, so there the faces are compared one by one.
 - Lunar measures from the corners how much of the picture the outlines need. For each outlined copy it gets the corners of its box, as lines without area.
-- On by itself on 26.2, 26.3 and 26.4.1, on a Mac on 26.3 and 26.4.1, which draw with Metal there. 1.21.11 and 26.4 have it, but wait for a measurement: `ATW_COPIES=1`.
+- On by itself on 1.21.11, 26.2, 26.3 and 26.4.1, on a Mac on 26.3 and 26.4.1, which draw with Metal there. 26.4 has it, but was never started with it: `ATW_COPIES=1`.
 - 26.2 draws the shine of enchanted things as a second pass at the same depth, so those stay with the game there. Its shaders find attributes by name, so ours have no numbers (`PLACED`).
 - `-Datw.copies.log=true` writes every 300 frames what rides along and what does not, with the reason.
 
@@ -105,7 +105,7 @@ What somebody holds, wears as a block, dropped or put into a frame, the bodies o
 
 | What | Where | Why it is on |
 | --- | --- | --- |
-| Things in hands and their outlines lie on the graphics card once ([below](#things-in-hands-and-bodies-on-12111-and-262-to-2641)). 26.2, 26.3 and 26.4.1 | `modern/`, `fast/` | In the lobby 18 %, 30 % and 31 % more frames with an RTX 4070 under Windows, and better slowest ones |
+| Things in hands and their outlines lie on the graphics card once ([below](#things-in-hands-and-bodies-on-12111-and-262-to-2641)). 1.21.11, 26.2, 26.3 and 26.4.1 | `modern/`, `fast/` | In the lobby 16 %, 18 %, 30 % and 31 % more frames with an RTX 4070 under Windows, and better slowest ones |
 | Work of a tick that nobody waits for comes in the frames after it: the [map's look at the ground](MAP.md) and the game's random look at blocks that drip or spark (`RandomBlocks`). Spawners look how far away a player is first (`NearPlayer`) | `modern/` | In the lobby of 26.4.1 frames with a tick are 16 % faster, the slowest twentieth 10 %. On by itself on 26.3 and 26.4.1 (`Atw.AFTER_TICK`), not on a Mac yet. The log says once which way it goes |
 
 ## Tried, brought nothing
