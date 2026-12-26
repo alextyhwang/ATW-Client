@@ -58,6 +58,7 @@ Find your task, open that guide. Each stands on its own.
 | Task | Guide |
 | --- | --- |
 | Add or refresh a Minecraft version | [Versions](VERSIONS.md) |
+| Bring out a new Minecraft version quickly | [A new version](NEW_VERSION.md) |
 | Change how versions are downloaded, our server, the small download | [Downloads](DOWNLOADS.md) |
 | Build or check the Windows package | [Windows package](PORTABLE.md) |
 | Build the Linux package | [Linux package](LINUX_BUILD.md) |
