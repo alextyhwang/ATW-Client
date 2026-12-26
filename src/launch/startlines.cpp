@@ -55,7 +55,11 @@ const Tip kTips[] = {
     {"search", "Settings has a search, just type a word", "Settings has a search, just type a word", Where::Everywhere, {}, {}},
     {"skin", "You can change your skin right in the game", "You can change your skin right in the game", Where::Everywhere, {}, {}},
     {"move-map", "Press Esc, then drag the map where you like", "Press Esc, then drag the map where you like", Where::Everywhere, {{{"minimap", kOn}}}, {{{"minimap", kOn}}}},
+#ifdef Q_OS_MACOS     // there the search leaves Downloads out, or macOS would ask (docs/MAC_BUILD.md)
+    {"packs", "Drop a pack on the launcher to add it", "Drop a pack on the launcher to add it", Where::Everywhere, {}, {}},
+#else
     {"packs", "The Packs tab finds packs in your Downloads", "The Packs tab finds packs in your Downloads", Where::Everywhere, {}, {}},
+#endif
     {"bow", "Draw a bow to see where the arrow will land", "Draw a bow to see where the arrow will land", Where::Everywhere, {{{"projectiles", kOn}}}, {{{"projectiles", kOn}}}},
     {"shaders", "You can try shaders before you keep them", "You can try shaders before you keep them", Where::Shaders, {}, {}},
     {"sprint", "In Mods, Toggle Sprint keeps you running", "In Mods, Toggle Sprint keeps you running", Where::Everywhere, {}, {}},
