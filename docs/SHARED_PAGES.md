@@ -91,6 +91,8 @@ The list has every resource pack in the known launcher folders and Downloads, on
 is chosen into the game's folder and in use; the launcher's list also takes packs that are dropped on it. In the game the service starts `atw-launch --choose-packs` for that window. Used packs are hard-linked into the package, else copied. In the game the chosen pack is always
 shown on the left (`PackSide`), at first the top one in use. The launcher has only the list, on purpose: Alex wants the preview in the game alone. Formats and how versions differ: [PACKS.md](PACKS.md).
 
+An empty launcher list says `No packs. Add or drop a pack.`. A search with no results says `No matching packs.`. A rejected file keeps the reason in the status strip while Add and drop stay available.
+
 - The first look through the folders shows the packs together, in their order, once it is done, or after three seconds each as it is found (`PackBook::kTogetherMs`).
 - **`PackKind` finds what a pack is for from its files, never from its name**: how much of Minecraft's textures it replaces, and what it adds for special cases (cit, ctm and sky of OptiFine and
   MCPatcher, conditions such as `nbt.ExtraAttributes.id`, folders of other mods). That gives its words ("Blocks and items", "Skyblock items", "Sky"), whether it is an overlay, and its best pictures.

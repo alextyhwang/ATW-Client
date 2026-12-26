@@ -377,5 +377,8 @@ void PacksPage::updateStatus() {
     status->setText(running ? QStringLiteral("Change packs in the game while it runs.")
                     : adding ? QStringLiteral("Adding the pack...")
                     : !problem.isEmpty() ? problem
-                    : soon.shows() ? QStringLiteral("Looking for packs...") : QString());
+                    : soon.shows() ? QStringLiteral("Looking for packs...")
+                    : list->model()->rowCount() == 0 ? (search->text().trimmed().isEmpty() ? QStringLiteral("No packs. Add or drop a pack.")
+                                                                                           : QStringLiteral("No matching packs."))
+                    : QString());
 }
