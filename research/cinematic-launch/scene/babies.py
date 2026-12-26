@@ -54,7 +54,7 @@ def build(name, t):
     low = mine & s.is_('air') & (y == np.maximum(ground, 118 if name == 'e' else 0) + 1) & (far < 4.5) & (ground > 112)
     for flower, a, b in (('dandelion', 0, .03), ('oxeye_daisy', .03, .055), ('cornflower', .055, .08), ('short_grass', .08, .22), ('azure_bluet', .22, .245)):
         s.put(low & (pick >= a) & (pick < b), flower)
-    return finish(s, t, hill(LOOK, 261, plants=PLANTS, deep=20, bushes=('azalea_leaves', 'flowering_azalea_leaves', 'oak_leaves'), cover=1), land, radius=1.3)
+    return finish(s, t, hill(LOOK, 261, plants=PLANTS, deep=20, bushes=('azalea_leaves', 'flowering_azalea_leaves', 'oak_leaves'), cover=1, face=.95), land, radius=1.3)
 
 
 FILM = Film('26.1', 0, LENS, [

@@ -57,7 +57,7 @@ def trees(s, up):
 
 def build(name, t):
     s = around(t)
-    return finish(s, t, hill(LOOK, 120, plants=PLANTS, deep=18, trees=trees, bushes=('cherry_leaves', 'flowering_azalea_leaves', 'cherry_leaves')), Land('pink'))
+    return finish(s, t, hill(LOOK, 120, plants=PLANTS, deep=18, trees=trees, bushes=('cherry_leaves', 'flowering_azalea_leaves', 'cherry_leaves'), cover=1, face=.9), Land('pink'))
 
 
 AT = (-690, 128, 1599)
