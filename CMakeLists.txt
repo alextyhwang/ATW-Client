@@ -349,14 +349,19 @@ endforeach()
 set(ATW_WEAVE_MODS_SOURCE "${CMAKE_CURRENT_LIST_DIR}/weave-mods/runtime" CACHE PATH "Explicitly selected Weave mod payloads")
 set(BUNDLED_WEAVE_MODS_SOURCE "${ATW_WEAVE_MODS_SOURCE}")
 set(BUNDLED_WEAVE_MODS_DEST ${CMAKE_BINARY_DIR}/data/home/.weave/mods)
+file(GLOB_RECURSE ATW_WEAVE_MOD_FILES CONFIGURE_DEPENDS "${BUNDLED_WEAVE_MODS_SOURCE}/*")
+set(ATW_WEAVE_MODS_STAMP "${BUNDLED_WEAVE_MODS_DEST}/.atw-weave-mods.stamp")
 # Port builds are explicit: install verified outputs before configuring CMake.
 # This avoids silently rebuilding an obsolete 0.2.6 artifact during launcher builds.
-add_custom_target(CopyBundledWeaveMods ALL
+add_custom_command(OUTPUT "${ATW_WEAVE_MODS_STAMP}"
     COMMAND ${CMAKE_COMMAND} -E make_directory "${BUNDLED_WEAVE_MODS_DEST}"
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${BUNDLED_WEAVE_MODS_SOURCE}" "${BUNDLED_WEAVE_MODS_DEST}"
+    COMMAND ${CMAKE_COMMAND} -E touch "${ATW_WEAVE_MODS_STAMP}"
+    DEPENDS ${ATW_WEAVE_MOD_FILES}
     COMMENT "Copying verified Minecraft 1.8.9 Weave 1.4.1 mods"
     VERBATIM
 )
+add_custom_target(CopyBundledWeaveMods ALL DEPENDS "${ATW_WEAVE_MODS_STAMP}")
 set(ATW_WEAVE_RUNTIME_SOURCE "${CMAKE_CURRENT_LIST_DIR}/runtime/weave" CACHE PATH "Pinned Weave runtime and private API source")
 set(ATW_WEAVE_RUNTIME_DEST "${CMAKE_BINARY_DIR}/runtime/weave")
 foreach(WEAVE_FILE IN ITEMS
@@ -366,15 +371,20 @@ foreach(WEAVE_FILE IN ITEMS
         message(FATAL_ERROR "Install the pinned Weave runtime before building: ${WEAVE_FILE}")
     endif()
 endforeach()
-add_custom_target(CopyBundledWeaveRuntime ALL
+file(GLOB_RECURSE ATW_WEAVE_RUNTIME_FILES CONFIGURE_DEPENDS "${ATW_WEAVE_RUNTIME_SOURCE}/*")
+set(ATW_WEAVE_RUNTIME_STAMP "${ATW_WEAVE_RUNTIME_DEST}/.atw-weave-runtime.stamp")
+add_custom_command(OUTPUT "${ATW_WEAVE_RUNTIME_STAMP}"
     COMMAND ${CMAKE_COMMAND} -E make_directory "${ATW_WEAVE_RUNTIME_DEST}"
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${ATW_WEAVE_RUNTIME_SOURCE}" "${ATW_WEAVE_RUNTIME_DEST}"
     COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/data/home/.weave/.maven-repository"
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${ATW_WEAVE_RUNTIME_SOURCE}/maven-repository"
         "${CMAKE_BINARY_DIR}/data/home/.weave/.maven-repository"
+    COMMAND ${CMAKE_COMMAND} -E touch "${ATW_WEAVE_RUNTIME_STAMP}"
+    DEPENDS ${ATW_WEAVE_RUNTIME_FILES}
     COMMENT "Copying pinned Weave agent, vanilla jar, and private offline API repository"
     VERBATIM
 )
+add_custom_target(CopyBundledWeaveRuntime ALL DEPENDS "${ATW_WEAVE_RUNTIME_STAMP}")
 foreach(ATW_TARGET IN LISTS ATW_TARGETS)
     add_dependencies(${ATW_TARGET} CopyBundledWeaveMods CopyBundledWeaveRuntime)
 endforeach()
@@ -384,25 +394,36 @@ endforeach()
 set(BUNDLED_JAVA_RUNTIME_SOURCE "${ATW_JAVA_RUNTIME_SOURCE}")
 set(BUNDLED_JAVA_RUNTIME_DEST ${CMAKE_BINARY_DIR}/runtime/java)
 
-add_custom_target(CopyBundledJavaRuntime ALL
-    COMMAND ${CMAKE_COMMAND} -E make_directory "${BUNDLED_JAVA_RUNTIME_DEST}"
-    COMMAND ${CMAKE_COMMAND} -E copy_directory "${BUNDLED_JAVA_RUNTIME_SOURCE}" "${BUNDLED_JAVA_RUNTIME_DEST}"
-    COMMENT "Copying bundled Java runtime"
-    VERBATIM
-)
+file(GLOB_RECURSE ATW_JAVA_RUNTIME_FILES CONFIGURE_DEPENDS "${BUNDLED_JAVA_RUNTIME_SOURCE}/*")
+set(ATW_JAVA_RUNTIME_STAMP "${BUNDLED_JAVA_RUNTIME_DEST}/.atw-java-runtime.stamp")
 if(WIN32)
     set(ATW_MESA_DIR "" CACHE PATH "Offline directory containing the pinned Mesa x64 DLLs")
     set(ATW_MESA_ARGS)
     if(ATW_MESA_DIR)
         list(APPEND ATW_MESA_ARGS --mesa "${ATW_MESA_DIR}")
     endif()
-    add_custom_command(TARGET CopyBundledJavaRuntime POST_BUILD
+endif()
+add_custom_command(OUTPUT "${ATW_JAVA_RUNTIME_STAMP}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${BUNDLED_JAVA_RUNTIME_DEST}"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${BUNDLED_JAVA_RUNTIME_SOURCE}" "${BUNDLED_JAVA_RUNTIME_DEST}"
+    DEPENDS ${ATW_JAVA_RUNTIME_FILES}
+    COMMENT "Copying bundled Java runtime"
+    VERBATIM
+)
+if(WIN32)
+    add_custom_command(OUTPUT "${ATW_JAVA_RUNTIME_STAMP}" APPEND
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/scripts/brand_windows_java.py"
             "${BUNDLED_JAVA_RUNTIME_DEST}/bin"
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/scripts/vulkan/lunar/prepare.py"
             "${CMAKE_BINARY_DIR}" ${ATW_MESA_ARGS}
+        DEPENDS "${CMAKE_SOURCE_DIR}/scripts/brand_windows_java.py"
+                "${CMAKE_SOURCE_DIR}/scripts/vulkan/lunar/prepare.py"
         VERBATIM)
 endif()
+add_custom_command(OUTPUT "${ATW_JAVA_RUNTIME_STAMP}" APPEND
+    COMMAND ${CMAKE_COMMAND} -E touch "${ATW_JAVA_RUNTIME_STAMP}"
+    VERBATIM)
+add_custom_target(CopyBundledJavaRuntime ALL DEPENDS "${ATW_JAVA_RUNTIME_STAMP}")
 
 foreach(ATW_TARGET IN LISTS ATW_TARGETS)
     add_dependencies(${ATW_TARGET} CopyBundledJavaRuntime)
@@ -416,24 +437,37 @@ set(ATW_LUNAR_BRANDING_OVERLAY ${CMAKE_CURRENT_LIST_DIR}/res/lunar-overrides)
 set(ATW_LUNAR_BRANDING_TARGET_JAR ${BUNDLED_LUNAR_DATA_DEST}/offline/multiver/lunar.jar)
 
 if(EXISTS "${BUNDLED_LUNAR_DATA_SOURCE}")
-    add_custom_target(CopyBundledLunarData ALL
+    file(GLOB_RECURSE ATW_LUNAR_DATA_FILES CONFIGURE_DEPENDS "${BUNDLED_LUNAR_DATA_SOURCE}/*")
+    set(ATW_LUNAR_DATA_STAMP "${BUNDLED_LUNAR_DATA_DEST}/.atw-lunar-data.stamp")
+    add_custom_command(OUTPUT "${ATW_LUNAR_DATA_STAMP}"
         COMMAND ${CMAKE_COMMAND} -E make_directory "${BUNDLED_LUNAR_DATA_DEST}"
         COMMAND ${CMAKE_COMMAND}
             -DSOURCE=${BUNDLED_LUNAR_DATA_SOURCE}
             -DDESTINATION=${BUNDLED_LUNAR_DATA_DEST}
             -P "${CMAKE_CURRENT_LIST_DIR}/cmake/copy_lunar_runtime.cmake"
+        COMMAND ${CMAKE_COMMAND} -E touch "${ATW_LUNAR_DATA_STAMP}"
+        DEPENDS ${ATW_LUNAR_DATA_FILES} "${CMAKE_CURRENT_LIST_DIR}/cmake/copy_lunar_runtime.cmake"
         COMMENT "Copying bundled Lunar Client data"
         VERBATIM
     )
+    add_custom_target(CopyBundledLunarData ALL DEPENDS "${ATW_LUNAR_DATA_STAMP}")
 
     if(Python3_Interpreter_FOUND)
-        add_custom_target(PatchBundledLunarBranding ALL
+        file(GLOB_RECURSE ATW_BRANDING_FILES CONFIGURE_DEPENDS "${ATW_LUNAR_BRANDING_OVERLAY}/*")
+        list(APPEND ATW_BRANDING_FILES
+            "${CMAKE_CURRENT_LIST_DIR}/res/branding/lettermark.png"
+            "${CMAKE_CURRENT_LIST_DIR}/res/branding/atw.svg")
+        set(ATW_BRANDING_STAMP "${BUNDLED_LUNAR_DATA_DEST}/.atw-lunar-branding.stamp")
+        add_custom_command(OUTPUT "${ATW_BRANDING_STAMP}"
             COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_LIST_DIR}/scripts/patch_lunar_branding.py"
                 "${BUNDLED_LUNAR_DATA_DEST}/offline/multiver"
-            DEPENDS CopyBundledLunarData
+            COMMAND ${CMAKE_COMMAND} -E touch "${ATW_BRANDING_STAMP}"
+            DEPENDS "${ATW_LUNAR_DATA_STAMP}" "${CMAKE_CURRENT_LIST_DIR}/scripts/patch_lunar_branding.py"
+                    ${ATW_BRANDING_FILES}
             COMMENT "Patching bundled Lunar branding resources"
             VERBATIM
         )
+        add_custom_target(PatchBundledLunarBranding ALL DEPENDS "${ATW_BRANDING_STAMP}")
 
         add_dependencies(atw-config PatchBundledLunarBranding)
         add_dependencies(atw-launch PatchBundledLunarBranding)
