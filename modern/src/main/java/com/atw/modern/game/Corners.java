@@ -22,8 +22,6 @@ import org.lwjgl.system.MemoryUtil;
 
 /** Writes the corners of a batch straight to where the game collects them. One by one through its own calls each takes some 60 ns on a weak computer, and the map has more than a thousand. */
 final class Corners {
-    private static float originX, originY, originZ, xx, xy, xz, yx, yy, yz;
-
     private Corners() {}
 
     //#if MC < 12100
@@ -46,21 +44,15 @@ final class Corners {
     }
     //#endif
 
+    /** Where a point is that lies at (x, y), and how far one step to the right and one down lead from there: the interface is only moved, stretched and turned, so three points say where all others are. */
+    static float[] place(Matrix4f pose, float x, float y) {
+        Vector4f from = at(pose, x, y), right = at(pose, x + 1, y), down = at(pose, x, y + 1);
+        return new float[] {from.x(), from.y(), from.z(), right.x() - from.x(), right.y() - from.y(), right.z() - from.z(), down.x() - from.x(), down.y() - from.y(), down.z() - from.z()};
+    }
+
     private static void put(long to, Matrix4f pose, Batch batch, boolean picture) {
-        // The interface is only moved, stretched and turned, so three points say where all others are.
-        Vector4f point = at(pose, 0, 0);
-        originX = point.x();
-        originY = point.y();
-        originZ = point.z();
-        point = at(pose, 1, 0);
-        xx = point.x() - originX;
-        xy = point.y() - originY;
-        xz = point.z() - originZ;
-        point = at(pose, 0, 1);
-        yx = point.x() - originX;
-        yy = point.y() - originY;
-        yz = point.z() - originZ;
-        float[] at = batch.at;
+        float[] place = place(pose, 0, 0), at = batch.at;
+        float originX = place[0], originY = place[1], originZ = place[2], xx = place[3], xy = place[4], xz = place[5], yx = place[6], yy = place[7], yz = place[8];
         for (int i = 0; i < batch.corners; i++) {
             float x = at[4 * i], y = at[4 * i + 1];
             MemoryUtil.memPutFloat(to, originX + x * xx + y * yx);

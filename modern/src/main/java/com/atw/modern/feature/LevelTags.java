@@ -129,7 +129,9 @@ public final class LevelTags {
             canvas.translate(on[0], on[1]);
             canvas.scale(scale, scale);
             boolean clear = (Boolean) each[2];
-            canvas.centered(((LevelTag) each[1]).getText(), 0, -4, clear ? 0xFFFFFFFF : 0x50FFFFFF, clear);
+            String text = ((LevelTag) each[1]).getText();
+            int color = clear ? 0xFFFFFFFF : 0x50FFFFFF;
+            canvas.kept(text, -Canvas.keptWidth(text, color, clear) / 2, -4, color, clear);
             canvas.pop();
         }
     }

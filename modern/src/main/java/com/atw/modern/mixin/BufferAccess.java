@@ -25,6 +25,9 @@ public interface BufferAccess {
     @Accessor("vertices")
     void atw$corners(int corners);
 
+    @Accessor("building")
+    void atw$building(boolean building);
+
     @Invoker("ensureCapacity")
     void atw$room(int bytes);
 }

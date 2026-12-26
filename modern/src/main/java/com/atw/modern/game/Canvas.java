@@ -148,40 +148,43 @@ public class Canvas {
         //#elif MC >= 12000
         g.drawString(font(), text, x, y, argb, shadow);
         //#else
-        if (letters != null) {
-            //#if MC >= 11904
-            font().drawInBatch(text, x, y, argb, shadow, g.last().pose(), letters, Font.DisplayMode.NORMAL, 0, 15728880);
-            //#else
-            font().drawInBatch(text, x, y, argb, shadow, g.last().pose(), letters, false, 0, 15728880);
-            //#endif
-            return;
-        }
         if (shadow) font().drawShadow(g, text, x, y, argb);
         else font().draw(g, text, x, y, argb);
         //#endif
     }
 
-    //#if MC < 12000
-    private static net.minecraft.client.renderer.MultiBufferSource.BufferSource letters;
-    //#endif
-
-    /** All words written meanwhile are sent in one go. Up to 1.21.1 each would be a draw of its own. Nothing but words may be drawn in there. */
+    /** Words that are written in every frame. All of them are sent in one go, and up to 1.21.4 their letters are kept (Words). Nothing but kept may draw in there. */
     public void together(Runnable words) {
-        //#if MC >= 12102
+        //#if MC >= 12105
         words.run();
-        //#elif MC >= 12000
-        g.drawManaged(words);
         //#else
-        //#if MC < 11700
-        RenderSystem.enableAlphaTest();
+        //#if MC >= 12000
+        g.flush();
         //#endif
-        letters = net.minecraft.client.renderer.MultiBufferSource.immediate(Tesselator.getInstance().getBuilder());
         try {
             words.run();
         } finally {
-            letters.endBatch();
-            letters = null;
+            Words.end();
         }
+        //#endif
+    }
+
+    /** One of those words. */
+    public void kept(String text, int x, int y, int argb, boolean shadow) {
+        //#if MC >= 12105
+        text(text, x, y, argb, shadow);
+        //#elif MC >= 12000
+        Words.write(g.pose().last().pose(), text, x, y, argb, shadow);
+        //#else
+        Words.write(g.last().pose(), text, x, y, argb, shadow);
+        //#endif
+    }
+
+    public static int keptWidth(String text, int argb, boolean shadow) {
+        //#if MC >= 12105
+        return textWidth(text);
+        //#else
+        return Words.width(text, argb, shadow);
         //#endif
     }
 
