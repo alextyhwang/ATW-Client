@@ -4,7 +4,7 @@ import com.atw.modern.game.Setting;
 import java.lang.reflect.Method;
 import java.util.List;
 
-/** The size of the world with shaders on: our Metal build lets it follow the screen's rate by itself. The one choice about it is to keep it full. */
+/** The size of the world with shaders on: full, unless the player lets our Metal build make it follow the screen's rate. */
 public final class ShaderSize {
     private static Method now, set;
     private static boolean looked;
@@ -30,7 +30,7 @@ public final class ShaderSize {
 
             @Override public void flip() { automatic(!automatic()); }
 
-            @Override public boolean plain() { return automatic(); }
+            @Override public boolean plain() { return !automatic(); }
 
             @Override public void reset() { automatic(false); }
         });
