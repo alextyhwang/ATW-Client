@@ -4,6 +4,9 @@
 // While the launcher's loading window is there, that window stands for both: the game neither takes the front nor has an icon in the Dock. It gets its icon right before the launcher gives it the
 // keyboard: the menu bar only goes to a program with an icon, and when the launcher hides while it still has the menu bar, macOS puts a third program in front.
 // Afterwards the game is an ordinary program, and still never comes to the front while the player is in another one.
+//
+// And none of its windows lies over another program the player went to. GLFW, SDL and Java put a full-screen window over everything, the menu bar too, and leave it there: SDL only
+// lowers it by putting it into the Dock, which we forbid (SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS in modernlaunch.cpp). So a window is above the others only while the game is the program in use.
 #include "front.h"
 
 #include <atomic>
@@ -19,6 +22,41 @@ static bool mayComeForward() { return !covered && Front::ours(); }
 
 static BOOL setPolicy(id self, SEL name, NSInteger policy) {
     return policyNow(self, name, covered && policy == NSApplicationActivationPolicyRegular ? NSApplicationActivationPolicyAccessory : policy);
+}
+
+static void (*levelNow)(id, SEL, NSWindowLevel);
+static const char kWanted = 0;      // the level a window asked for while the game was not in use, or had when the player left
+
+static void want(NSWindow* window, NSNumber* level) { objc_setAssociatedObject(window, &kWanted, level, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+
+static void setLevel(NSWindow* self, SEL name, NSWindowLevel level) {
+    const bool waits = level > NSNormalWindowLevel && ![NSApp isActive];
+    want(self, waits ? @(level) : nil);
+    levelNow(self, name, waits ? NSNormalWindowLevel : level);
+}
+
+static void onlyAboveWhileInUse() {
+    const Method method = class_getInstanceMethod(NSWindow.class, @selector(setLevel:));
+    levelNow = (void (*)(id, SEL, NSWindowLevel))method_getImplementation(method);
+    method_setImplementation(method, (IMP)setLevel);
+    NSNotificationCenter* const center = NSNotificationCenter.defaultCenter;
+    [center addObserverForName:NSApplicationDidResignActiveNotification object:nil queue:nil usingBlock:^(NSNotification*) {
+        for (NSWindow* window in [NSApp windows])
+            if (const NSWindowLevel level = window.level; level > NSNormalWindowLevel) {
+                want(window, @(level));
+                levelNow(window, @selector(setLevel:), NSNormalWindowLevel);
+                // A window that comes down a level is the first one there, over the program the player just went to.
+                if (NSRunningApplication* front = Front::program(); front && front.processIdentifier != getpid())
+                    [window orderBack:nil];
+            }
+    }];
+    [center addObserverForName:NSApplicationDidBecomeActiveNotification object:nil queue:nil usingBlock:^(NSNotification*) {
+        for (NSWindow* window in [NSApp windows])
+            if (NSNumber* level = objc_getAssociatedObject(window, &kWanted)) {
+                want(window, nil);
+                levelNow(window, @selector(setLevel:), level.integerValue);
+            }
+    }];
 }
 
 // Until the launcher's window is gone, or gave up without a word.
@@ -57,6 +95,7 @@ extern "C" __attribute__((visibility("default"))) int Agent_OnLoad(void* machine
     @autoreleasepool {
         Front::allowed = mayComeForward;
         Front::onlyWhenAllowed();
+        onlyAboveWhileInUse();
         if (options && *options) {
             folder = [NSString stringWithUTF8String:options];
             covered = true;
