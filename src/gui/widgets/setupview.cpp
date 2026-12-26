@@ -690,7 +690,7 @@ void SetupView::buildSignIn() {
     QVBoxLayout* back = new QVBoxLayout(welcomeBox);
     back->setContentsMargins(0, 0, 0, 0);
     welcome = new PasswordPanel(PasswordPanel::Mode::Unlock);
-    QPushButton* other = button(QStringLiteral("Use another account"), false);
+    QPushButton* other = button(QStringLiteral("Sign in instead"), false);
     other->setObjectName(QStringLiteral("quiet"));
     other->setToolTip(QStringLiteral("Also when you forgot the password"));
     back->addStretch(2);

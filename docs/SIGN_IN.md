@@ -27,7 +27,7 @@ release checks and `.gitignore` look for it.
 - **Nobody who did not choose a master password is asked to make one up or, when signing in, to type one.** `"chosen": true` in a version 2 file says that the player wanted it (`choseMasterPassword`). Files
   without it come from builds before December 23, 2026, which demanded a password of everybody, from players who chose one before v16, or from `--headless-sign-in`. "Sign in" asks for the password of a file only when
   it was chosen. One that is known, typed or remembered, goes on to the new sign-in; otherwise the system seals the new one.
-- To open such an old file its password is still needed. "Sign in instead" beside that question, or the switch in the Game tab once it is open, ends it for good.
+- To open such an old file its password is still needed. "Sign in instead" beside that question, or the switch in the Game tab once it is open, ends it for good. The same words are used on the first-start sign-in page.
 - When the system cannot seal a new sign-in, the page says so, and "Try again" saves it without another trip to Microsoft.
 - `config/unlock.dat` has the remembered master password, sealed by the system, one for all accounts. Where it cannot be kept, the player is told once and types it at each start; it is no error.
 - `AccountStore::renew` saves a renewed session where the account is now. It never brings back an account or a password that was changed or removed meanwhile.

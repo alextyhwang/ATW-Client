@@ -143,7 +143,7 @@ private:
     void fillSignIn();
     PasswordPanel* welcome = nullptr;
     QWidget *welcomeBox = nullptr, *microsoft = nullptr;
-    bool another = false;               // "Use another account" instead of the password
+    bool another = false;               // "Sign in instead" of the password
     SignInPanel* signIn = nullptr;
     bool signedInHere = false;          // the page was shown
     QWidget* buyRow = nullptr;
