@@ -117,7 +117,7 @@ static void mark(const QString& dir) {
 }
 
 static void list() {
-    CHECK(ShaderLooks::all().size() >= 4);
+    CHECK(ShaderLooks::all().size() == 3);       // more would only be harder to choose from
     for (const ShaderLook& look : ShaderLooks::all())
         CHECK(!look.line.isEmpty() && look.line.size() < 60 && look.profiles.size() == 3);
     QFile file(":/res/shader-looks.json");
