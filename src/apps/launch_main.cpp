@@ -47,6 +47,7 @@
 #include "launch/launchshow.h"
 #include "launch/offlinelauncher.h"
 #include "launch/speedmods.h"
+#include "launch/startlines.h"
 #include "launch/startwords.h"
 #include "gui/widgets/setupdialog.h"
 #include "updater/swap.h"
@@ -990,7 +991,8 @@ int main(int argc, char *argv[]) {
     gate.setPassword(known);
     OtherSessions others(config.msaClientId);
     QStringList notes;
-    bool offlineNow = false, onlyOurs = false, modsSpoke = false;
+    bool offlineNow = false, onlyOurs = false;
+    QString modsSaid;       // about their download
     qint64 gamePid = 0;
     QDateTime startedAt;
     StartWords words;
@@ -1006,13 +1008,11 @@ int main(int argc, char *argv[]) {
         launcher.setOfflineMode(offlineNow = offline);
         launcher.setOnlyOurs(onlyOurs);
         launcher.setNotes(notes);
-        const bool first = LaunchShow::neverStarted(config.gameVersion);
-        Preparation::await(version, [&words, first]() {
-            words.say(first ? QStringLiteral("Preparing Minecraft for the first start") : QStringLiteral("Preparing Minecraft with your mods"));
-        });
-        // What the speed mods said about the internet stays until the game itself has something to say.
-        if (!modsSpoke)
-            words.say(QStringLiteral("Starting Minecraft"));
+        const bool first = !classic && LaunchShow::neverStarted(config.gameVersion);
+        words.step(QStringLiteral("Starting Minecraft"));
+        Preparation::await(version, [&words, first]() { words.explain(QLatin1String(first ? StartLines::kFirst : StartLines::kOnce)); });
+        // What went wrong with the download of the speed mods stays.
+        words.explain(modsSaid);
 #ifdef Q_OS_MACOS
         MacDesktop::openGamesStill();
 #endif
@@ -1043,8 +1043,9 @@ int main(int argc, char *argv[]) {
             startShow();
         }
         notes.clear();
-        modsSpoke = false;
-        words.say(classic ? QStringLiteral("Starting Minecraft") : QStringLiteral("Checking your mods"));
+        modsSaid.clear();
+        words.step(classic ? QStringLiteral("Starting Minecraft") : QStringLiteral("Checking your mods"));
+        words.explain({});
         if (onlyOurs)
             notes << QStringLiteral("[Mods] This start leaves out every mod but ATW's own.");
         if (classic || onlyOurs)
@@ -1052,8 +1053,8 @@ int main(int argc, char *argv[]) {
         auto* speedMods = new SpeedMods(version, FS::combinePaths(GameVersions::gameDirectory(config), QStringLiteral("mods")), &app);
         speedMods->ownRenderer = ShaderFiles(version.id, GameVersions::gameDirectory(config)).renderer() == QLatin1String(ShaderFiles::kMetal);
         QObject::connect(speedMods, &SpeedMods::doing, &app, [&](const QString& said) {
-            modsSpoke = !said.isEmpty();
-            words.say(modsSpoke ? said : QStringLiteral("Starting Minecraft"));
+            modsSaid = said;
+            words.explain(said);
         });
         QObject::connect(speedMods, &SpeedMods::finished, &app, [&notes, launch, offline, speedMods]() {
             notes = speedMods->notes;
@@ -1178,22 +1179,21 @@ int main(int argc, char *argv[]) {
     }
 
     QObject::connect(&gate, &AccountGate::ready, &app, startGame);
-    // Usually a second or two. Whoever does not answer is named, and later that it is the connection.
+    // Usually a second or two, and nobody has to hear of it. Then whoever does not answer is named, and later that it is the connection.
     QTimer slowSignIn;
     slowSignIn.setSingleShot(true);
-    QString asked;
     QObject::connect(&gate, &AccountGate::waiting, &app, [&](const QString& forWhom) {
-        asked = forWhom;
-        words.say(QStringLiteral("Renewing your sign-in"));
-        words.sayLater(QStringLiteral("Waiting for ") + forWhom, 2000);
-        slowSignIn.start(8000);
+        words.step(QStringLiteral("Renewing your sign-in"));
+        words.explainLater(StartLines::signIn(forWhom), 4000);
+        slowSignIn.start(10000);
     });
-    QObject::connect(&slowSignIn, &QTimer::timeout, &app, [&]() { words.say(QStringLiteral("Slow internet, waiting for ") + asked); });
+    QObject::connect(&slowSignIn, &QTimer::timeout, &app, [&]() { words.explain(QLatin1String(StartLines::kSlowSignIn)); });
     QObject::connect(&gate, &AccountGate::ready, &slowSignIn, &QTimer::stop);
     QObject::connect(&gate, &AccountGate::cancelled, &slowSignIn, &QTimer::stop);
     QObject::connect(&gate, &AccountGate::asking, &slowSignIn, [&]() {
         slowSignIn.stop();
-        words.say(QString());
+        words.step({});
+        words.explain({});
     });
     QObject::connect(&gate, &AccountGate::asking, &app, [shows]() {
         if (shows)

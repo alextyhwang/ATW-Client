@@ -3,46 +3,52 @@
 #include <QFile>
 
 #include "launch/launchshow.h"
+#include "launch/startlines.h"
 
 namespace {
-const char* const kPreparing = "Preparing";
 constexpr qint64 kAtOnce = 256 * 1024;
 }
 
 StartWords::StartWords(QObject* parent) : QObject(parent) {
     later.setSingleShot(true);
-    connect(&later, &QTimer::timeout, this, [this]() { say(next); });
+    connect(&later, &QTimer::timeout, this, [this]() { explain(next); });
     reading.setInterval(150);
     connect(&reading, &QTimer::timeout, this, &StartWords::read);
 }
 
-void StartWords::say(const QString& words) {
-    later.stop();
-    if (words == said)
+void StartWords::step(const QString& name) {
+    if (name == now)
         return;
-    said = words;
+    now = name;
     if (LaunchShow::supported())
-        LaunchShow::put("doing", words.toUtf8());
+        LaunchShow::put("doing", name.toUtf8());
 }
 
-void StartWords::sayLater(const QString& words, int ms) {
-    next = words;
+void StartWords::explain(const QString& why) {
+    later.stop();
+    if (why == said)
+        return;
+    said = why;
+    if (LaunchShow::supported())
+        LaunchShow::put("why", why.toUtf8());
+}
+
+void StartWords::explainLater(const QString& why, int ms) {
+    next = why;
     later.start(ms);
 }
 
-void StartWords::follow(const QString& log, bool isFirst) {
+void StartWords::follow(const QString& log, bool firstOfMany) {
     path = log;
-    first = isFirst;
+    first = firstOfMany;
     at = 0;
-    preparing = false;
     rest.clear();
     reading.start();
 }
 
-QString StartWords::of(const QByteArray& line, bool first) {
-    // Lunar keeps the classes of this start for the next ones, which takes several times as long as reading them.
-    if (line.contains("Class cache: recording this launch") || line.contains("Class cache: made again"))
-        return first ? QStringLiteral("Preparing Minecraft for the first start") : QStringLiteral("Preparing Minecraft with your mods");
+bool StartWords::records(const QByteArray& line) { return line.contains("Class cache: recording this launch") || line.contains("Class cache: made again"); }
+
+QString StartWords::of(const QByteArray& line) {
     if (line.contains("Launching Minecraft ") || line.contains("Attached Weave"))
         return QStringLiteral("Loading mods");
     if (line.contains("Vanilla bootstrap took") || line.contains("Weave initialized in"))
@@ -60,14 +66,14 @@ void StartWords::read() {
     const QByteArray more = file.read(kAtOnce);
     at += more.size();
     rest += more;
-    QString words;
+    QString last;
     for (qsizetype end; (end = rest.indexOf('\n')) >= 0; rest.remove(0, end + 1)) {
-        const QString now = of(rest.left(end), first);
-        if (now.isEmpty() || (preparing && !now.startsWith(QLatin1String(kPreparing))))
-            continue;
-        preparing = now.startsWith(QLatin1String(kPreparing));
-        words = now;
+        const QByteArray line = rest.left(end);
+        if (records(line))
+            explain(QLatin1String(first ? StartLines::kFirst : StartLines::kOnce));
+        else if (const QString name = of(line); !name.isEmpty())
+            last = name;
     }
-    if (!words.isEmpty())
-        say(words);
+    if (!last.isEmpty())
+        step(last);
 }

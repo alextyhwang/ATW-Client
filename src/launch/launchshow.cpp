@@ -50,7 +50,7 @@
 #endif
 
 namespace {
-const char* const kFiles[] = {"pid", "stop", "go", "progress", "at", "drawn", "gone", "quit", "over", "doing", "film", "online", "join", "joining", "space", "front"};
+const char* const kFiles[] = {"pid", "stop", "go", "progress", "at", "drawn", "gone", "quit", "over", "doing", "why", "line", "film", "online", "join", "joining", "space", "front"};
 
 // ---- Motion. Times are milliseconds, curves the ones in docs/MOTION.md. ----
 
@@ -155,8 +155,18 @@ float coverage(float at, float from, float to, float deviation) {
 // When the launcher's picture has given way to the loading screen.
 constexpr double kLanded = 1450;       // all letters and the bar are at their places
 constexpr double kSceneStays = 520, kSceneGone = 1080;
-// How long one step may take before its words change, and how long the game's window has to keep another size than ours.
-constexpr int kPatience = 7000, kLastPatience = 2500, kSettled = 700;
+// How long the game's window has to keep another size than ours.
+constexpr int kSettled = 700;
+// The words. They fade out and in, nothing takes their place before they could be read, and a short start sees one line all the time.
+constexpr int kGoes = 160, kComes = 240, kRead = 2500, kTurnsOver = 12000;
+// No new line when the menu comes in fewer seconds than that.
+constexpr double kNoMore = 6;
+// What takes longer than that is explained, without and with earlier starts to compare with: so many seconds, and so many times as long as usual.
+constexpr double kLongStart = 25, kSlowStart = 15, kSlower = 1.8;
+// A reason that stays gets a line about ATW below it.
+constexpr int kStays = 4000;
+// The bar: from when it fills, how it gets faster towards its end, what the camera still needs once the menu is there, and what a version may take that is prepared now.
+constexpr double kBarStarts = 1000, kFaster = .8, kLands = 2, kPreparing = 60;
 // How long the way from the menu into the world may take, unseen.
 constexpr int kJoinLimit = 20000, kWorldFade = 400;
 // How long the game may take to answer a yes when its menu is there. It looks at least ten times a second.
@@ -169,7 +179,7 @@ constexpr int kFills = 2500;
 #endif
 // A film that arrives by itself needs at most four seconds. The squares over a film that could not go on.
 constexpr double kFilmStuck = 5.5, kSquaresAlone = 900;
-const char* const kOffer = "Press Space to join Hypixel", * const kWillJoin = "Will join Hypixel", * const kCancel = "Space to cancel";
+const char* const kOffer = "Press Space to join Hypixel", * const kWillJoin = "Will join Hypixel", * const kCancel = "Space to cancel", * const kJoining = "Joining Hypixel";
 
 double number(const char* name) {
     QFile file(LaunchShow::file(name));
@@ -251,7 +261,7 @@ public:
         qint64 pid = 0;
         bool stop = false, quit = false, drawn = false, online = false, joining = false;
         QByteArray at, seen;    // seen: what drawn says
-        QString doing;
+        QString doing, why;
         int spaces = 0;
         quintptr window = 0;
         bool under = false;     // on the Mac: this window lies under the game's
@@ -307,6 +317,7 @@ private:
             next.pid = read("pid").trimmed().toLongLong();
             next.at = read("at");
             next.doing = QString::fromUtf8(read("doing"));
+            next.why = QString::fromUtf8(read("why"));
             next.stop = has("stop");
             next.quit = has("quit");
             next.drawn = has("drawn");
@@ -512,13 +523,13 @@ LaunchShow::LaunchShow(const QRect& wanted, const Origin& start, const QString& 
 #else
     s = cell(game.width(), game.height(), 1) / 2.f;     // the game's window is told its size in pixels here
 #endif
-    say(QStringLiteral("Starting Minecraft"));
-    usual = clamp(number(seconds), 6, 60);
     // A version that was prepared after its download starts as fast the first time.
     longStart = !has(seconds) && gameVersion != QLatin1String(GameVersions::kClassic) && Preparation::wanted(GameVersions::find(gameVersion));
-    if (!has(seconds))
-        usual = longStart ? 150 : gameVersion == QLatin1String(GameVersions::kClassic) ? 12 : 20;
-
+    // Beside the window's thread, like all files. The words are not seen before the bar is.
+    coming = std::async(std::launch::async, [gameVersion]() {
+        QFile before(file("lines"));
+        return StartLines::Turn(StartLines::of(gameVersion, FS::getPackageRoot()), before.open(QIODevice::ReadOnly) ? before.readAll() : QByteArray());
+    });
     joinUsual = has("joined-" + gameVersion.toLatin1()) ? clamp(number("joined-" + gameVersion.toLatin1()), .5, 15) : joinUsual;
     joinedLast = gameVersion == QLatin1String(GameVersions::kClassic) && AccentSetting::joinsHypixel();
     if (!calm && !layered)
@@ -744,34 +755,90 @@ void LaunchShow::appear() {
 #endif
 }
 
-// What happens now, in a few words.
-void LaunchShow::say(const QString& words) {
-    if (words == task)
-        return;
-    task = message = words;
-    stepSince.start();
-    shownProgress = -1;
+// ---- The words ----
+
+double LaunchShow::Words::seen() const {
+    if (!since.isValid())
+        return 0;
+    return goes ? 1 - out(since.elapsed(), 0, kGoes) : out(since.elapsed(), 0, kComes);
 }
 
-// The same step for long: say that it still goes on, so that nobody takes it for frozen.
-void LaunchShow::patience() {
-    if (ready)      // the camera arrives now, and nothing else changes
+bool LaunchShow::Words::moves() const { return since.isValid() && (goes || since.elapsed() < kComes + 40); }
+
+void LaunchShow::Words::say(const QString& words, bool atOnce) {
+    if (words == (goes ? next : text))
         return;
-    // The last step has no numbers of its own any more.
-    const bool last = task == QLatin1String("Almost there");
-    if (stepSince.elapsed() < (last ? kLastPatience : kPatience) || (!last && taken && lastTold.isValid() && lastTold.elapsed() < kPatience / 2))
-        return;
-    QString words = task;
-    if (task.contains(QLatin1String("first start")))
-        words = QStringLiteral("First start, this takes a few minutes");
-    else if (last)
-        words = QStringLiteral("Opening the menu");
-    else if (task.section(QLatin1Char(' '), 0, 0).endsWith(QLatin1String("ing")))
-        words = QStringLiteral("Still ") + task.left(1).toLower() + task.mid(1);
-    if (words != message) {
-        message = words;
-        shownProgress = -1;
+    if (goes) {
+        next = words;
+    } else if (atOnce || text.isEmpty()) {
+        text = words;
+        if (!since.isValid() || !atOnce)
+            since.start();
+    } else {
+        next = words;
+        goes = true;
+        since.start();
     }
+}
+
+void LaunchShow::Words::step() {
+    if (!goes || since.elapsed() < kGoes)
+        return;
+    text = next;
+    goes = false;
+    since.start();
+}
+
+// One that this window has room for.
+QString LaunchShow::nextLine() {
+    for (int i = 0; i < 30; ++i) {
+        line = turn.next();
+        if (wordsWidth(line.text, typeSize()) <= trackWide() * s)
+            return line.text;
+    }
+    line = {};
+    return {};
+}
+
+// Above the bar stands one line about ATW, or why this start takes long. In a long one there is something to read below it as well, where 1.8.9 offers Hypixel.
+void LaunchShow::speak() {
+    if (coming.valid() && coming.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+        turn = coming.get();
+        nextLine();
+    }
+    above.step();
+    below.step();
+    const double t = clock.elapsed();
+    // Long enough on the screen to be read: the next starts have others first.
+    const Words& place = line.text == above.text ? above : below;
+    if (!line.id.isEmpty() && place.text == line.text && !place.goes && place.since.elapsed() > kRead && t > kBarStarts + kRead)
+        turn.shown(line.id);
+    // The camera arrives now, and nothing else changes.
+    if (ready || joining || coming.valid())
+        return;
+    if (!line.id.isEmpty() && place.text == line.text && !place.goes && place.since.elapsed() > kTurnsOver && toGo(t) > kNoMore)
+        nextLine();
+    const double usual = guess.usual();
+    QString reason = why;
+    if (reason.isEmpty() && longStart)
+        reason = QLatin1String(StartLines::kFirst);
+    if (reason.isEmpty() && usual > 0 ? t / 1000 > std::max(kSlowStart, kSlower * usual) : reason.isEmpty() && t / 1000 > kLongStart)
+        reason = QLatin1String(usual > 0 ? StartLines::kSlow : StartLines::kLong);
+    const QString first = reason.isEmpty() ? line.text : reason;
+    if (first != (above.goes ? above.next : above.text)) {
+        // The numbers of a download only count on.
+        const bool counts = !reason.isEmpty() && !explained.isEmpty() && reason.section(QLatin1Char(','), 0, 0) == explained.section(QLatin1Char(','), 0, 0);
+        if (counts || above.text.isEmpty() || t < kBarStarts || above.since.elapsed() > kRead) {
+            above.say(first, counts || t < kBarStarts);
+            if (!counts)
+                reasoned.start();
+            explained = reason;
+            desk->write("line", first.toUtf8());
+        }
+    }
+    const bool room = !explained.isEmpty() && !offered.isValid() && (longStart || reasoned.elapsed() > kStays) && t > kBarStarts + kStays / 2;
+    if (const QString second = room ? line.text : QString(); below.since.isValid() || !second.isEmpty())
+        below.say(second);
 }
 
 // Only the picture is there, not the rest of the window.
@@ -871,6 +938,8 @@ void LaunchShow::step() {
             note("hide");
             put("gone");
             note("put gone");
+            if (turn.changed())
+                desk->write("lines", turn.save());
             if (arrived) {      // for the next start's guess; nobody waits for it now
                 desk->write(seconds, QByteArray::number(startSeconds, 'f', 1));
                 desk->write("whole-" + gameVersion.toLatin1(), QByteArray::number(wholeSeconds, 'f', 1));
@@ -921,17 +990,18 @@ void LaunchShow::step() {
 
     const double passed = lastStep.isValid() ? lastStep.elapsed() : 0;
     lastStep.start();
-    if (taken) {
-        // Once the game counts, move smoothly towards its number.
-        // A step without news still creeps on a little. The game counted from what our bar was when it asked, so its number can be behind ours.
-        const double quiet = lastTold.isValid() ? lastTold.elapsed() - 1500. : 0;
-        const double counted = std::max(told, quiet > 0 ? std::min(.985, told + .02 * (1 - std::exp(-quiet / 6000))) : 0);
-        const double wanted = ready ? 1
-            : joining ? aimEnd + (1 - aimEnd) * .96 * (1 - std::exp(-joinTime.elapsed() / 1000. / joinUsual * 1.6))
-            : aimed(counted);
-        progress += std::max(0., wanted - progress) * (1 - std::exp(-passed / (ready ? 70. : 140.)));
-        if (ready && squares() > .996 && !leaving.isValid() && !awaitsGame() && (!flying || film.arrived() || clock.elapsed() / 1000. - readySeconds > kFilmStuck)) {
+    speak();
+    if (above.moves() || below.moves())
+        shownProgress = -1;
+    if (!leaving.isValid()) {
+        // The share of the wait that is over, as far as anybody can know: what is left of the bar goes over what is left of the time. So it never goes back, never stands still
+        // at a step that says nothing, and is full when the picture gives way to the game. A little slower first and faster at the end, which feels shorter.
+        const bool ends = ready && !flying;
+        if (t > kBarStarts)
+            progress = std::max(progress, std::min(.995, progress + (1 - progress) * (ends ? 1 - std::exp(-passed / 70.) : std::min(.5, kFaster * passed / 1000 / std::max(.12, toGo(t))))));
+        if (ready && squares() > .99 && !awaitsGame() && (!flying || film.arrived() || clock.elapsed() / 1000. - readySeconds > kFilmStuck)) {
             progress = 1;
+            desk->write("progress", "1");
             arrived = true;
             if (flies())
                 world = art.home;
@@ -939,11 +1009,8 @@ void LaunchShow::step() {
             leave();
             return;
         }
-    } else if (!leaving.isValid()) {
-        // Before that, follow how long starting took last time and slow down if this takes longer.
-        const double x = (t - 1000) / 1000 / usual;
-        progress = std::max(progress, .8 * (x < .85 ? clamp(x) : .85 + .15 * (1 - std::exp((.85 - x) / .15))));
-        if (progress - written > .002) {
+        // For the game, should it be seen before the end.
+        if (progress - written > .01) {
             written = progress;
             desk->write("progress", QByteArray::number(progress, 'f', 4));
         }
@@ -980,7 +1047,7 @@ void LaunchShow::step() {
     if (progress - shownProgress < .0005 && !moved && offer == shownOffer && !squaresSince.isValid())
         return;
     QRegion dirty;
-    if (offer != shownOffer)
+    if (offer != shownOffer || below.moves())
         dirty += offerArea().toAlignedRect();
     shownOffer = offer;
     for (const Tile& tile : tiles)
@@ -1004,6 +1071,17 @@ double LaunchShow::remaining(double t) const {
     if (joining)
         return std::max(.4, joinUsual - joinTime.elapsed() / 1000.);
     return guess.left(t / 1000) + (joins ? joinUsual : 0);
+}
+
+// And until this window goes.
+double LaunchShow::toGo(double t) const {
+    if (ready)
+        return flying ? film.left() : 0;
+    double rest = remaining(t);
+    // Being prepared takes as long as it takes: the usual steps say nothing before the game itself counts.
+    if (longStart && !taken)
+        rest = std::max(rest, kPreparing - t / 1000);
+    return rest + (flies() && !joins ? kLands : 0);
 }
 
 void LaunchShow::fly(double t) {
@@ -1042,8 +1120,8 @@ void LaunchShow::lay(bool all) {
     const QRectF corner(game.x() + 20 * s, game.y() + game.height() - 70 * s, 360 * s, 44 * s);
     // The version in the corner and the line about Space share a picture.
     const double offer = offerSeen();
-    if (!landing && (all || offer != shownOffer))
-        layer(2, offered.isValid() ? corner | offerArea() : corner, [&](QPainter& painter) { paintFooter(painter, 1e6); paintOffer(painter); });
+    if (!landing && (all || offer != shownOffer || below.moves()))
+        layer(2, offered.isValid() || below.since.isValid() ? corner | offerArea() : corner, [&](QPainter& painter) { paintFooter(painter, 1e6); paintOffer(painter); });
     shownOffer = offer;
     if (!all && !landing && (std::abs(progress - shownProgress) < .0004 || (lastLay.isValid() && lastLay.elapsed() < 30)))
         return;
@@ -1092,25 +1170,10 @@ void LaunchShow::setJoins(bool on) {
     joins = on;
     desk->write("join", joins ? "1" : "0");
     asked.start();
-    aim();
     lastGuess.invalidate();
 }
 
 bool LaunchShow::awaitsGame() const { return joins && !joining && asked.isValid() && asked.elapsed() < kAnswer; }
-
-// The bar gets room for the way into the world, or gives it back, without a jump and never backwards.
-void LaunchShow::aim() {
-    if (!taken || ready)
-        return;
-    // The bar may still be on its way to where it belongs.
-    aimShown = std::max(progress, aimed(told));
-    aimFrom = told;
-    aimEnd = 1;
-    if (!joins)
-        return;
-    const double all = remaining(clock.elapsed());
-    aimEnd = aimShown + (1 - aimShown) * std::max(0., all - joinUsual) / all;
-}
 
 // The game goes to the server behind this window. Whatever is not on the way into the world uncovers it at once.
 void LaunchShow::joinGoesOn(const QByteArray& drawn, bool quit) {
@@ -1120,9 +1183,9 @@ void LaunchShow::joinGoesOn(const QByteArray& drawn, bool quit) {
         if (!menuFirst)
             wholeSeconds = clock.elapsed() / 1000.;
         ready = false;      // now it is the world that has to come
-        told = 1;
-        aimEnd = std::min(std::max(aimEnd, progress), .97);
-        say(QStringLiteral("Joining Hypixel"));
+        above.say(QLatin1String(kJoining));
+        below.say({});
+        desk->write("line", kJoining);
     }
     // A game without the keyboard opens its menu as soon as there is a world.
     giveKeyboard();
@@ -1155,8 +1218,10 @@ QRectF LaunchShow::offerArea() const {
 
 void LaunchShow::paintOffer(QPainter& painter) {
     const double seen = std::abs(offerSeen());
-    if (seen <= 0)
+    if (seen <= 0) {
+        words(painter, below.text, typeSize(), game.x() + (game.width() - wordsWidth(below.text, typeSize())) / 2.f, float(offerArea().y()) + 10 * s, 2 * s, QColor(0xE8, 0xE9, 0xEE), float(below.seen()));
         return;
+    }
     // It may be on from the last start, so it always says both: that it is, and how to change that.
     const QString first = QLatin1String(joins ? kWillJoin : kOffer), second = QLatin1String(joins ? kCancel : "");
     const int size = typeSize(), lead = wordsWidth(first, size) + (joins ? size : 0);
@@ -1233,9 +1298,7 @@ void LaunchShow::watch() {
         Search search{DWORD(gamePid), nullptr};
         EnumWindows(findGame, LPARAM(&search));
         gameWindow = quintptr(search.found);
-        if (gameWindow && !taken)
-            say(QStringLiteral("Loading the game"));
-        else
+        if (!gameWindow || taken)
             AllowSetForegroundWindow(DWORD(gamePid));
     }
 #else
@@ -1259,19 +1322,11 @@ void LaunchShow::watch() {
             if (front == 0 || front == QCoreApplication::applicationPid())
                 GameWindow::activate(gameWindow);
 #endif
-            if (!taken)
-                say(QStringLiteral("Loading the game"));
         }
     }
 #endif
     note("find window");
-    if (!gameWindow && !taken) {
-        QString words = signs.doing;
-        if (words.isEmpty())
-            words = longStart ? QStringLiteral("First start, this takes a few minutes")
-                : !classic && clock.elapsed() > 60000 ? QStringLiteral("Still starting, this can take minutes") : QStringLiteral("Starting Minecraft");
-        say(words);
-    }
+    why = signs.why;
 #ifdef Q_OS_WIN
     if (gameWindow) {
         // A window of the size we drew for: sit exactly on its picture.
@@ -1308,18 +1363,9 @@ void LaunchShow::watch() {
         const QByteArray line = signs.at;
         const double done = line.left(line.indexOf(' ')).toDouble();
         if (done > 0) {
-            const bool first = !taken;
-            if (first) {
+            if (!taken)
                 startSeconds = clock.elapsed() / 1000.;
-                takenAt = done;
-            }
             taken = true;
-            if (done > told || !lastTold.isValid()) {
-                told = std::max(told, done);
-                lastTold.start();
-            }
-            if (first && joins)
-                aim();
             const QString words = QString::fromUtf8(line.mid(line.indexOf(' ') + 1)).trimmed();
             guess.reached("game", at);
             if (!words.isEmpty())
@@ -1327,8 +1373,6 @@ void LaunchShow::watch() {
             for (const int part : {25, 50, 75, 90})
                 if (done * 100 >= part)
                     guess.reached("game " + QByteArray::number(part), at);
-            if (!words.isEmpty() && !joining)
-                say(words);
         }
     }
     // The letters land first, however fast the game is.
@@ -1352,13 +1396,11 @@ void LaunchShow::watch() {
             startSeconds = clock.elapsed() / 1000.;
         wholeSeconds = readySeconds = clock.elapsed() / 1000.;
         ready = taken = menuFirst = true;
-        told = 1;
         asked.start();      // a yes may have come at the same moment
 #ifdef Q_OS_MACOS
         giveKeyboard();     // while the camera lands: macOS can take half a second for it
 #endif
     }
-    patience();
 }
 
 // Linux and the Mac: the window manager decides where the game's window is, and in a tiling one how large. This goes where it is; over one of
@@ -1569,8 +1611,8 @@ void LaunchShow::paintLoading(QPainter& painter, double t) {
         const int size = typeSize();
         const QString percent = QString::number(qRound(progress * 100)) + QLatin1Char('%');
         const float top = up + kWords * s, end = left + trackWide() * s - std::ceil(wordsWidth(percent, size) / (2 * s) - .01f) * 2 * s;
-        words(painter, message, size, left, top, 2 * s, Qt::white, track);
-        if (end >= left + wordsWidth(message, size) + size)
+        words(painter, above.text, size, left, top, 2 * s, Qt::white, track * float(above.seen()));
+        if (end >= left + wordsWidth(above.text, size) + size)
             words(painter, percent, size, end, top, 2 * s, Qt::white, track);
     }
     paintFooter(painter, t);

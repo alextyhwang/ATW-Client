@@ -280,6 +280,7 @@ QImage Film::seen() const {
     std::lock_guard<std::mutex> hold(player->lock);
     return player->kept;
 }
+double Film::left() const { return player ? player->lands.load() : 0; }
 bool Film::arrived() const { return player && player->hasArrived; }
 QString Film::report() const { return player ? player->report() : QString(); }
 

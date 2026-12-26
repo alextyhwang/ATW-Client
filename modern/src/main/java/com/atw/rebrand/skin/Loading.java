@@ -4,15 +4,17 @@ import com.atw.modern.Atw;
 import com.atw.modern.game.Canvas;
 import com.atw.modern.old.Minecraft;
 
-/** The startup screen: title, what is loading, and how far along it is. */
+/** The startup screen: title, the same words as in the launcher's window, and how far along it is. */
 public final class Loading {
     static float done;
+    private static float counted;
     static long lastDrawn;
-    private static String text = "Loading";
+    private static String text = Show.PLAIN;
     private static boolean taken;
     private static boolean told;
+    private static boolean later;
     private static float base = -1;
-    /** What the game is busy with, from {@link com.atw.modern.game.Steps}. */
+    /** What the game is busy with, from {@link com.atw.modern.game.Steps}. No player reads it: the launcher learns from it how long a start takes. */
     private static volatile String step = "";
 
     private Loading() {}
@@ -23,15 +25,15 @@ public final class Loading {
     public static synchronized boolean hidden(float progress) {
         if (!Show.covered()) return false;
         count(progress);
-        Show.loading(done, text);
         return true;
     }
 
     private static void count(float progress) {
         if (base < 0) base = Show.base();
-        done = Math.max(done, base + (1 - base) * Math.max(0, Math.min(1, progress)));
+        counted = Math.max(counted, base + (1 - base) * Math.max(0, Math.min(1, progress)));
         lastDrawn = System.nanoTime();
-        text = done >= 0.98f ? "Almost there" : step.isEmpty() ? "Loading Minecraft" : step;
+        done = later ? counted : Math.max(done, Math.max(counted, Show.bar()));
+        Show.loading(counted, counted >= 0.98f ? "Almost there" : step.isEmpty() ? "Loading Minecraft" : step);
     }
 
     /** Over the game's own startup picture. progress is what the game has loaded, 0 to 1. */
@@ -45,7 +47,6 @@ public final class Loading {
                 count(progress);
                 Backdrop.arriving(done);
                 Wordmark.draw(Wordmark.NAME, Paint.x(720), Paint.y(Room.NAME), Room.MARK);
-                Show.loading(done, text);
                 track();
                 float bar = Room.bar() * s * done;
                 if (bar >= 1) Surface.raised(Paint.x(720 - Room.bar() / 2), Paint.y(Room.TRACK + 6), Math.max(16 * s, bar), Room.BAR_HIGH * s, Surface.Size.SWITCH, Theme.accent(), 0, false, true);
@@ -70,7 +71,6 @@ public final class Loading {
         if (lastDrawn == 0) {
             if (!Show.present()) return;
             done = 1;
-            text = "Almost there";
         }
         // Not when a server was joined first and left much later.
         if (lastDrawn == 0 || System.nanoTime() - lastDrawn < 60_000_000_000L) lastDrawn = System.nanoTime();
@@ -78,11 +78,13 @@ public final class Loading {
 
     /** Loading later on, such as new resource packs: from the start, and not the launcher's business. */
     public static void again() {
-        done = 0;
+        done = counted = 0;
         base = 0;
+        later = true;
     }
 
     static void track() {
+        text = later ? Show.PLAIN : Show.line();
         String percent = Math.round(done * 100) + "%";
         float s = Paint.s, x = Paint.x(720 - Room.track / 2), size = Type.of(Type.ROW), y = Paint.y(Room.WORDS), end = x + (Room.track - Page.width(percent, Type.ROW)) * s;
         Type.draw(text, size, x, y, 0xFFFFFFFF, 2 * s, Surface.DROP);

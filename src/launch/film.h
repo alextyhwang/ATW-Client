@@ -70,6 +70,8 @@ public:
     // Where it would go on if it does not simply go on at the next gap: the ending, or after the last room the first one.
     double other() const { return room + 1 < plan.rooms.size() || (atSpawn() && !more) ? goal : plan.rooms.first(); }
     bool inEnding() const { return room < 0; }
+    // Seconds until its last picture at the speed it has now, by the shortest way.
+    double lands() const { return rest(0) / std::max(.3, rate); }
     // On the last picture. At the spawn its last moments (kStill) already look like it.
     bool arrived() const { return inEnding() && place >= goalEnd - (hurried && atSpawn() ? kStill : 0) - 1e-6; }
     // How much of the menu's own picture lies over the film's: from nothing to all in the last moments, where the two show the same.
@@ -117,6 +119,8 @@ public:
     void hurry();
     // The ending at the server's spawn instead of the menu's picture.
     void finale(bool atSpawn);
+    // Once the game is ready: seconds until it is at rest.
+    double left() const;
     // At rest on the last picture. At the spawn also when the way there would take too long: the game shows itself then.
     bool arrived() const;
     // What it showed when it arrived, without what lies on it.

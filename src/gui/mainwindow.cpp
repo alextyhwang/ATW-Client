@@ -970,7 +970,7 @@ void MainWindow::bringForward() {
 }
 
 void MainWindow::tellDoing(bool again) {
-    QFile file(LaunchShow::file("doing"));
+    QFile file(LaunchShow::file("why"));
     const QString words = file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString();
     if (words.isEmpty() || (words == doing && !again))
         return;

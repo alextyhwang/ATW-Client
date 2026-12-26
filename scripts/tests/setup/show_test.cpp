@@ -1,6 +1,6 @@
 // The launch animation of 1.8.9 without a screen and without a game: Space for Hypixel, the files it and the game leave each other, and every
 // way out of a join that nobody sees.
-//   show_test toggle|remembers|keys|offline|off|late|landing|unanswered|quick|world|other|quit|closed|silent|esc|bar|pictures [OUT]
+//   show_test toggle|remembers|keys|offline|off|late|landing|unanswered|quick|world|other|quit|closed|silent|esc|bar|words|reasons|slow|pictures [OUT]
 #include <QApplication>
 #include <QDir>
 #include <QElapsedTimer>
@@ -15,6 +15,8 @@
 #include "config/accentsetting.h"
 #include "gui/style/atwtheme.h"
 #include "launch/launchshow.h"
+#include "launch/startlines.h"
+#include "buildconfig.h"
 #include "package.h"
 
 static int failures = 0;
@@ -408,41 +410,106 @@ static void esc() {
     CHECK(Start::says("1"));
 }
 
-// The bar keeps room for the way into the world, never goes back and is never full before the end.
+// The bar goes by time: never back, never at rest for long, whatever the game says about its steps, and never full before the end.
 static void bar() {
     for (int round = 0; round < 2; ++round) {       // the second begins with Space on
+        LaunchShow::put("start-1.8.9", "build " + BuildConfig::VERSION_TAG.toUtf8() + "\nwhole 7 7 7\nsteps 7\nstep 1.9 game\n");
         Start start;
-        rest(600);
-        CHECK(start.bar() > .55 && start.bar() < .66);
-        double last = 0;
+        double last = start.bar();
+        QElapsedTimer rests;
+        rests.start();
+        qint64 longest = 0;
         auto goesOn = [&](int ms) {
             QElapsedTimer time;
             for (time.start(); time.elapsed() < ms; rest(40)) {
                 const double now = start.bar();
-                CHECK(now >= last - .01 && now < .995);
+                CHECK(now >= last - .01 && now < .998);
+                if (now > last + .002) {
+                    longest = std::max(longest, rests.elapsed());
+                    rests.start();
+                }
                 last = std::max(last, now);
             }
         };
-        goesOn(100);
+        CHECK(last > .1 && last < .5);
+        goesOn(500);
         start.on();
-        LaunchShow::put("at", "0.8 Loading sounds");
-        goesOn(800);
-        const double with = last;
-        CHECK(with > .6 && with < .79);
+        LaunchShow::put("at", "0.98 Loading sounds");     // the game's own count leaps
+        goesOn(300);
+        CHECK(last < .75);
         start.key(Qt::Key_Space);
         CHECK(Start::says("0"));
         goesOn(200);
         start.on();
-        LaunchShow::put("at", "1 Almost there");
-        goesOn(800);
-        CHECK(last < .97);
+        goesOn(1200);
         CHECK(start.menu());
         const double before = last;
-        goesOn(1500);
+        goesOn(1000);
         CHECK(last > before);
+        QTextStream(stdout) << "at rest for " << longest << " ms at most, " << last << Qt::endl;
+        CHECK(longest < 900);
         LaunchShow::put("drawn", "world");
         CHECK(start.uncovered() >= 0);
     }
+}
+
+static QString line() { return QString::fromUtf8(said("line")); }
+
+// One line about ATW in a short start, the same from the beginning to the end, whatever the game does; another one the next time.
+static void words() {
+    LaunchShow::put("lines", "");
+    QString last;
+    for (int round = 0; round < 3; ++round) {
+        Start start;
+        const QString first = line();
+        CHECK(first.size() > 15 && first != last && first != "none");
+        for (const char* step : {"0.3 Loading font textures", "0.7 Loading cosmetics", "0.9 Loading metadata", "1 Almost there"}) {
+            LaunchShow::put("at", step);
+            rest(500);
+            CHECK(line() == first);
+        }
+        CHECK(!start.menu());
+        CHECK(start.uncovered() >= 0);
+        CHECK(line() == first);
+        last = first;
+        CHECK(until([&]() { return said("lines").count('\n') == round; }));
+    }
+    // Gone before anybody could read it: the same again.
+    QString cut;
+    for (int round = 0; round < 2; ++round) {
+        Start start(true, QSize(960, 540), true);
+        CHECK(cut.isEmpty() || line() == cut);
+        cut = line();
+        CHECK(start.uncovered() >= 0);
+    }
+}
+
+// Why it takes long: once it could be read, back to a line about ATW when it is over, and a download counts without fading.
+static void reasons() {
+    Start start(false);
+    const QString tip = line();
+    LaunchShow::put("why", "Downloading speed mods, 1.0 of 9.0 MB");
+    CHECK(until([]() { return line() == "Downloading speed mods, 1.0 of 9.0 MB"; }, 3000));
+    LaunchShow::put("why", "Downloading speed mods, 2.0 of 9.0 MB");
+    CHECK(until([]() { return line() == "Downloading speed mods, 2.0 of 9.0 MB"; }, 300));
+    LaunchShow::put("why", "");
+    rest(300);
+    CHECK(line().startsWith("Downloading"));        // not away before it could be read
+    CHECK(until([&]() { return line() == tip; }, 4000));
+}
+
+// Much slower than the last starts: it says so, and there is something to read that changes calmly.
+static void slow() {
+    LaunchShow::put("start-1.8.9", "build " + BuildConfig::VERSION_TAG.toUtf8() + "\nwhole 5 5 5\nsteps 5\nstep 3 window\n");
+    Start start(false);
+    const QString tip = line();
+    rest(11000);
+    CHECK(line() != "none" && line() != StartLines::kSlow);
+    CHECK(until([]() { return line() == StartLines::kSlow; }, 4000));
+    CHECK(tip != StartLines::kSlow);
+    rest(1500);
+    CHECK(!start.menu());
+    CHECK(start.uncovered() >= 0);
 }
 
 static void pictures(const QString& out) {
@@ -478,7 +545,7 @@ int main(int argc, char* argv[]) {
     AtwTheme::installApplicationTheme(app);
     const std::pair<const char*, void (*)()> parts[] = {{"toggle", toggle}, {"remembers", remembers}, {"keys", keys}, {"offline", offline}, {"off", off}, {"late", late}, {"landing", landing}, {"unanswered", unanswered}, {"quick", quick},
                                                         {"world", world}, {"other", other},
-                                                        {"quit", quit}, {"closed", closed}, {"silent", silent}, {"esc", esc}, {"bar", bar}};
+                                                        {"quit", quit}, {"closed", closed}, {"silent", silent}, {"esc", esc}, {"bar", bar}, {"words", words}, {"reasons", reasons}, {"slow", slow}};
     bool found = part == QLatin1String("pictures") && argc > 2;
     if (found)
         pictures(QString::fromLocal8Bit(argv[2]));
