@@ -425,6 +425,13 @@ if(APPLE)
     target_compile_options(atw-scroll PRIVATE -fobjc-arc)
     target_link_libraries(atw-scroll PRIVATE "-framework AppKit")
     add_dependencies(atw-launch atw-scroll)
+    # Owns the key in the Keychain. The finished file as it is, never built here (src/mac/keychain/build.sh). Git archives from Windows forget that it is a program.
+    set(ATW_KEYCHAIN "${CMAKE_SOURCE_DIR}/src/mac/keychain/atw-keychain")
+    set_property(TARGET atw-launch APPEND PROPERTY LINK_DEPENDS "${ATW_KEYCHAIN}")
+    add_custom_command(TARGET atw-launch POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_BUNDLE_CONTENT_DIR:atw-launch>/Helpers"
+        COMMAND ${CMAKE_COMMAND} -E copy "${ATW_KEYCHAIN}" "$<TARGET_BUNDLE_CONTENT_DIR:atw-launch>/Helpers/atw-keychain"
+        COMMAND chmod 755 "$<TARGET_BUNDLE_CONTENT_DIR:atw-launch>/Helpers/atw-keychain" VERBATIM)
     # Only the launcher's window and the game are in the Dock, not the program between them.
     set_target_properties(atw-launch PROPERTIES MACOSX_BUNDLE_INFO_PLIST "${CMAKE_SOURCE_DIR}/cmake/MacAgent.plist.in")
 endif()

@@ -25,14 +25,14 @@ Privacy & Security, scroll down and click "Open Anyway". A copy made on the same
 
 ## Your sign-in
 
-There is no password to invent: your sign-in is in your login Keychain, and `config/account.dat` only says where. A copy of the folder alone opens nothing. After an update
-of ATW the new program may not read it any more. Then you sign in with Microsoft once more.
+There is no password to invent: your sign-in is in `config/account.dat`, sealed with a key in your login Keychain. A copy of the folder opens nothing on another Mac or for another user. Updates keep it.
+Only the first version with this, v16, asks you to sign in with Microsoft once more.
 
 If ATW asks for a master password you never chose, click "Sign in instead". Older versions wanted one from everybody.
 
 If you want one sign-in for several computers, switch on "Master Password" in the Game tab: `config/account.dat` then opens with that password anywhere, on Windows and Linux
 too. Copy it into the other package, and its first start asks for the password instead of Microsoft. "Remember on this Mac" keeps the password in `config/unlock.dat`, sealed
-with a key in your Keychain ("ATW Client" in Keychain Access), and after an update you type it once more. If the Keychain doesn't keep it, you type it once each time you open
+with a key in your Keychain ("ATW Client" in Keychain Access), and updates keep it. If the Keychain doesn't keep it, you type it once each time you open
 the launcher. Forgot it? Sign in again; your settings stay.
 
 ## Your files
