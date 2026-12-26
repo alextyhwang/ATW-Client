@@ -63,8 +63,9 @@ class Land:
         img.save(out)
 
 
-def hill(look, seed=264, grass='grass_block', under='dirt', plants=(), deep=14, trees=None, bushes=('oak_leaves',), moss='moss_block'):
-    """The passage of an open take: a low rock with a cave, grown over with bushes and moss, wide enough below to stand on the land."""
+def hill(look, seed=264, grass='grass_block', under='dirt', plants=(), deep=14, trees=None, bushes=('oak_leaves',), moss='moss_block', cover=.62):
+    """The passage of an open take: a low rock with a cave, grown over with bushes and moss, wide enough below to stand on the land. cover: how much of its sides is
+    grown over."""
     s = Room((-BACK, -11 - deep, -19), (BACK + LONG + 1, 28 + deep, 38), seed)
     dy, dz, ledge = bent(s)
     n1, n2, n3 = s.noise(9, 3), s.noise(5, 2), s.noise(12, 2)
@@ -89,10 +90,10 @@ def hill(look, seed=264, grass='grass_block', under='dirt', plants=(), deep=14, 
         for k in (1, -1):
             skin |= np.roll(outside, k, axis)
     skin &= (s.a > 0) & ~hole & ~top
-    s.put(skin & (n1 > -.25), moss)
+    s.put(skin & (n1 > 1 - 2 * cover), moss)
     bush = np.zeros(s.n, bool)
     for axis, k in ((0, 1), (1, 1), (1, -1), (2, 1), (2, -1)):
-        bush |= np.roll((skin | top) & (n2 > .05) & (s.r.random(s.n) < .62), k, axis)
+        bush |= np.roll((skin | top) & (n2 > .05) & (s.r.random(s.n) < cover), k, axis)
     bush &= (s.a == 0) & (np.sqrt(dz ** 2 + dy ** 2) > 4.6)
     for k, name in enumerate(bushes):
         s.put(bush & (np.floor((n3 + 1.2) * 3).astype(int) % len(bushes) == k), f'{name}[distance=1,persistent=true,waterlogged=false]')

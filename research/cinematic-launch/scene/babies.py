@@ -47,18 +47,20 @@ def build(name, t):
         s.put(hole & (y <= 118) & (y > ground), 'dirt')
         s.put(hole & (y == 118) & (y > ground), 'grass_block')
     # No high grass right before the lens, only low flowers.
-    s.put((s.a == 0) & (far < 4.5) & (y > ground) & (y <= ground + 3), 'air')
+    # What the menu's picture shows stays as it is.
+    mine = s.X < 42 if name == 'e' else np.ones(s.n, bool)
+    s.put((s.a == 0) & mine & (far < 4.5) & (y > ground) & (y <= ground + 3), 'air')
     pick = s.r.random(s.n)
-    low = (s.is_('air')) & (y == np.maximum(ground, 118 if name == 'e' else 0) + 1) & (far < 4.5) & (ground > 112)
+    low = mine & s.is_('air') & (y == np.maximum(ground, 118 if name == 'e' else 0) + 1) & (far < 4.5) & (ground > 112)
     for flower, a, b in (('dandelion', 0, .03), ('oxeye_daisy', .03, .055), ('cornflower', .055, .08), ('short_grass', .08, .22), ('azure_bluet', .22, .245)):
         s.put(low & (pick >= a) & (pick < b), flower)
-    return finish(s, t, hill(LOOK, 261, plants=PLANTS, deep=20, bushes=('oak_leaves', 'flowering_azalea_leaves')), land, radius=1.3)
+    return finish(s, t, hill(LOOK, 261, plants=PLANTS, deep=20, bushes=('azalea_leaves', 'flowering_azalea_leaves', 'oak_leaves'), cover=1), land, radius=1.3)
 
 
 FILM = Film('26.1', 0, LENS, [
     Take('a', (406, 119, 1356), 12, [(31, .3, 4), (41, .2, 6.5), (51, .2, 7)], last=(70, 0, 0), looks=[(.25, 8, 2), (.55, -16, 1), (.8, -4, 0)]),
     Take('b', (408, 121, 1430), 12, [(31, .8, 4), (41, 1.2, 6.5), (51, 1.0, 7)], last=(70, 0, 0), looks=[(.25, 10, 1), (.55, -20, 1), (.8, -4, 0)]),
-    Take('e', (408, 121, 1404), 11, [], final=(408 - 362.3, -1, 0, -90, -3, LENS)),
+    Take('e', (408, 121, 1404), 11, [(28, .4, 2.6), (36, -.1, 1.2)], final=(408 - 362.3, -1, 0, -90, -3, LENS), run=2),
 ], build, turned=True)
 
 if __name__ == '__main__':

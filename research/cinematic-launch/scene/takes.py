@@ -62,9 +62,9 @@ def through(s):
 
 class Take:
     """points: places between the passages. last: where the next passage begins, or final: x y z yaw pitch lens of the menu's picture.
-    slow: the share of an ending's time in which it comes to rest. looks: (share of the way, yaw aside, pitch): where the camera looks besides straight on."""
-    def __init__(s, name, at, seconds, points, last=None, final=None, looks=(), slow=.62):
-        s.name, s.at, s.seconds, s.points, s.last, s.final, s.looks, s.slow = name, at, seconds, points, last, final, looks, slow
+    slow: the share of an ending's time in which it comes to rest; run: how many blocks before the menu's place it already flies along its look. looks: (share of the way, yaw aside, pitch): where the camera looks besides straight on."""
+    def __init__(s, name, at, seconds, points, last=None, final=None, looks=(), slow=.62, run=12):
+        s.name, s.at, s.seconds, s.points, s.last, s.final, s.looks, s.slow, s.run = name, at, seconds, points, last, final, looks, slow, run
 
     def ready(s, film):
         s.film = film
@@ -74,7 +74,7 @@ class Take:
         else:       # to rest at the menu's place, along its own look
             y, p = math.radians(s.final[3]), math.radians(s.final[4])
             look = np.array([-math.sin(y) * math.cos(p), -math.sin(p), math.cos(y) * math.cos(p)])
-            after = np.array(s.final[:3]) + look * np.arange(-12, 13, 2.)[:, None]
+            after = np.array(s.final[:3]) + look * np.arange(-s.run, 13, 2.)[:, None]
         pts = np.vstack([before, *([s.points] if len(s.points) else []), after])
         t = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1) ** .8)])
         s.p = make_interp_spline(t, pts, k=3)(np.linspace(0, t[-1], 60000))
@@ -158,7 +158,8 @@ class Room(Scene):
     def away(s, take, over=1.):
         """How far each cell is from the camera's way, and how far along it."""
         from scipy.spatial import cKDTree
-        t = cKDTree(take.p[::60] * [1, over, 1])
+        go = take.s[::60] <= (take.s[-1] if take.last else take.end)      # beyond the menu's place nobody flies
+        t = cKDTree(take.p[::60][go] * [1, over, 1])
         d, i = t.query(np.stack([s.X.ravel() + .5, (s.Y.ravel() + .5) * over, s.Z.ravel() + .5], -1), workers=8)
         return d.reshape(s.n).astype(np.float32), take.s[::60][i].reshape(s.n).astype(np.float32)
 
